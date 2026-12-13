@@ -11,7 +11,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { UserProfile, FinancialSettings } from '../types';
-import { store } from '../lib/store';
+import { store, formatFriendlyAppError } from '../lib/store';
 import { uploadMediaFile } from '../lib/firebase';
 import { BrandLogo } from './BrandLogo';
 
@@ -60,7 +60,7 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
       const res = await uploadMediaFile(file, `kyc_docs/${currentUser.uid}`);
       setMediaData(res.url);
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Failed to upload verification document.');
+      setErrorMessage(formatFriendlyAppError(err, 'Unable to upload verification document. Please try again.'));
     } finally {
       setUploadingMedia(false);
     }
@@ -144,7 +144,7 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
         }, 2500);
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Verification submission failed.');
+      setErrorMessage(formatFriendlyAppError(err, 'Verification submission failed. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -250,7 +250,7 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
                 <div className="p-4 rounded-xl bg-[#001f3d] border border-[#003866] space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-cyan-300">
                     <UserCheck className="w-4 h-4" />
-                    <span>Facial Photograph Capture / Upload (Firebase Storage)</span>
+                    <span>Facial Photograph Capture / Upload</span>
                   </div>
                   <p className="text-xs text-slate-300 leading-relaxed">
                     Please upload or capture a clear photo of your face looking directly into the camera.
@@ -281,7 +281,7 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
                   ) : uploadingMedia ? (
                     <div className="p-6 text-center text-cyan-400 flex flex-col items-center gap-2 bg-[#001326] rounded-xl border border-cyan-500/30">
                       <Loader2 className="w-6 h-6 animate-spin" />
-                      <span className="text-xs">Uploading to Firebase Storage...</span>
+                      <span className="text-xs">Uploading verification image...</span>
                     </div>
                   ) : mediaData ? (
                     <div className="relative p-2 bg-[#001326] rounded-xl border border-cyan-500/50">
@@ -363,7 +363,7 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
                   {uploadingMedia ? (
                     <div className="p-6 text-center text-amber-400 flex flex-col items-center gap-2 bg-[#001326] rounded-xl border border-amber-500/30">
                       <Loader2 className="w-6 h-6 animate-spin" />
-                      <span className="text-xs">Uploading to Firebase Storage...</span>
+                      <span className="text-xs">Uploading verification document...</span>
                     </div>
                   ) : mediaData ? (
                     <div className="relative p-2 bg-[#001326] rounded-xl border border-amber-500/50">

@@ -198,7 +198,7 @@ export const CustomerNavDrawer: React.FC<CustomerNavDrawerProps> = ({
         {
           id: 'security',
           label: 'Security Settings',
-          description: '4-digit PIN & Firebase Auth password',
+          description: '4-digit PIN & account password',
           icon: Lock,
           color: 'text-emerald-400',
           onClick: onOpenSecuritySettings

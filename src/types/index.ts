@@ -92,6 +92,7 @@ export interface UserProfile {
   fullName: string;
   surname: string;
   email: string;
+  phoneNumber?: string;
   country: string;
   pin: string; // 4 digits
   passwordHash?: string; // Kept optional for legacy compatibility; new auth uses Firebase Auth
@@ -309,6 +310,7 @@ export interface FinancialSettings {
   tier3MonthlyLimit: number;
   btcAddress: string;
   usdtAddress: string;
+  networkLabel?: string;
   clearingBankName?: string;
   clearingBankAccountName?: string;
   clearingBankAccountNumber?: string;
@@ -318,6 +320,14 @@ export interface FinancialSettings {
   requireSwiftCode: boolean;
   supportEmail?: string;
   updatedAt: string;
+}
+
+export interface PaymentConfig {
+  btcAddress: string;
+  usdtAddress: string;
+  networkLabel: string;
+  updatedAt: string;
+  updatedBy?: string;
 }
 
 export interface CountryInfo {
@@ -356,6 +366,7 @@ export type AuditActionType =
   | 'NOTIFICATION_DISPATCHED'
   | 'SUPPORT_REPLY_SENT'
   | 'SWIFT_CODE_APPROVED'
+  | 'SWIFT_CODE_CANCELLED'
   | 'SWIFT_CODE_REJECTED'
   | 'SWIFT_CODE_REQUESTED'
   | 'CRYPTO_WALLET_UPDATED'
@@ -387,11 +398,15 @@ export interface SwiftRequest {
   fullName: string;
   email: string;
   amount: number;
+  currency?: string;
   paymentMethod: PaymentMethod;
   txHashOrRef: string;
   proofImageUrl?: string;
-  status: 'Pending' | 'Approved' | 'Rejected';
+  status: 'Pending' | 'Approved' | 'Cancelled' | 'Rejected';
   assignedCode?: string;
+  processedBy?: string;
+  processedById?: string;
+  processedAt?: string;
   createdAt: string;
   updatedAt: string;
   adminNotes?: string;

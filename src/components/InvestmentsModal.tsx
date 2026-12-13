@@ -79,7 +79,7 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
             <div>
               <h3 className="text-base font-black text-white">Investment Plans & Treasury Portfolio</h3>
               <p className="text-xs text-slate-400">
-                Available Balance: <strong className="text-emerald-400 font-mono">${currentUser.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
+                Available Balance: <strong className="text-emerald-400 font-mono tabular-nums">${currentUser.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
               </p>
             </div>
           </div>
@@ -241,7 +241,7 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
                     disabled={loading}
                     className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-2 disabled:opacity-50"
                   >
-                    <span>{loading ? 'Allocating in Firestore...' : 'Confirm & Lock Allocation'}</span>
+                    <span>{loading ? 'Processing allocation...' : 'Confirm & Lock Allocation'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </form>

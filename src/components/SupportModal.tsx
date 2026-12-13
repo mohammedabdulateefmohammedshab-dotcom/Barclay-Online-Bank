@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { UserProfile, ChatMessage } from '../types';
-import { store } from '../lib/store';
+import { store, formatFriendlyAppError } from '../lib/store';
 
 interface SupportModalProps {
   isOpen: boolean;
@@ -86,7 +86,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({
       });
     } catch (err: any) {
       setInputText(textToSend);
-      setErrorMsg(err?.message || 'Unable to send message. Please check your connection and try again.');
+      setErrorMsg(formatFriendlyAppError(err, 'Unable to send message. Please check your connection and try again.'));
     } finally {
       setSending(false);
     }

@@ -73,7 +73,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
           {saved && (
             <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-300 text-xs flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>Preferences saved to Firestore!</span>
+              <span>Account updated successfully.</span>
             </div>
           )}
 

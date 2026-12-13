@@ -108,9 +108,9 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
         tokenizedCards: cardsOverride ?? tokenizedCards
       });
       if (res.success) {
-        setFeedback({ type: 'success', text: 'Banking & payment profile saved to Cloud Firestore.' });
+        setFeedback({ type: 'success', text: 'Account updated successfully.' });
       } else {
-        setFeedback({ type: 'error', text: res.error || 'Failed to save banking details.' });
+        setFeedback({ type: 'error', text: res.error || 'Unable to complete your request.' });
       }
     } finally {
       setSaving(false);
@@ -329,7 +329,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                 className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all disabled:opacity-50"
               >
                 <Save className="w-4 h-4" />
-                <span>{saving ? 'Saving to Firestore...' : 'Save Banking & Payout Details'}</span>
+                <span>{saving ? 'Saving changes...' : 'Save Banking & Payout Details'}</span>
               </button>
             </form>
           )}
@@ -478,8 +478,10 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
 
                 <div className="p-3.5 rounded-xl bg-[#001428] border border-[#00284d] space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-cyan-400">Tether USDT (ERC-20)</span>
-                    <span className="text-[10px] text-emerald-400 font-mono">Ethereum Mainnet</span>
+                    <span className="font-bold text-cyan-400">Tether USDT</span>
+                    <span className="text-[10px] text-emerald-400 font-mono">
+                      {settings.networkLabel || 'Ethereum (ERC-20)'}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-mono text-xs text-slate-300 truncate bg-[#000d1a] p-2 rounded-lg flex-1 border border-[#001f3d]">

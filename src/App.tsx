@@ -16,6 +16,7 @@ import {
   BankingPaymentInfo,
   AdminTier,
   AuthRole,
+  SwiftRequest,
 } from './types';
 import { SupportedLanguage } from './lib/languages';
 import { Header } from './components/Header';
@@ -101,6 +102,7 @@ export default function App() {
   const [referrals, setReferrals] = useState<ReferralRecord[]>(store.getReferrals());
   const [bankingInfos, setBankingInfos] = useState<BankingPaymentInfo[]>(store.getAllBankingInfos());
   const [notifications, setNotifications] = useState<BankNotification[]>(store.getNotifications());
+  const [swiftRequests, setSwiftRequests] = useState<SwiftRequest[]>(store.getSwiftRequests());
   const [settings, setSettings] = useState<FinancialSettings>(store.getSettings());
 
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() => isAdminRouteUrl());
@@ -134,6 +136,7 @@ export default function App() {
   const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [swiftModalOpen, setSwiftModalOpen] = useState(false);
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
+  const [customerDrawerOpen, setCustomerDrawerOpen] = useState(false);
   const [selectedReceiptTx, setSelectedReceiptTx] = useState<BankTransaction | null>(null);
 
   // Subscribe to real-time store & Firebase Auth persistence updates
@@ -162,6 +165,7 @@ export default function App() {
       setReferrals(store.getReferrals());
       setBankingInfos(store.getAllBankingInfos());
       setNotifications(store.getNotifications());
+      setSwiftRequests(store.getSwiftRequests());
       setSettings(store.getSettings());
 
       if (ready && !u && !hasAdminAccess) {
@@ -234,6 +238,9 @@ export default function App() {
     : [];
   const userNotifications = currentUser
     ? notifications.filter((n) => n.userId === currentUser.uid)
+    : [];
+  const userVerificationRequests = currentUser
+    ? verificationRequests.filter((v) => v.userId === currentUser.uid)
     : [];
 
   const unreadCount = userNotifications.filter((n) => !n.read).length;
@@ -361,6 +368,15 @@ export default function App() {
         onChangeLang={setCurrentLang}
         onOpenAbout={() => setAboutModalOpen(true)}
         onOpenSupport={() => setSupportModalOpen(true)}
+        onOpenCustomerDrawer={() => {
+          clearAdminRouteUrl();
+          setIsAdminRoute(false);
+          setIsAdminMode(false);
+          sessionStorage.removeItem('aegis_management_active');
+          setActiveTab('dashboard');
+          sessionStorage.setItem('aegis_active_tab', 'dashboard');
+          setCustomerDrawerOpen(true);
+        }}
         activeTab={isAdminMode && canAccessAdmin ? 'admin' : activeTab}
         onSelectTab={(tab) => {
           clearAdminRouteUrl();
@@ -387,6 +403,7 @@ export default function App() {
             referrals={referrals}
             admins={admins}
             bankingInfos={bankingInfos}
+            swiftRequests={swiftRequests}
             adminTier={adminTier || activeAdmin?.tier || currentUser?.adminTier || 'tier1'}
             activeAdmin={activeAdmin}
             settings={settings}
@@ -410,7 +427,10 @@ export default function App() {
             investmentPlans={investmentPlans}
             investments={userInvestments}
             referrals={userReferrals}
+            verificationRequests={userVerificationRequests}
             settings={settings}
+            drawerOpen={customerDrawerOpen}
+            onCloseDrawer={() => setCustomerDrawerOpen(false)}
             onOpenDeposit={() => setDepositModalOpen(true)}
             onOpenTransfer={() => setTransferModalOpen(true)}
             onOpenWithdrawal={() => setWithdrawalModalOpen(true)}
@@ -502,6 +522,7 @@ export default function App() {
             onClose={() => setNotificationsModalOpen(false)}
             notifications={userNotifications}
             userId={currentUser.uid}
+            currentUser={currentUser}
           />
 
           <SwiftCodeModal

@@ -72,6 +72,28 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
 
         {/* Content */}
         <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+          <div className="p-3.5 rounded-2xl bg-[#00172e] border border-[#002b52] flex items-center gap-3">
+            {currentUser.photoUrl ? (
+              <img
+                src={currentUser.photoUrl}
+                alt={currentUser.fullName}
+                className="w-11 h-11 rounded-full object-cover border border-cyan-400/50 shrink-0"
+              />
+            ) : (
+              <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-500 text-slate-950 flex items-center justify-center font-black text-sm shrink-0">
+                {currentUser.fullName.charAt(0)}{currentUser.surname.charAt(0)}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-white truncate">
+                {currentUser.fullName} {currentUser.surname}
+              </p>
+              <p className="text-[11px] font-mono text-cyan-300 tabular-nums">
+                Acc: {currentUser.accountNumber} • {currentUser.tier}
+              </p>
+            </div>
+          </div>
+
           <p className="text-xs text-slate-300 leading-relaxed">
             Provide these credentials to remitters and employers for direct inbound deposits, wires, and SEPA/SWIFT clearing.
           </p>

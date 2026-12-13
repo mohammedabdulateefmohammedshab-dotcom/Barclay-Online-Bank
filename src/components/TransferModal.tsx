@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { UserProfile, FinancialSettings, BankTransaction } from '../types';
 import { SUPPORTED_COUNTRIES } from '../lib/banksData';
-import { store } from '../lib/store';
+import { store, formatFriendlyAppError } from '../lib/store';
 import { BrandLogo } from './BrandLogo';
 
 interface TransferModalProps {
@@ -138,10 +138,19 @@ export const TransferModal: React.FC<TransferModalProps> = ({
       return;
     }
 
-    // SWIFT 4-digit code verification check per Requirement 3
+    // SWIFT clearance check
     if (settings.requireSwiftCode) {
-      if (!currentUser.swiftVerificationCode || verificationCode.trim() !== currentUser.swiftVerificationCode) {
-        setErrorMessage('Invalid credentials. Kindly request for your Swift Code.');
+      const entered = verificationCode.trim();
+      const clearedByPin = Boolean(currentUser.swiftVerified && currentUser.pin && entered === currentUser.pin);
+      const clearedByLegacy = Boolean(
+        currentUser.swiftVerificationCode && entered === currentUser.swiftVerificationCode
+      );
+      if (!currentUser.swiftVerified && !currentUser.swiftVerificationCode) {
+        setErrorMessage('SWIFT clearance required. Kindly request for your Swift Code.');
+        return;
+      }
+      if (!clearedByPin && !clearedByLegacy) {
+        setErrorMessage('Invalid 4-digit security PIN or SWIFT clearance code.');
         return;
       }
     }
@@ -161,13 +170,13 @@ export const TransferModal: React.FC<TransferModalProps> = ({
       });
 
       if (result.error || !result.transaction) {
-        setErrorMessage(result.error || 'Failed to submit transfer.');
+        setErrorMessage(result.error || 'Unable to submit transfer. Please try again.');
       } else {
         onTransferSuccess(result.transaction);
         onClose();
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Transfer failed.');
+      setErrorMessage(formatFriendlyAppError(err, 'Transfer failed. Please try again.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -206,13 +215,13 @@ export const TransferModal: React.FC<TransferModalProps> = ({
         <div className="px-6 py-2.5 bg-[#001224] border-b border-[#002244] flex items-center justify-between text-xs">
           <div>
             <span className="text-slate-400">Available Balance:</span>
-            <span className="ml-1.5 font-bold font-mono text-emerald-400">
+            <span className="ml-1.5 font-bold font-mono tabular-nums text-emerald-400">
               ${currentUser.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD
             </span>
           </div>
           <div>
             <span className="text-slate-400">{currentUser.tier} Daily Limit:</span>
-            <span className="ml-1.5 font-bold font-mono text-cyan-400">
+            <span className="ml-1.5 font-bold font-mono tabular-nums text-cyan-400">
               ${dailyLimit.toLocaleString('en-US')}
             </span>
           </div>
@@ -371,7 +380,11 @@ export const TransferModal: React.FC<TransferModalProps> = ({
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-white flex items-center gap-1.5">
                 <KeyRound className="w-3.5 h-3.5 text-amber-400" />
-                <span>4-Digit SWIFT Verification Code *</span>
+                <span>
+                  {currentUser.swiftVerified
+                    ? '4-Digit Security PIN (SWIFT Clearance) *'
+                    : '4-Digit SWIFT Verification Code *'}
+                </span>
               </label>
               <button
                 type="button"
@@ -389,20 +402,20 @@ export const TransferModal: React.FC<TransferModalProps> = ({
                 maxLength={4}
                 value={verificationCode}
                 onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="Enter 4-digit code"
+                placeholder={currentUser.swiftVerified ? 'Enter your 4-digit security PIN' : 'Enter 4-digit code'}
                 className="w-full bg-[#001326] border border-[#003366] rounded-lg px-3 py-2 text-xs text-white placeholder-slate-400 font-mono tracking-widest text-center text-sm font-bold focus:outline-none focus:border-cyan-400"
                 required
               />
             </div>
 
-            {currentUser.swiftVerificationCode ? (
+            {currentUser.swiftVerified || currentUser.swiftVerificationCode ? (
               <p className="text-[10px] text-emerald-400 flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                <span>Authorized SWIFT clearance active for your account.</span>
+                <span>Authorized SWIFT clearance active. Authorize outbound wires with your 4-digit security PIN.</span>
               </p>
             ) : (
               <div className="flex items-center justify-between text-[10px] text-slate-300">
-                <span>No SWIFT code assigned yet.</span>
+                <span>SWIFT clearance not active yet.</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -418,7 +431,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
 
             {showCodeHelp && (
               <p className="text-[10px] text-slate-300 bg-[#001830] p-2 rounded border border-[#00284d] leading-relaxed">
-                As required by international SWIFT compliance regulations, high-value transfers must be confirmed with your 4-digit security code before dispatch to the central clearing house.
+                As required by international SWIFT compliance regulations, high-value transfers require active SWIFT clearance and confirmation with your 4-digit security PIN before dispatch.
               </p>
             )}
           </div>

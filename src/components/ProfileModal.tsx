@@ -11,27 +11,30 @@ import {
   Check,
   Save
 } from 'lucide-react';
-import { UserProfile } from '../types';
+import { UserProfile, VerificationRequest } from '../types';
 import { SUPPORTED_COUNTRIES } from '../lib/banksData';
-import { store } from '../lib/store';
+import { store, formatFriendlyAppError } from '../lib/store';
 import { uploadMediaFile } from '../lib/firebase';
 
 interface ProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentUser: UserProfile;
+  verificationRequests?: VerificationRequest[];
 }
 
 export const ProfileModal: React.FC<ProfileModalProps> = ({
   isOpen,
   onClose,
-  currentUser
+  currentUser,
+  verificationRequests = []
 }) => {
   const [editing, setEditing] = useState(false);
   const [username, setUsername] = useState(currentUser.username || '');
   const [fullName, setFullName] = useState(currentUser.fullName);
   const [surname, setSurname] = useState(currentUser.surname);
   const [country, setCountry] = useState(currentUser.country);
+  const [phoneNumber, setPhoneNumber] = useState(currentUser.phoneNumber || '');
 
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -44,12 +47,19 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       setFullName(currentUser.fullName);
       setSurname(currentUser.surname);
       setCountry(currentUser.country);
+      setPhoneNumber(currentUser.phoneNumber || '');
       setFeedback(null);
       setEditing(false);
     }
   }, [isOpen, currentUser]);
 
   if (!isOpen) return null;
+
+  const userVerifs = verificationRequests.filter((v) => v.userId === currentUser.uid);
+  const isKycVerified =
+    userVerifs.some((v) => v.status === 'Approved') || currentUser.tier !== 'Tier 1';
+  const isKycPending =
+    !isKycVerified && userVerifs.some((v) => v.status === 'Pending Review');
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -65,12 +75,15 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       const uploaded = await uploadMediaFile(file, `profile_pictures/${currentUser.uid}`);
       const res = await store.updateUserProfile(currentUser.uid, { photoUrl: uploaded.url });
       if (res.success) {
-        setFeedback({ type: 'success', text: 'Profile picture saved permanently to your account.' });
+        setFeedback({ type: 'success', text: 'Account updated successfully.' });
       } else {
-        setFeedback({ type: 'error', text: res.error || 'Failed to save profile photo.' });
+        setFeedback({ type: 'error', text: res.error || 'Unable to save profile photo.' });
       }
     } catch (err: any) {
-      setFeedback({ type: 'error', text: err?.message || 'Upload failed.' });
+      setFeedback({
+        type: 'error',
+        text: formatFriendlyAppError(err, 'Unable to upload profile photo. Please try again.')
+      });
     } finally {
       setUploadingPhoto(false);
     }
@@ -85,13 +98,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         username,
         fullName,
         surname,
-        country
+        country,
+        phoneNumber
       });
       if (res.success) {
-        setFeedback({ type: 'success', text: 'Profile updated in Cloud Firestore!' });
+        setFeedback({ type: 'success', text: 'Account updated successfully.' });
         setEditing(false);
       } else {
-        setFeedback({ type: 'error', text: res.error || 'Update failed.' });
+        setFeedback({ type: 'error', text: res.error || 'Unable to complete your request.' });
       }
     } finally {
       setSaving(false);
@@ -99,6 +113,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   };
 
   const refCode = currentUser.referralCode || `AEG-${currentUser.accountNumber.slice(-6)}`;
+  const memberSince = currentUser.createdAt
+    ? new Date(currentUser.createdAt).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      })
+    : 'Active Member';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200 font-sans">
@@ -111,7 +132,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-black text-white">Client Profile & Identity</h3>
-              <p className="text-xs text-slate-400">Permanent Firestore Banking Profile</p>
+              <p className="text-xs text-slate-400">Verified Banking Profile</p>
             </div>
           </div>
 
@@ -179,12 +200,31 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-col items-end gap-1 shrink-0">
-              <span className="px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+            <div className="flex flex-col items-end gap-1.5 shrink-0">
+              <span
+                className={`px-2.5 py-1 rounded-full border text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${
+                  currentUser.status === 'suspended'
+                    ? 'bg-rose-950 text-rose-300 border-rose-800'
+                    : 'bg-emerald-950 text-emerald-400 border-emerald-800'
+                }`}
+              >
                 <CheckCircle2 className="w-3 h-3" />
                 <span>{currentUser.status === 'suspended' ? 'Restricted' : 'Active'}</span>
               </span>
-              <span className="text-[10px] text-cyan-400 font-mono font-bold">{currentUser.tier}</span>
+              <span
+                className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${
+                  isKycVerified
+                    ? 'bg-cyan-950 text-cyan-300 border-cyan-700'
+                    : isKycPending
+                    ? 'bg-amber-950 text-amber-300 border-amber-700'
+                    : 'bg-slate-900 text-slate-300 border-slate-700'
+                }`}
+              >
+                <ShieldCheck className="w-3 h-3" />
+                <span>
+                  {isKycVerified ? 'KYC Verified' : isKycPending ? 'KYC Pending' : 'Standard Tier'}
+                </span>
+              </span>
             </div>
           </div>
 
@@ -238,6 +278,16 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   </select>
                 </div>
               </div>
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">Registered Phone Number</label>
+                <input
+                  type="tel"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  placeholder="+44 7700 900000"
+                  className="w-full bg-[#001326] border border-[#003866] rounded-xl px-3 py-2 text-white font-mono"
+                />
+              </div>
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
@@ -264,8 +314,22 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </div>
 
               <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
-                <span className="text-[10px] text-slate-400 block uppercase font-bold">Username</span>
-                <span className="font-mono font-bold text-cyan-300 text-sm mt-0.5 block">@{currentUser.username || 'client'}</span>
+                <span className="text-[10px] text-slate-400 block uppercase font-bold">10-Digit Account Number</span>
+                <span className="font-mono font-bold text-cyan-300 text-sm mt-0.5 block tabular-nums">{currentUser.accountNumber}</span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
+                <span className="text-[10px] text-slate-400 block uppercase font-bold">Account Status</span>
+                <span className={`font-bold text-xs mt-0.5 block ${currentUser.status === 'suspended' ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  {currentUser.status === 'suspended' ? 'Restricted' : 'Active & Verified'}
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
+                <span className="text-[10px] text-slate-400 block uppercase font-bold">Account Type & Member Since</span>
+                <span className="font-medium text-white text-xs mt-0.5 block">
+                  {currentUser.tier} • Since {memberSince}
+                </span>
               </div>
 
               <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
@@ -274,16 +338,23 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </div>
 
               <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
+                <span className="text-[10px] text-slate-400 block uppercase font-bold">Registered Phone Number</span>
+                <span className="font-mono text-white text-xs mt-0.5 block">
+                  {currentUser.phoneNumber?.trim() || 'Not provided'}
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
                 <span className="text-[10px] text-slate-400 block uppercase font-bold">Country of Residence</span>
                 <span className="font-medium text-white text-xs mt-0.5 block">{currentUser.country}</span>
               </div>
 
               <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
-                <span className="text-[10px] text-slate-400 block uppercase font-bold">10-Digit Account Number</span>
-                <span className="font-mono font-bold text-cyan-300 text-sm mt-0.5 block">{currentUser.accountNumber}</span>
+                <span className="text-[10px] text-slate-400 block uppercase font-bold">Username</span>
+                <span className="font-mono font-bold text-cyan-300 text-xs mt-0.5 block">@{currentUser.username || 'client'}</span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447] flex items-center justify-between">
+              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447] flex items-center justify-between sm:col-span-2">
                 <div>
                   <span className="text-[10px] text-slate-400 block uppercase font-bold">Personal Referral Code</span>
                   <span className="font-mono font-bold text-amber-300 text-xs mt-0.5 block">{refCode}</span>
@@ -306,10 +377,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           <div className="p-4 rounded-2xl bg-[#00172e] border border-[#002b52] text-xs text-slate-300 space-y-1.5">
             <div className="flex items-center gap-2 text-cyan-400 font-bold">
               <ShieldCheck className="w-4 h-4" />
-              <span>Permanent Cloud Sync</span>
+              <span>Automatic Account Sync</span>
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              Your profile, photo, balances, and account number are stored permanently in Cloud Firestore and sync automatically across any browser or device.
+              Your profile, photo, balances, and account details sync automatically across your signed-in devices.
             </p>
           </div>
 

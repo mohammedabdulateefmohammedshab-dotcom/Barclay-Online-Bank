@@ -3,7 +3,7 @@ import { X, Lock, KeyRound, ShieldCheck, CheckCircle2, AlertCircle, Eye, EyeOff 
 import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { UserProfile } from '../types';
-import { store } from '../lib/store';
+import { store, formatFriendlyAppError } from '../lib/store';
 
 interface SecuritySettingsModalProps {
   isOpen: boolean;
@@ -59,7 +59,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
     try {
       const res = await store.updateUserProfile(currentUser.uid, { pin: newPin });
       if (!res.success) {
-        setErrorMsg(res.error || 'Failed to update PIN in Firestore.');
+        setErrorMsg(res.error || 'Unable to update your security PIN.');
         return;
       }
       await store.sendDirectNotification({
@@ -68,12 +68,12 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
         message: 'Your 4-digit transaction authorization PIN has been permanently updated.',
         type: 'security'
       });
-      setSuccessMsg('4-digit PIN permanently updated in Firestore!');
+      setSuccessMsg('Account security PIN updated successfully.');
       setCurrentPin('');
       setNewPin('');
       setConfirmPin('');
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to update PIN.');
+      setErrorMsg(formatFriendlyAppError(err, 'Unable to update your security PIN.'));
     } finally {
       setLoading(false);
     }
@@ -111,7 +111,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
         setErrorMsg(res.error || 'Password update failed.');
         return;
       }
-      setSuccessMsg('Firebase Authentication password updated permanently!');
+      setSuccessMsg('Account password updated successfully.');
       setCurrentPass('');
       setNewPass('');
       setConfirmPass('');
@@ -119,7 +119,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
       if (err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-credential') {
         setErrorMsg('Current password is incorrect.');
       } else {
-        setErrorMsg(err.message || 'Failed to change password.');
+        setErrorMsg(formatFriendlyAppError(err, 'Unable to change password. Please try again.'));
       }
     } finally {
       setLoading(false);
@@ -137,7 +137,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-black text-white">Security Settings</h3>
-              <p className="text-xs text-slate-400">PIN Authorization & Firebase Password</p>
+              <p className="text-xs text-slate-400">PIN Authorization & Account Password</p>
             </div>
           </div>
 
@@ -243,7 +243,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
                 disabled={loading}
                 className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-xs shadow-lg transition-all disabled:opacity-50"
               >
-                {loading ? 'Saving PIN to Firestore...' : 'Save New 4-Digit PIN'}
+                {loading ? 'Saving New PIN...' : 'Save New 4-Digit PIN'}
               </button>
             </form>
           ) : (
@@ -312,7 +312,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
           <div className="pt-2 text-[11px] text-slate-400 flex items-center justify-between border-t border-[#002447]">
             <span className="flex items-center gap-1.5 text-emerald-400">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Firebase Authentication Protected</span>
+              <span>256-Bit Encrypted Authentication</span>
             </span>
             <span className="font-mono text-[10px]">Active Session</span>
           </div>

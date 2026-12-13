@@ -31,7 +31,11 @@ import {
   Trash2,
   Database,
   FileText,
-  X
+  X,
+  Globe,
+  Eye,
+  EyeOff,
+  Wallet
 } from 'lucide-react';
 import {
   UserProfile,
@@ -49,9 +53,10 @@ import {
   FinancialSettings,
   AccountTier,
   AdminAuditLog,
-  SupportConversation
+  SupportConversation,
+  SwiftRequest
 } from '../types';
-import { store } from '../lib/store';
+import { store, formatFriendlyAppError, validateCryptoWalletConfig } from '../lib/store';
 import { BrandLogo } from './BrandLogo';
 
 interface AdminDashboardProps {
@@ -66,6 +71,7 @@ interface AdminDashboardProps {
   referrals: ReferralRecord[];
   admins: AdminRoleRecord[];
   bankingInfos: BankingPaymentInfo[];
+  swiftRequests?: SwiftRequest[];
   adminTier: AdminTier | null;
   activeAdmin?: AdminRoleRecord | null;
   settings: FinancialSettings;
@@ -78,6 +84,7 @@ type AdminTab =
   | 'search'
   | 'payments'
   | 'transactions'
+  | 'swift'
   | 'investments'
   | 'referrals'
   | 'verifications'
@@ -100,6 +107,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   referrals,
   admins,
   bankingInfos,
+  swiftRequests = [],
   adminTier,
   activeAdmin,
   settings,
@@ -130,6 +138,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Queue filters & reason notes
   const [depositStatusFilter, setDepositStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Cancelled'>('All');
   const [withdrawalStatusFilter, setWithdrawalStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Cancelled'>('All');
+  const [swiftStatusFilter, setSwiftStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Cancelled'>('All');
+  const [revealedSwiftAccounts, setRevealedSwiftAccounts] = useState<Record<string, boolean>>({});
+  const [swiftNotes, setSwiftNotes] = useState<Record<string, string>>({});
   const [investmentStatusFilter, setInvestmentStatusFilter] = useState<'All' | 'Active' | 'Completed' | 'Cancelled'>('All');
   const [decisionReasons, setDecisionReasons] = useState<Record<string, string>>({});
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -164,9 +175,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [tier2Reason, setTier2Reason] = useState('');
   const [teamSaving, setTeamSaving] = useState(false);
 
-  // Financial Settings form state
+  // Financial Settings & Global Payment Wallets state
   const [formData, setFormData] = useState<FinancialSettings>(settings);
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const [walletBtc, setWalletBtc] = useState(settings.btcAddress || '');
+  const [walletUsdt, setWalletUsdt] = useState(settings.usdtAddress || '');
+  const [walletNetwork, setWalletNetwork] = useState(
+    settings.networkLabel || 'Bitcoin Native (SegWit) / Ethereum (ERC-20)'
+  );
+  const [walletSaving, setWalletSaving] = useState(false);
+  const [walletError, setWalletError] = useState('');
+  const [walletSuccess, setWalletSuccess] = useState('');
 
   // Direct Notification form state
   const [notifTargetAcc, setNotifTargetAcc] = useState('');
@@ -201,6 +220,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   useEffect(() => {
     setFormData(settings);
+    setWalletBtc(settings.btcAddress || '');
+    setWalletUsdt(settings.usdtAddress || '');
+    setWalletNetwork(settings.networkLabel || 'Bitcoin Native (SegWit) / Ethereum (ERC-20)');
   }, [settings]);
 
   useEffect(() => {
@@ -248,6 +270,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (investmentStatusFilter === 'All') return investments;
     return investments.filter((i) => i.status === investmentStatusFilter);
   }, [investments, investmentStatusFilter]);
+
+  const filteredSwiftRequests = useMemo(() => {
+    const sorted = [...swiftRequests].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    if (swiftStatusFilter === 'All') return sorted;
+    if (swiftStatusFilter === 'Cancelled') {
+      return sorted.filter((s) => s.status === 'Cancelled' || s.status === 'Rejected');
+    }
+    return sorted.filter((s) => s.status === swiftStatusFilter);
+  }, [swiftRequests, swiftStatusFilter]);
 
   // Search users by Account Number, Username, Email, or Full Name (customer accounts only)
   const filteredUsers = useMemo(() => {
@@ -302,7 +335,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setIsSyncing(true);
     try {
       const res = await store.syncFromFirestoreNow();
-      showBanner('success', `Synchronized ${res.count} accounts from Firestore.`);
+      showBanner('success', `Synchronized ${res.count} customer accounts.`);
     } finally {
       setIsSyncing(false);
     }
@@ -369,7 +402,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setDepositNote('');
       }
     } catch (err: any) {
-      setDepositErrorMsg(err.message || 'Deposit failed');
+      setDepositErrorMsg(formatFriendlyAppError(err, 'Deposit failed. Please try again later.'));
     } finally {
       setDepositLoading(false);
     }
@@ -469,6 +502,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const res = await store.adminRejectTierUpgrade(reqId, 'Biometric quality check did not pass minimum clarity.');
     if (res.success) showBanner('success', 'Customer tier verification rejected.');
     else showBanner('error', res.error || 'Rejection failed.');
+  };
+
+  const handleApproveSwift = async (reqId: string) => {
+    setProcessingId(reqId);
+    try {
+      const res = await store.approveSwiftRequest(reqId, swiftNotes[reqId]);
+      if (res.success) {
+        showBanner('success', `SWIFT clearance request #${reqId} approved.`);
+      } else {
+        showBanner('error', res.error || 'Could not approve SWIFT request.');
+      }
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleCancelSwift = async (reqId: string) => {
+    setProcessingId(reqId);
+    try {
+      const res = await store.cancelSwiftRequest(reqId, swiftNotes[reqId]);
+      if (res.success) {
+        showBanner('success', `SWIFT clearance request #${reqId} marked as Cancelled.`);
+      } else {
+        showBanner('error', res.error || 'Could not cancel SWIFT request.');
+      }
+    } finally {
+      setProcessingId(null);
+    }
   };
 
   const handleChangeUserTier = async (tier: AccountTier) => {
@@ -627,7 +688,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       });
       setAdminReplyText('');
     } catch (err: any) {
-      showBanner('error', err?.message || 'Failed to send reply.');
+      showBanner('error', formatFriendlyAppError(err, 'Failed to send reply.'));
     } finally {
       setAdminReplySending(false);
     }
@@ -646,7 +707,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setDossierReplyText('');
       store.markConversationReadByAdmin(selectedUser.uid);
     } catch (err: any) {
-      showBanner('error', err?.message || 'Failed to dispatch support message.');
+      showBanner('error', formatFriendlyAppError(err, 'Failed to dispatch support message.'));
     } finally {
       setDossierReplySending(false);
     }
@@ -732,6 +793,51 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
+  const handleSavePaymentWallets = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setWalletError('');
+    setWalletSuccess('');
+    if (!isTier1) {
+      setWalletError('Only Tier 1 Super Administrators can update global payment wallet addresses.');
+      return;
+    }
+
+    const validation = validateCryptoWalletConfig({
+      btcAddress: walletBtc,
+      usdtAddress: walletUsdt,
+      networkLabel: walletNetwork,
+    });
+    if (!validation.valid) {
+      setWalletError(validation.error || 'Invalid cryptocurrency wallet configuration.');
+      return;
+    }
+
+    setWalletSaving(true);
+    try {
+      const res = await store.updatePaymentConfig({
+        btcAddress: walletBtc.trim(),
+        usdtAddress: walletUsdt.trim(),
+        networkLabel: walletNetwork.trim(),
+      });
+      if (res.success) {
+        setWalletSuccess('Global deposit and SWIFT wallet addresses saved and synchronized.');
+        setFormData((prev) => ({
+          ...prev,
+          btcAddress: walletBtc.trim(),
+          usdtAddress: walletUsdt.trim(),
+          networkLabel: walletNetwork.trim(),
+        }));
+        setTimeout(() => setWalletSuccess(''), 4500);
+      } else {
+        setWalletError(res.error || 'Failed to update wallet configuration.');
+      }
+    } catch (err: any) {
+      setWalletError(formatFriendlyAppError(err, 'Unable to save payment wallet settings.'));
+    } finally {
+      setWalletSaving(false);
+    }
+  };
+
   const handleSendNotification = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!notifTargetAcc || !notifTitle || !notifMessage) return;
@@ -753,6 +859,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const pendingTransactions = transactions.filter((t) => t.status === 'Pending');
   const pendingWithdrawals = withdrawals.filter((w) => w.status === 'Pending');
   const pendingDepositsCount = mergedDeposits.filter((d) => d.status === 'Pending').length;
+  const pendingSwiftCount = swiftRequests.filter((s) => s.status === 'Pending').length;
   const pendingVerifications = verificationRequests.filter((v) => v.status === 'Pending Review');
   const activeInvestmentsCount = investments.filter((i) => i.status === 'Active').length;
   const pendingReferralsCount = referrals.filter((r) => r.status === 'Pending').length;
@@ -779,7 +886,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
-                Administrative Control System • Real-Time Firestore & Storage Synchronized
+                Administrative Control System • Real-Time Clearing & Ledger Synchronized
               </p>
             </div>
           </div>
@@ -847,29 +954,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* Overview Stat Badges */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="p-4 rounded-xl bg-[#00172e] border border-[#002b52] shadow">
-            <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+          <div className="min-w-0 overflow-hidden p-3.5 sm:p-4 rounded-xl bg-[#00172e] border border-[#002b52] shadow">
+            <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block">
               Registered Customers
             </span>
-            <p className="text-2xl font-black text-white mt-1 font-mono">{customerUsers.length}</p>
+            <p className="text-xl sm:text-2xl font-black text-white mt-1 font-mono tabular-nums">{customerUsers.length}</p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#00172e] border border-[#002b52] shadow">
-            <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">
+          <div className="min-w-0 overflow-hidden p-3.5 sm:p-4 rounded-xl bg-[#00172e] border border-[#002b52] shadow">
+            <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block">
               Total Custody Assets
             </span>
-            <p className="text-2xl font-black text-emerald-400 mt-1 font-mono">
+            <p className="text-lg sm:text-xl lg:text-2xl font-black text-emerald-400 mt-1 font-mono tabular-nums break-all sm:break-normal">
               ${totalCustodyAssets.toLocaleString('en-US', { minimumFractionDigits: 2 })}
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#00172e] border border-[#002b52] shadow">
-            <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">
+          <div className="min-w-0 overflow-hidden p-3.5 sm:p-4 rounded-xl bg-[#00172e] border border-[#002b52] shadow">
+            <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block">
               Pending Deposits & Proofs
             </span>
             <p
-              className={`text-2xl font-black mt-1 font-mono ${
+              className={`text-xl sm:text-2xl font-black mt-1 font-mono tabular-nums ${
                 pendingDepositsCount > 0 ? 'text-cyan-400 animate-pulse' : 'text-slate-400'
               }`}
             >
@@ -877,12 +984,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#00172e] border border-[#002b52] shadow">
-            <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">
+          <div className="min-w-0 overflow-hidden p-3.5 sm:p-4 rounded-xl bg-[#00172e] border border-[#002b52] shadow">
+            <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block">
               Pending Withdrawals / Wires
             </span>
             <p
-              className={`text-2xl font-black mt-1 font-mono ${
+              className={`text-xl sm:text-2xl font-black mt-1 font-mono tabular-nums ${
                 pendingWithdrawals.length + pendingTransactions.length > 0
                   ? 'text-amber-400 animate-pulse'
                   : 'text-slate-400'
@@ -934,6 +1041,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           >
             <Clock className="w-4 h-4" />
             <span>Withdrawals & Transfers ({pendingWithdrawals.length + pendingTransactions.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('swift')}
+            className={`py-3 px-4 text-xs font-bold whitespace-nowrap border-b-2 flex items-center gap-2 transition-all ${
+              activeTab === 'swift'
+                ? 'text-cyan-400 border-cyan-400 bg-[#00172e]'
+                : 'text-slate-400 border-transparent hover:text-slate-200'
+            }`}
+          >
+            <Globe className="w-4 h-4" />
+            <span>SWIFT Code Requests ({pendingSwiftCount})</span>
           </button>
 
           <button
@@ -1264,10 +1384,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
                       <div className="p-3 rounded-lg bg-[#001020] border border-[#002447]">
                         <span className="text-[10px] text-slate-400 block uppercase font-bold">
-                          SWIFT Auth Code
+                          SWIFT Clearance
                         </span>
-                        <span className="font-mono font-bold text-amber-300">
-                          {selectedUser.swiftVerificationCode || 'Unassigned'}
+                        <span
+                          className={`font-mono font-bold ${
+                            selectedUser.swiftVerified ? 'text-emerald-400' : 'text-amber-300'
+                          }`}
+                        >
+                          {selectedUser.swiftVerified ? 'Cleared' : 'Not Cleared'}
                         </span>
                       </div>
                       <div className="p-3 rounded-lg bg-[#001020] border border-[#002447]">
@@ -1896,6 +2020,195 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {/* TAB: SWIFT Code Verification Requests */}
+        {activeTab === 'swift' && (
+          <div className="p-6 rounded-2xl bg-[#00172e] border border-[#002b52] shadow-xl space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#002447] pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Globe className="w-5 h-5 text-cyan-400" />
+                  <h3 className="text-base font-extrabold text-white">
+                    SWIFT Code Requests ({swiftRequests.length})
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-400 mt-1">
+                  Review submitted $2,500.00 USD SWIFT clearance fee receipts. Approving enables international wire clearance on the customer&apos;s verified account without issuing temporary codes.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(['All', 'Pending', 'Approved', 'Cancelled'] as const).map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => setSwiftStatusFilter(status)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                      swiftStatusFilter === status
+                        ? 'bg-cyan-500 text-slate-950'
+                        : 'bg-[#001020] text-slate-400 hover:text-white border border-[#00284d]'
+                    }`}
+                  >
+                    {status}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredSwiftRequests.length === 0 ? (
+              <div className="py-12 text-center text-slate-400 text-xs">
+                No SWIFT code verification requests match this filter.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredSwiftRequests.map((req) => {
+                  const isRevealed = Boolean(revealedSwiftAccounts[req.id]);
+                  const displayAcc =
+                    req.accountNumber.length >= 4 && !isRevealed
+                      ? `••••••${req.accountNumber.slice(-4)}`
+                      : req.accountNumber;
+                  const statusLabel = req.status === 'Rejected' ? 'Cancelled' : req.status;
+
+                  return (
+                    <div
+                      key={req.id}
+                      className="p-4 rounded-xl bg-[#001326] border border-[#00284d] space-y-3 text-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-bold text-white block truncate">{req.fullName}</span>
+                          <span className="text-[11px] text-slate-400 font-mono truncate block">
+                            {req.email}
+                          </span>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="font-mono text-[11px] text-cyan-300 font-bold">
+                              Acc: {displayAcc}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRevealedSwiftAccounts((prev) => ({
+                                  ...prev,
+                                  [req.id]: !prev[req.id],
+                                }))
+                              }
+                              className="text-slate-400 hover:text-cyan-300 transition-colors p-0.5"
+                              title={isRevealed ? 'Mask account number' : 'Reveal full account number'}
+                            >
+                              {isRevealed ? (
+                                <EyeOff className="w-3.5 h-3.5" />
+                              ) : (
+                                <Eye className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                            req.status === 'Approved'
+                              ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                              : req.status === 'Pending'
+                              ? 'bg-amber-950 text-amber-400 border border-amber-800 animate-pulse'
+                              : 'bg-rose-950 text-rose-400 border border-rose-800'
+                          }`}
+                        >
+                          {statusLabel}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 bg-[#001020] p-2.5 rounded-lg border border-[#002447]">
+                        <div>
+                          <span className="text-[10px] text-slate-400 block">Payment Method</span>
+                          <span className="font-bold text-amber-300 uppercase">
+                            {req.paymentMethod.replace('_', ' ')}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-400 block">Verification Fee</span>
+                          <span className="font-mono tabular-nums font-black text-emerald-400">
+                            ${Number(req.amount || 2500).toLocaleString('en-US', { minimumFractionDigits: 2 })}{' '}
+                            {req.currency || 'USD'}
+                          </span>
+                        </div>
+                        <div className="col-span-2">
+                          <span className="text-[10px] text-slate-400 block">Submitted</span>
+                          <span className="font-mono text-[11px] text-slate-200">
+                            {new Date(req.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="text-[10px] text-slate-400 block">Transaction Reference / Hash</span>
+                        <p className="font-mono text-[11px] text-cyan-300 break-all bg-[#001020] p-1.5 rounded border border-[#002447]/60">
+                          {req.txHashOrRef || 'N/A'}
+                        </p>
+                      </div>
+
+                      {req.proofImageUrl && (
+                        <div>
+                          <span className="text-[10px] text-slate-400 block mb-1">
+                            Attached Payment Proof (Click to enlarge)
+                          </span>
+                          <img
+                            src={req.proofImageUrl}
+                            alt="SWIFT Fee Payment Proof"
+                            onClick={() => setPreviewImage(req.proofImageUrl || null)}
+                            className="h-28 w-full object-cover rounded-lg border border-[#002b52] cursor-pointer hover:opacity-90 transition-opacity"
+                          />
+                        </div>
+                      )}
+
+                      {req.processedBy && (
+                        <div className="text-[11px] text-slate-300 bg-[#001020] p-2 rounded border border-[#002447]">
+                          <span className="text-slate-400 block">
+                            Processed by <strong className="text-cyan-300">{req.processedBy}</strong>
+                            {req.processedAt ? ` • ${new Date(req.processedAt).toLocaleString()}` : ''}
+                          </span>
+                          {req.adminNotes && (
+                            <span className="text-slate-200 block mt-0.5">Note: {req.adminNotes}</span>
+                          )}
+                        </div>
+                      )}
+
+                      {req.status === 'Pending' && (
+                        <div className="pt-2 space-y-2 border-t border-[#002447]">
+                          <input
+                            type="text"
+                            value={swiftNotes[req.id] || ''}
+                            onChange={(e) =>
+                              setSwiftNotes((prev) => ({ ...prev, [req.id]: e.target.value }))
+                            }
+                            placeholder="Optional clearance / cancellation audit note..."
+                            className="w-full bg-[#001020] border border-[#003366] rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-slate-500"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={processingId === req.id}
+                              onClick={() => handleApproveSwift(req.id)}
+                              className="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition-colors disabled:opacity-50"
+                            >
+                              {processingId === req.id ? 'Processing...' : 'Approve Clearance'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={processingId === req.id}
+                              onClick={() => handleCancelSwift(req.id)}
+                              className="flex-1 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow transition-colors disabled:opacity-50"
+                            >
+                              Cancel Request
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -2629,7 +2942,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 Tier Verification Requests (Facial & Government ID)
               </h3>
               <p className="text-xs text-slate-400">
-                Review biometric facial captures and government ID uploads stored in Firebase Storage.
+                Review biometric facial captures and government ID verification uploads.
               </p>
             </div>
 
@@ -2891,276 +3204,371 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         )}
 
-        {/* TAB 8: Banking & Financial Settings (Tier 1 Super Admin Only) */}
+        {/* TAB 8: Banking, Wallet & Financial Settings (Tier 1 Super Admin Only) */}
         {activeTab === 'settings' && (
-          <form
-            onSubmit={handleSaveSettings}
-            className="p-6 rounded-2xl bg-[#00172e] border border-[#002b52] shadow-xl space-y-6"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#002447] pb-4">
-              <div>
-                <h3 className="text-base font-extrabold text-white">
-                  Critical Banking & Financial Settings
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Restricted to Tier 1 Super Administrators. Updates publish immediately to deposit & transfer interfaces.
-                </p>
-              </div>
-              {settingsSaved && (
-                <div className="px-3 py-1 rounded bg-emerald-950 text-emerald-400 text-xs font-bold border border-emerald-800 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Saved & Synchronized</span>
-                </div>
-              )}
-            </div>
-
-            {!isTier1 && (
-              <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-800 text-amber-200 text-xs flex items-center gap-3">
-                <Lock className="w-5 h-5 text-amber-400 shrink-0" />
+          <div className="space-y-6">
+            {/* Dedicated Global Deposit & Payment Wallet Settings Card */}
+            <form
+              onSubmit={handleSavePaymentWallets}
+              className="p-6 rounded-2xl bg-[#00172e] border border-cyan-500/40 shadow-xl space-y-5"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#002447] pb-4">
                 <div>
-                  <p className="font-bold">Tier 1 Super Administrator Clearance Required</p>
-                  <p className="text-amber-300/80">
-                    Tier 2 Operations Administrators can inspect configuration in read-only mode but cannot alter wallet addresses, clearing bank details, limits, or fees.
+                  <div className="flex items-center gap-2">
+                    <Wallet className="w-5 h-5 text-cyan-400" />
+                    <h3 className="text-base font-extrabold text-white uppercase tracking-wide">
+                      Deposit &amp; Payment Wallet Settings
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Updates active cryptocurrency deposit and SWIFT fee wallets across all customer portals and dynamically regenerates payment QR codes.
                   </p>
                 </div>
+                {walletSuccess && (
+                  <div className="px-3 py-1.5 rounded-lg bg-emerald-950 text-emerald-400 text-xs font-bold border border-emerald-800 flex items-center gap-1.5 shrink-0">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Saved &amp; Synchronized</span>
+                  </div>
+                )}
               </div>
-            )}
 
-            <fieldset disabled={!isTier1} className="space-y-6 disabled:opacity-75">
-              {/* Clearing Treasury Bank Coordinates */}
-              <div className="space-y-3">
-                <h4 className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
-                  Treasury Clearing Bank Coordinates
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Clearing Bank Name
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.clearingBankName || ''}
-                      onChange={(e) => setFormData({ ...formData, clearingBankName: e.target.value })}
-                      className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Beneficiary Account Name
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.clearingBankAccountName || ''}
-                      onChange={(e) =>
-                        setFormData({ ...formData, clearingBankAccountName: e.target.value })
-                      }
-                      className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      IBAN / Clearing Account #
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.clearingBankAccountNumber || ''}
-                      onChange={(e) =>
-                        setFormData({ ...formData, clearingBankAccountNumber: e.target.value })
-                      }
-                      className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      SWIFT / BIC Code
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.clearingSwiftCode || ''}
-                      onChange={(e) =>
-                        setFormData({ ...formData, clearingSwiftCode: e.target.value.toUpperCase() })
-                      }
-                      className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Clearing Country
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.clearingCountry || ''}
-                      onChange={(e) => setFormData({ ...formData, clearingCountry: e.target.value })}
-                      className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Default Referral Bonus ($ USD)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={formData.referralBonusAmount ?? 100}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          referralBonusAmount: parseFloat(e.target.value) || 0,
-                        })
-                      }
-                      className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono font-bold"
-                    />
-                  </div>
+              {/* Active Wallet Configuration Summary */}
+              <div className="p-4 rounded-xl bg-[#001020] border border-[#00284d] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="min-w-0">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Active Network Label</span>
+                  <span className="font-semibold text-cyan-300 truncate block">
+                    {settings.networkLabel || 'Bitcoin Native (SegWit) / Ethereum (ERC-20)'}
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Live BTC Address</span>
+                  <span className="font-mono text-[11px] text-amber-300 truncate block">
+                    {settings.btcAddress}
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Live USDT Address</span>
+                  <span className="font-mono text-[11px] text-emerald-300 truncate block">
+                    {settings.usdtAddress}
+                  </span>
                 </div>
               </div>
 
-              {/* Crypto Deposit Addresses */}
-              <div className="space-y-3 pt-4 border-t border-[#002447]">
-                <h4 className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
-                  Cryptocurrency Deposit Wallets
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Bitcoin (BTC) Address *
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.btcAddress}
-                      onChange={(e) => setFormData({ ...formData, btcAddress: e.target.value })}
-                      className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      USDT ERC-20 Address *
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.usdtAddress}
-                      onChange={(e) => setFormData({ ...formData, usdtAddress: e.target.value })}
-                      className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono"
-                      required
-                    />
-                  </div>
+              {walletError && (
+                <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-700 text-rose-200 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>{walletError}</span>
                 </div>
-              </div>
-
-              {/* Upgrade Fees & Tier Limits */}
-              <div className="space-y-4 pt-4 border-t border-[#002447]">
-                <h4 className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
-                  Upgrade Fees & Tier Limits ($ USD)
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Tier 2 Upgrade Fee ($)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={formData.tier2UpgradeFee}
-                      onChange={(e) =>
-                        setFormData({ ...formData, tier2UpgradeFee: parseFloat(e.target.value) || 0 })
-                      }
-                      className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Tier 3 Upgrade Fee ($)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={formData.tier3UpgradeFee}
-                      onChange={(e) =>
-                        setFormData({ ...formData, tier3UpgradeFee: parseFloat(e.target.value) || 0 })
-                      }
-                      className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      SWIFT Code Fee ($)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={formData.verificationFee}
-                      onChange={(e) =>
-                        setFormData({ ...formData, verificationFee: parseFloat(e.target.value) || 0 })
-                      }
-                      className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="p-3.5 rounded-xl bg-[#001326] border border-[#00284d] space-y-3">
-                    <span className="text-xs font-bold text-white block">Tier 2 Limits</span>
-                    <div className="grid grid-cols-2 gap-3">
-                      <input
-                        type="number"
-                        value={formData.tier2DailyLimit}
-                        onChange={(e) =>
-                          setFormData({ ...formData, tier2DailyLimit: parseFloat(e.target.value) || 0 })
-                        }
-                        className="w-full bg-[#001020] border border-[#003866] rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"
-                      />
-                      <input
-                        type="number"
-                        value={formData.tier2MonthlyLimit}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            tier2MonthlyLimit: parseFloat(e.target.value) || 0,
-                          })
-                        }
-                        className="w-full bg-[#001020] border border-[#003866] rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-[#001326] border border-[#00284d] space-y-3">
-                    <span className="text-xs font-bold text-white block">Tier 3 Limits</span>
-                    <div className="grid grid-cols-2 gap-3">
-                      <input
-                        type="number"
-                        value={formData.tier3DailyLimit}
-                        onChange={(e) =>
-                          setFormData({ ...formData, tier3DailyLimit: parseFloat(e.target.value) || 0 })
-                        }
-                        className="w-full bg-[#001020] border border-[#003866] rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"
-                      />
-                      <input
-                        type="number"
-                        value={formData.tier3MonthlyLimit}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            tier3MonthlyLimit: parseFloat(e.target.value) || 0,
-                          })
-                        }
-                        className="w-full bg-[#001020] border border-[#003866] rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {isTier1 && (
-                <button
-                  type="submit"
-                  className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>Save Financial & Banking Settings</span>
-                </button>
               )}
-            </fieldset>
-          </form>
+
+              {walletSuccess && (
+                <div className="p-3 rounded-xl bg-emerald-950/70 border border-emerald-700 text-emerald-200 text-xs flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>{walletSuccess}</span>
+                </div>
+              )}
+
+              <fieldset disabled={!isTier1 || walletSaving} className="space-y-4 disabled:opacity-75">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Active Settlement Network Label *
+                  </label>
+                  <select
+                    value={walletNetwork}
+                    onChange={(e) => setWalletNetwork(e.target.value)}
+                    className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+                  >
+                    <option value="Bitcoin Native (SegWit) / Ethereum (ERC-20)">
+                      Bitcoin Native (SegWit) / Ethereum (ERC-20)
+                    </option>
+                    <option value="Bitcoin Native (SegWit) / Tron (TRC-20)">
+                      Bitcoin Native (SegWit) / Tron (TRC-20)
+                    </option>
+                    <option value="Bitcoin Native (Legacy/SegWit) / Ethereum (ERC-20)">
+                      Bitcoin Native (Legacy/SegWit) / Ethereum (ERC-20)
+                    </option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Bitcoin (BTC) Deposit Address *
+                    </label>
+                    <input
+                      type="text"
+                      value={walletBtc}
+                      onChange={(e) => setWalletBtc(e.target.value)}
+                      placeholder="bc1..., 1..., or 3..."
+                      className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-cyan-400"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      USDT Deposit Address ({walletNetwork.toLowerCase().includes('trc') ? 'TRC-20' : 'ERC-20'}) *
+                    </label>
+                    <input
+                      type="text"
+                      value={walletUsdt}
+                      onChange={(e) => setWalletUsdt(e.target.value)}
+                      placeholder={walletNetwork.toLowerCase().includes('trc') ? 'T...' : '0x...'}
+                      className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-cyan-400"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {isTier1 && (
+                  <button
+                    type="submit"
+                    disabled={walletSaving}
+                    className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>{walletSaving ? 'Updating Wallets...' : 'Save Deposit & Payment Wallets'}</span>
+                  </button>
+                )}
+              </fieldset>
+            </form>
+
+            {/* Treasury Clearing Bank & Tier Configuration */}
+            <form
+              onSubmit={handleSaveSettings}
+              className="p-6 rounded-2xl bg-[#00172e] border border-[#002b52] shadow-xl space-y-6"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#002447] pb-4">
+                <div>
+                  <h3 className="text-base font-extrabold text-white">
+                    Critical Banking &amp; Financial Settings
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Restricted to Tier 1 Super Administrators. Updates publish immediately to deposit &amp; transfer interfaces.
+                  </p>
+                </div>
+                {settingsSaved && (
+                  <div className="px-3 py-1 rounded bg-emerald-950 text-emerald-400 text-xs font-bold border border-emerald-800 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Saved &amp; Synchronized</span>
+                  </div>
+                )}
+              </div>
+
+              {!isTier1 && (
+                <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-800 text-amber-200 text-xs flex items-center gap-3">
+                  <Lock className="w-5 h-5 text-amber-400 shrink-0" />
+                  <div>
+                    <p className="font-bold">Tier 1 Super Administrator Clearance Required</p>
+                    <p className="text-amber-300/80">
+                      Tier 2 Operations Administrators can inspect configuration in read-only mode but cannot alter wallet addresses, clearing bank details, limits, or fees.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <fieldset disabled={!isTier1} className="space-y-6 disabled:opacity-75">
+                {/* Clearing Treasury Bank Coordinates */}
+                <div className="space-y-3">
+                  <h4 className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
+                    Treasury Clearing Bank Coordinates
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        Clearing Bank Name
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.clearingBankName || ''}
+                        onChange={(e) => setFormData({ ...formData, clearingBankName: e.target.value })}
+                        className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        Beneficiary Account Name
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.clearingBankAccountName || ''}
+                        onChange={(e) =>
+                          setFormData({ ...formData, clearingBankAccountName: e.target.value })
+                        }
+                        className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        IBAN / Clearing Account #
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.clearingBankAccountNumber || ''}
+                        onChange={(e) =>
+                          setFormData({ ...formData, clearingBankAccountNumber: e.target.value })
+                        }
+                        className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        SWIFT / BIC Code
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.clearingSwiftCode || ''}
+                        onChange={(e) =>
+                          setFormData({ ...formData, clearingSwiftCode: e.target.value.toUpperCase() })
+                        }
+                        className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        Clearing Country
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.clearingCountry || ''}
+                        onChange={(e) => setFormData({ ...formData, clearingCountry: e.target.value })}
+                        className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        Default Referral Bonus ($ USD)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.referralBonusAmount ?? 100}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            referralBonusAmount: parseFloat(e.target.value) || 0,
+                          })
+                        }
+                        className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono font-bold"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Upgrade Fees & Tier Limits */}
+                <div className="space-y-4 pt-4 border-t border-[#002447]">
+                  <h4 className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
+                    Upgrade Fees &amp; Tier Limits ($ USD)
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        Tier 2 Upgrade Fee ($)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.tier2UpgradeFee}
+                        onChange={(e) =>
+                          setFormData({ ...formData, tier2UpgradeFee: parseFloat(e.target.value) || 0 })
+                        }
+                        className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        Tier 3 Upgrade Fee ($)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.tier3UpgradeFee}
+                        onChange={(e) =>
+                          setFormData({ ...formData, tier3UpgradeFee: parseFloat(e.target.value) || 0 })
+                        }
+                        className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        SWIFT Code Fee ($)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.verificationFee}
+                        onChange={(e) =>
+                          setFormData({ ...formData, verificationFee: parseFloat(e.target.value) || 0 })
+                        }
+                        className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="p-3.5 rounded-xl bg-[#001326] border border-[#00284d] space-y-3">
+                      <span className="text-xs font-bold text-white block">Tier 2 Limits</span>
+                      <div className="grid grid-cols-2 gap-3">
+                        <input
+                          type="number"
+                          value={formData.tier2DailyLimit}
+                          onChange={(e) =>
+                            setFormData({ ...formData, tier2DailyLimit: parseFloat(e.target.value) || 0 })
+                          }
+                          className="w-full bg-[#001020] border border-[#003866] rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"
+                        />
+                        <input
+                          type="number"
+                          value={formData.tier2MonthlyLimit}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              tier2MonthlyLimit: parseFloat(e.target.value) || 0,
+                            })
+                          }
+                          className="w-full bg-[#001020] border border-[#003866] rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-[#001326] border border-[#00284d] space-y-3">
+                      <span className="text-xs font-bold text-white block">Tier 3 Limits</span>
+                      <div className="grid grid-cols-2 gap-3">
+                        <input
+                          type="number"
+                          value={formData.tier3DailyLimit}
+                          onChange={(e) =>
+                            setFormData({ ...formData, tier3DailyLimit: parseFloat(e.target.value) || 0 })
+                          }
+                          className="w-full bg-[#001020] border border-[#003866] rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"
+                        />
+                        <input
+                          type="number"
+                          value={formData.tier3MonthlyLimit}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              tier3MonthlyLimit: parseFloat(e.target.value) || 0,
+                            })
+                          }
+                          className="w-full bg-[#001020] border border-[#003866] rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {isTier1 && (
+                  <button
+                    type="submit"
+                    className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>Save Financial &amp; Banking Settings</span>
+                  </button>
+                )}
+              </fieldset>
+            </form>
+          </div>
         )}
 
         {/* TAB 9: Two-Tier Admin Management (Tier 1 Only) */}
@@ -3486,7 +3894,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </h3>
                   </div>
                   <p className="text-xs text-slate-400 mt-1">
-                    Export a complete Cloud Firestore backup before wiping customer records. All administrator accounts remain strictly protected and untouched.
+                    Export a complete database backup before wiping customer records. All administrator accounts remain strictly protected and untouched.
                   </p>
                 </div>
               </div>
@@ -3511,7 +3919,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           Step 1 — Mandatory Pre-Reset Backup
                         </span>
                         <h4 className="text-sm font-extrabold text-white mt-2">
-                          Export Complete Cloud Firestore Backup (.json)
+                          Export Complete Database Backup (.json)
                         </h4>
                         <p className="text-xs text-slate-400 mt-0.5">
                           Downloads all customer profiles, deposits, withdrawals, transactions, KYC records, support chats, settings, and admin records.
@@ -3645,7 +4053,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           Reset Complete — {resetResult.preservedAdmins} administrator account(s) preserved.
                         </p>
                         <p className="text-slate-300 text-[11px]">
-                          Customer Firestore collections cleared:{' '}
+                          Customer records cleared:{' '}
                           <span className="font-mono text-cyan-300">
                             {Object.entries(resetResult.deletedCounts)
                               .map(([k, v]) => `${k}: ${v}`)
@@ -3653,7 +4061,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </span>
                         </p>
                         <p className="text-amber-300 text-[11px]">
-                          Note: If you want to reuse the exact same old customer email addresses with Email/Password registration, also remove those non-admin test accounts in Firebase Console &gt; Authentication &gt; Users. New email addresses and Google Sign-In accounts work immediately.
+                          Note: New customer registrations with fresh email addresses work immediately. Previously deleted email credentials require authentication directory clearance before reuse.
                         </p>
                       </div>
                     )}

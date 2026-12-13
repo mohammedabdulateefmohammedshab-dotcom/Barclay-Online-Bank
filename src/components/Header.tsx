@@ -30,6 +30,7 @@ interface HeaderProps {
   onChangeLang: (lang: SupportedLanguage) => void;
   onOpenAbout: () => void;
   onOpenSupport: () => void;
+  onOpenCustomerDrawer?: () => void;
   activeTab?: string;
   onSelectTab?: (tab: string) => void;
 }
@@ -47,6 +48,7 @@ export const Header: React.FC<HeaderProps> = ({
   onChangeLang,
   onOpenAbout,
   onOpenSupport,
+  onOpenCustomerDrawer,
   activeTab,
   onSelectTab
 }) => {
@@ -258,6 +260,20 @@ export const Header: React.FC<HeaderProps> = ({
                       <span>My Accounts & Cards</span>
                     </button>
 
+                    {onOpenCustomerDrawer && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenCustomerDrawer();
+                          setUserMenuOpen(false);
+                        }}
+                        className="w-full px-4 py-2.5 text-left hover:bg-white/[0.06] text-cyan-300 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <Menu className="w-4 h-4 text-cyan-400" />
+                        <span>Banking Menu & Profile</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
@@ -369,16 +385,32 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {currentUser && (
-            <button
-              type="button"
-              onClick={() => handleNavClick('dashboard')}
-              className={`w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors flex items-center gap-2 ${
-                activeTab === 'dashboard' ? 'bg-white/[0.06] text-blue-400' : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <LayoutDashboard className="w-4 h-4 text-blue-400" />
-              <span>Dashboard</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => handleNavClick('dashboard')}
+                className={`w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors flex items-center gap-2 ${
+                  activeTab === 'dashboard' ? 'bg-white/[0.06] text-blue-400' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <LayoutDashboard className="w-4 h-4 text-blue-400" />
+                <span>Dashboard</span>
+              </button>
+
+              {onOpenCustomerDrawer && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenCustomerDrawer();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold text-cyan-300 hover:bg-white/[0.06] flex items-center gap-2"
+                >
+                  <CreditCard className="w-4 h-4 text-cyan-400" />
+                  <span>Banking Menu & Profile</span>
+                </button>
+              )}
+            </>
           )}
 
           {(currentUser?.role === 'admin' || activeAdmin || store.isCurrentUserAdmin()) && (

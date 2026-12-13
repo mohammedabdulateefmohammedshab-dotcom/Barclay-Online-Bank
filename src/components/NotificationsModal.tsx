@@ -10,7 +10,7 @@ import {
   Trash2,
   Clock
 } from 'lucide-react';
-import { BankNotification } from '../types';
+import { BankNotification, UserProfile } from '../types';
 import { store } from '../lib/store';
 import { BrandLogo } from './BrandLogo';
 
@@ -19,13 +19,15 @@ interface NotificationsModalProps {
   onClose: () => void;
   notifications: BankNotification[];
   userId: string;
+  currentUser?: UserProfile | null;
 }
 
 export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   isOpen,
   onClose,
   notifications,
-  userId
+  userId,
+  currentUser
 }) => {
   if (!isOpen) return null;
 
@@ -58,11 +60,25 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
         
         {/* Header */}
         <div className="px-6 py-4 border-b border-[#002b52] flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <BrandLogo variant="horizontal" size="sm" />
-            <div>
+          <div className="flex items-center gap-3 min-w-0">
+            {currentUser ? (
+              currentUser.photoUrl ? (
+                <img
+                  src={currentUser.photoUrl}
+                  alt={currentUser.fullName}
+                  className="w-9 h-9 rounded-full object-cover border border-cyan-400/50 shrink-0"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-500 text-slate-950 flex items-center justify-center font-black text-xs shrink-0">
+                  {currentUser.fullName.charAt(0)}{currentUser.surname.charAt(0)}
+                </div>
+              )
+            ) : (
+              <BrandLogo variant="horizontal" size="sm" />
+            )}
+            <div className="min-w-0">
               <h3 className="text-sm font-extrabold text-white">Account Notifications</h3>
-              <p className="text-[10px] text-cyan-300">Real-time alerts, transfer statuses & compliance notices</p>
+              <p className="text-[10px] text-cyan-300 truncate">Real-time alerts, transfer statuses & compliance notices</p>
             </div>
           </div>
 

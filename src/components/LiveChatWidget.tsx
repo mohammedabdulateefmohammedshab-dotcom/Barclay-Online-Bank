@@ -6,7 +6,7 @@ import {
   Headphones,
   Mail
 } from 'lucide-react';
-import { store } from '../lib/store';
+import { store, formatFriendlyAppError } from '../lib/store';
 import { UserProfile, SupportConversation } from '../types';
 
 interface LiveChatWidgetProps {
@@ -71,7 +71,7 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
       });
     } catch (err: any) {
       setInputText(msgText);
-      setChatError(err?.message || 'Unable to send message. Please check your connection.');
+      setChatError(formatFriendlyAppError(err, 'Unable to send message. Please check your connection.'));
     } finally {
       setSending(false);
     }

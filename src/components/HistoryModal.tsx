@@ -55,7 +55,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
               <h3 className="text-base font-black text-white">
                 {filterType === 'withdrawals' ? 'Withdrawal History' : 'Transaction History & Ledgers'}
               </h3>
-              <p className="text-xs text-slate-400">Permanent Cloud Firestore custody record</p>
+              <p className="text-xs text-slate-400">Verified account transaction ledger</p>
             </div>
           </div>
 
@@ -163,7 +163,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                   </div>
 
                   <div className="text-right shrink-0">
-                    <p className={`font-mono font-black text-xs sm:text-sm ${
+                    <p className={`font-mono font-black tabular-nums text-xs sm:text-sm ${
                       isCredit ? 'text-emerald-400' : 'text-slate-100'
                     }`}>
                       {isCredit ? '+' : '-'}${tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}

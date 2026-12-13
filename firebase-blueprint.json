@@ -11,6 +11,7 @@
         "fullName": { "type": "string", "maxLength": 100 },
         "surname": { "type": "string", "maxLength": 100 },
         "email": { "type": "string", "maxLength": 150 },
+        "phoneNumber": { "type": "string", "maxLength": 40 },
         "country": { "type": "string", "maxLength": 100 },
         "pin": { "type": "string", "maxLength": 4, "minLength": 4 },
         "photoUrl": { "type": "string", "maxLength": 500000 },
@@ -320,6 +321,7 @@
         "tier3MonthlyLimit": { "type": "number" },
         "btcAddress": { "type": "string", "maxLength": 200 },
         "usdtAddress": { "type": "string", "maxLength": 200 },
+        "networkLabel": { "type": "string", "maxLength": 120 },
         "clearingBankName": { "type": "string", "maxLength": 150 },
         "clearingBankAccountName": { "type": "string", "maxLength": 150 },
         "clearingBankAccountNumber": { "type": "string", "maxLength": 80 },
@@ -331,17 +333,34 @@
       },
       "required": ["tier2UpgradeFee", "tier3UpgradeFee", "tier2DailyLimit", "tier2MonthlyLimit", "btcAddress", "usdtAddress"]
     },
+    "PaymentConfig": {
+      "title": "PaymentConfig",
+      "description": "Centralized deposit and payment wallet configuration",
+      "type": "object",
+      "properties": {
+        "btcAddress": { "type": "string", "maxLength": 200 },
+        "usdtAddress": { "type": "string", "maxLength": 200 },
+        "networkLabel": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "maxLength": 50 },
+        "updatedBy": { "type": "string", "maxLength": 150 }
+      },
+      "required": ["btcAddress", "usdtAddress", "networkLabel", "updatedAt"]
+    },
     "SwiftRequest": {
       "title": "SwiftRequest",
-      "description": "International SWIFT code issuance request",
+      "description": "International SWIFT clearance verification request",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
         "userId": { "type": "string", "maxLength": 128 },
         "accountNumber": { "type": "string", "maxLength": 10 },
         "fullName": { "type": "string", "maxLength": 200 },
-        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected"] },
+        "currency": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Cancelled", "Rejected"] },
         "assignedCode": { "type": "string", "maxLength": 20 },
+        "processedBy": { "type": "string", "maxLength": 150 },
+        "processedById": { "type": "string", "maxLength": 128 },
+        "processedAt": { "type": "string", "maxLength": 50 },
         "createdAt": { "type": "string", "maxLength": 50 },
         "updatedAt": { "type": "string", "maxLength": 50 }
       },
@@ -386,6 +405,7 @@
     "/notifications/{notificationId}": { "schema": "Notification", "description": "User alerts" },
     "/chat_conversations/{convId}": { "schema": "SupportConversation", "description": "Real-time customer support chat threads" },
     "/audit_logs/{logId}": { "schema": "AdminAuditLog", "description": "Immutable admin audit log" },
-    "/settings/financial": { "schema": "FinancialSettings", "description": "Tier 1 bank configuration" }
+    "/settings/financial": { "schema": "FinancialSettings", "description": "Tier 1 bank configuration" },
+    "/settings/paymentConfig": { "schema": "PaymentConfig", "description": "Active deposit wallet configuration" }
   }
 }

@@ -121,7 +121,7 @@ service cloud.firestore {
           (
             (
               incoming().diff(existing()).affectedKeys().hasOnly([
-                'username', 'fullName', 'surname', 'country', 'photoUrl', 'pin', 'currency', 'card', 'updatedAt'
+                'username', 'fullName', 'surname', 'country', 'phoneNumber', 'photoUrl', 'pin', 'currency', 'card', 'updatedAt'
               ]) &&
               incoming().balance == existing().balance &&
               incoming().role == existing().role &&
@@ -322,10 +322,26 @@ service cloud.firestore {
       allow delete: if isValidId(convId) && isTier1Admin();
     }
 
-    // ==================== GLOBAL FINANCIAL SETTINGS (TIER 1 ONLY) ====================
+    // ==================== GLOBAL FINANCIAL & PAYMENT WALLET SETTINGS ====================
     match /settings/{settingId} {
-      allow read: if true;
-      allow write: if isValidId(settingId) && isTier1Admin();
+      allow read: if settingId == 'paymentConfig' ? isSignedIn() : true;
+      allow write: if isValidId(settingId) && (
+        settingId == 'paymentConfig'
+          ? (
+              isAdmin() &&
+              incoming().btcAddress is string &&
+              incoming().btcAddress.size() >= 10 &&
+              incoming().btcAddress.size() <= 200 &&
+              incoming().usdtAddress is string &&
+              incoming().usdtAddress.size() >= 10 &&
+              incoming().usdtAddress.size() <= 200 &&
+              incoming().networkLabel is string &&
+              incoming().networkLabel.size() >= 2 &&
+              incoming().networkLabel.size() <= 120 &&
+              incoming().updatedAt is string
+            )
+          : isTier1Admin()
+      );
     }
 
     // ==================== CONNECTION PROBE ====================

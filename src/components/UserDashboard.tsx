@@ -19,8 +19,6 @@ import {
   Snowflake,
   ShieldAlert,
   CheckCircle,
-  Menu,
-  Bell,
   ExternalLink,
   ChevronRight
 } from 'lucide-react';
@@ -33,9 +31,10 @@ import {
   WithdrawalRecord,
   InvestmentPlan,
   UserInvestment,
-  ReferralRecord
+  ReferralRecord,
+  VerificationRequest
 } from '../types';
-import { store } from '../lib/store';
+import { store, formatFriendlyAppError } from '../lib/store';
 import { BrandLogo } from './BrandLogo';
 import { CustomerNavDrawer } from './CustomerNavDrawer';
 import { ProfileModal } from './ProfileModal';
@@ -57,7 +56,10 @@ interface UserDashboardProps {
   investmentPlans: InvestmentPlan[];
   investments: UserInvestment[];
   referrals: ReferralRecord[];
+  verificationRequests?: VerificationRequest[];
   settings: FinancialSettings;
+  drawerOpen?: boolean;
+  onCloseDrawer?: () => void;
   onOpenDeposit: () => void;
   onOpenTransfer: () => void;
   onOpenWithdrawal: () => void;
@@ -76,13 +78,16 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
   investmentPlans,
   investments,
   referrals,
+  verificationRequests = [],
   settings,
+  drawerOpen: controlledDrawerOpen,
+  onCloseDrawer,
   onOpenDeposit,
   onOpenTransfer,
   onOpenWithdrawal,
   onOpenTierUpgrade,
   onOpenReceipt,
-  onOpenNotifications,
+  onOpenNotifications: _onOpenNotifications,
   onOpenSupport,
   onLogout = () => {}
 }) => {
@@ -90,8 +95,13 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
   const [showCardNumber, setShowCardNumber] = useState(false);
   const [copiedAcc, setCopiedAcc] = useState(false);
 
-  // Modals state triggered via hamburger menu or dashboard quick actions
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  // Modals state triggered via header menu or dashboard quick actions
+  const [localDrawerOpen, setLocalDrawerOpen] = useState(false);
+  const isDrawerOpen = controlledDrawerOpen !== undefined ? controlledDrawerOpen : localDrawerOpen;
+  const closeDrawer = () => {
+    if (onCloseDrawer) onCloseDrawer();
+    else setLocalDrawerOpen(false);
+  };
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [accountInfoModalOpen, setAccountInfoModalOpen] = useState(false);
   const [securityModalOpen, setSecurityModalOpen] = useState(false);
@@ -156,7 +166,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
         });
       }
     } catch (err: any) {
-      setCardActionMsg({ type: 'error', text: err.message || 'Issuance failed.' });
+      setCardActionMsg({ type: 'error', text: formatFriendlyAppError(err, 'Card issuance failed.') });
     } finally {
       setCardActionLoading(false);
     }
@@ -177,7 +187,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
         setActivationCodeInput('');
       }
     } catch (err: any) {
-      setCardActionMsg({ type: 'error', text: err.message || 'Activation error' });
+      setCardActionMsg({ type: 'error', text: formatFriendlyAppError(err, 'Card activation failed.') });
     } finally {
       setCardActionLoading(false);
     }
@@ -197,7 +207,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
         });
       }
     } catch (err: any) {
-      setCardActionMsg({ type: 'error', text: err.message || 'Action error' });
+      setCardActionMsg({ type: 'error', text: formatFriendlyAppError(err, 'Unable to update card status.') });
     } finally {
       setCardActionLoading(false);
     }
@@ -267,22 +277,13 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
-              onClick={onOpenNotifications}
-              className="p-2 sm:p-2.5 rounded-xl bg-[#0F223D] hover:bg-[#162C4E] border border-[#1E3A5F] text-slate-300 hover:text-white transition-colors relative"
-              title="Notifications"
+              type="button"
+              onClick={() => setProfileModalOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0F223D] hover:bg-[#162C4E] border border-[#1E3A5F] text-cyan-300 text-xs font-bold transition-colors cursor-pointer"
             >
-              <Bell className="w-4 h-4" />
-            </button>
-
-            <button
-              onClick={() => setDrawerOpen(true)}
-              className="px-3.5 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-extrabold text-xs flex items-center gap-2 shadow-lg shadow-blue-500/20 transition-all cursor-pointer"
-              title="Open Navigation Menu"
-            >
-              <Menu className="w-4 h-4 stroke-[2.5]" />
-              <span className="hidden sm:inline">Menu</span>
+              <span>View Profile</span>
             </button>
           </div>
         </div>
@@ -374,7 +375,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               </div>
 
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-[26px] sm:text-4xl font-black text-white font-mono tracking-tight">
+                <span className="text-[26px] sm:text-4xl font-black text-white font-mono tabular-nums tracking-tight">
                   {showBalance
                     ? `$${currentUser.balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                     : '••••••••••'}
@@ -785,7 +786,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                     </div>
 
                     <div className="text-right shrink-0">
-                      <p className={`font-mono font-black text-xs sm:text-sm ${
+                      <p className={`font-mono tabular-nums font-black text-xs sm:text-sm ${
                         isCredit ? 'text-emerald-400' : 'text-slate-100'
                       }`}>
                         {isCredit ? '+' : '-'}${tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -823,8 +824,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
 
       {/* Navigation Drawer & Modals */}
       <CustomerNavDrawer
-        isOpen={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
+        isOpen={isDrawerOpen}
+        onClose={closeDrawer}
         currentUser={currentUser}
         onOpenProfile={() => setProfileModalOpen(true)}
         onOpenAccountSettings={() => setAccountSettingsModalOpen(true)}
@@ -852,6 +853,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
         isOpen={profileModalOpen}
         onClose={() => setProfileModalOpen(false)}
         currentUser={currentUser}
+        verificationRequests={verificationRequests}
       />
 
       <AccountInfoModal

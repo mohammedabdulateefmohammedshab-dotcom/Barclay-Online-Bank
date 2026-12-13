@@ -443,7 +443,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="relative flex items-center py-1">
                 <div className="flex-grow border-t border-white/10" />
                 <span className="shrink mx-3 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                  Or Instant Firebase SSO
+                  Or Single Sign-On
                 </span>
                 <div className="flex-grow border-t border-white/10" />
               </div>
@@ -630,7 +630,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'forgot' && (
             <form onSubmit={handleForgotPassword} className="space-y-4">
               <div className="text-xs text-slate-300">
-                <p>Enter your registered email address, username, or 10-digit account number. We will dispatch a Firebase password reset link to your registered email.</p>
+                <p>Enter your registered email address, username, or 10-digit account number. We will dispatch a secure password reset link to your registered email.</p>
               </div>
 
               <div>

@@ -11,7 +11,7 @@ import {
   KeyRound,
   ShieldAlert,
 } from 'lucide-react';
-import { store } from '../lib/store';
+import { store, formatFriendlyAuthError } from '../lib/store';
 import { AdminRoleRecord, UserProfile } from '../types';
 import { BrandLogo } from './BrandLogo';
 
@@ -68,7 +68,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
         onSuccess(res.adminRecord || null, res.adminUser || null);
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Administrator authentication failed.');
+      setErrorMessage(formatFriendlyAuthError(err, 'Administrator authentication failed.'));
     } finally {
       setLoading(false);
     }
@@ -105,7 +105,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
       if (res.code === 'EMAIL_EXISTS') {
         setShowResetPrompt(true);
         setErrorMessage(
-          'This email already has an active Firebase Authentication account. Sign in on the Admin Login page with its existing password, or send a password reset email below.'
+          'This email already has an active administrator account. Sign in on the Admin Login page with its existing password, or send a password reset email below.'
         );
       } else if (res.error) {
         setErrorMessage(res.error);
@@ -113,7 +113,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
         onSuccess(res.adminRecord, null);
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Unable to complete one-time password setup.');
+      setErrorMessage(formatFriendlyAuthError(err, 'Unable to complete one-time password setup.'));
     } finally {
       setLoading(false);
     }
@@ -154,7 +154,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
         onSuccess(res.adminRecord || null, res.adminUser || null);
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Google administrator authentication failed.');
+      setErrorMessage(formatFriendlyAuthError(err, 'Google administrator authentication failed.'));
     } finally {
       setLoading(false);
     }
@@ -197,7 +197,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
             <p className="text-xs text-slate-400 mt-1">
               {view === 'login'
                 ? 'Sign in with your authorized administrator credentials to access the Aegis Admin Portal.'
-                : 'Create a one-time Firebase password for an uninitialized owner administrator email, or request a reset link.'}
+                : 'Create a one-time password for an uninitialized owner administrator email, or request a reset link.'}
             </p>
           </div>
 
@@ -428,7 +428,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
 
             <div className="pt-2 border-t border-white/[0.06] flex items-center gap-2 text-[11px] text-slate-500">
               <ShieldAlert className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span>Protected by Firebase Authentication & role-isolated access control.</span>
+              <span>Protected by encrypted authentication & role-isolated access control.</span>
             </div>
           </div>
         </div>

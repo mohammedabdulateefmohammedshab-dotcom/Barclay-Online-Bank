@@ -1,21 +1,18 @@
-import React, { useState } from 'react';
-import { 
-  X, 
-  ShieldCheck, 
-  Copy, 
-  Check, 
-  Upload, 
-  ArrowRight, 
-  AlertCircle, 
-  CheckCircle2, 
-  Globe, 
-  Coins, 
-  Lock,
-  Clock,
-  Sparkles
+import React, { useState, useEffect } from 'react';
+import {
+  X,
+  Copy,
+  Check,
+  Upload,
+  ArrowRight,
+  AlertCircle,
+  CheckCircle2,
+  Loader2
 } from 'lucide-react';
+import QRCode from 'qrcode';
 import { UserProfile, FinancialSettings, PaymentMethod } from '../types';
-import { store } from '../lib/store';
+import { store, formatFriendlyAppError } from '../lib/store';
+import { uploadMediaFile } from '../lib/firebase';
 import { BrandLogo } from './BrandLogo';
 
 interface SwiftCodeModalProps {
@@ -35,14 +32,31 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
   const [txHash, setTxHash] = useState('');
   const [notes, setNotes] = useState('');
   const [proofImage, setProofImage] = useState<string>('');
+  const [uploadingProof, setUploadingProof] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copiedAddress, setCopiedAddress] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [success, setSuccess] = useState(false);
 
-  if (!isOpen) return null;
-
   const currentAddress = selectedMethod === 'BTC' ? settings.btcAddress : settings.usdtAddress;
+
+  useEffect(() => {
+    if (!isOpen || !currentAddress) return;
+    let cancelled = false;
+    QRCode.toDataURL(currentAddress, { width: 180, margin: 1 })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, currentAddress]);
+
+  if (!isOpen) return null;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(currentAddress);
@@ -50,7 +64,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
     setTimeout(() => setCopiedAddress(false), 2000);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -59,12 +73,16 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setProofImage(reader.result as string);
-      setErrorMessage('');
-    };
-    reader.readAsDataURL(file);
+    setUploadingProof(true);
+    setErrorMessage('');
+    try {
+      const uploaded = await uploadMediaFile(file, `swift_proofs/${currentUser.uid}`);
+      setProofImage(uploaded.url);
+    } catch (err: any) {
+      setErrorMessage(formatFriendlyAppError(err, 'Unable to upload payment proof image.'));
+    } finally {
+      setUploadingProof(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -88,13 +106,11 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
 
       setSuccess(true);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to submit SWIFT verification request.');
+      setErrorMessage(formatFriendlyAppError(err, 'Unable to submit SWIFT verification request. Please try again.'));
     } finally {
       setIsSubmitting(false);
     }
   };
-
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(currentAddress)}`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200">
@@ -137,7 +153,11 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
                 </div>
                 <div className="flex justify-between text-slate-400">
                   <span>Payment Gateway:</span>
-                  <span className="font-semibold text-white">{selectedMethod === 'BTC' ? 'Bitcoin Network (Native)' : 'USDT (Ethereum ERC-20)'}</span>
+                  <span className="font-semibold text-white">
+                    {selectedMethod === 'BTC'
+                      ? 'Bitcoin Network (Native)'
+                      : settings.networkLabel || 'USDT Stablecoin'}
+                  </span>
                 </div>
                 <div className="flex justify-between text-slate-400">
                   <span>Verification Status:</span>
@@ -145,7 +165,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
                 </div>
               </div>
               <p className="text-[11px] text-slate-400">
-                Once Aegis clearance is completed, your authorized 4-digit SWIFT transfer code will be dispatched directly to your in-app notifications.
+                Once Aegis verification is approved, international transfer clearance will be activated on your account and transfers will authorize using your 4-digit security PIN.
               </p>
               <button
                 onClick={onClose}
@@ -224,7 +244,9 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
                     </div>
                     <div>
                       <p className="text-xs font-bold leading-tight">Tether USD</p>
-                      <p className="text-[10px] text-slate-400">Ethereum ERC-20</p>
+                      <p className="text-[10px] text-slate-400">
+                        {settings.networkLabel || 'Ethereum ERC-20'}
+                      </p>
                     </div>
                   </button>
                 </div>
@@ -241,8 +263,12 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <div className="p-1.5 rounded-xl bg-white shrink-0">
-                    <img src={qrUrl} alt="Deposit QR" className="w-20 h-20" />
+                  <div className="w-20 h-20 p-1.5 rounded-xl bg-white shrink-0 flex items-center justify-center">
+                    {qrDataUrl ? (
+                      <img src={qrDataUrl} alt="Deposit QR" className="w-full h-full object-contain" />
+                    ) : (
+                      <Loader2 className="w-5 h-5 text-slate-700 animate-spin" />
+                    )}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="p-2.5 rounded-xl bg-[#00172e] border border-[#002b52] font-mono text-xs text-cyan-300 break-all select-all leading-relaxed">
@@ -287,7 +313,12 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
                     onChange={handleFileUpload}
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   />
-                  {proofImage ? (
+                  {uploadingProof ? (
+                    <div className="flex items-center justify-center gap-2 text-xs text-cyan-300 py-1">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Uploading proof screenshot...</span>
+                    </div>
+                  ) : proofImage ? (
                     <div className="flex items-center justify-center gap-3">
                       <img src={proofImage} alt="Receipt preview" className="w-12 h-12 object-cover rounded-lg border border-cyan-400" />
                       <div className="text-left">
@@ -307,7 +338,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
               {/* Submit CTA */}
               <button
                 type="submit"
-                disabled={isSubmitting || !txHash.trim()}
+                disabled={isSubmitting || uploadingProof || !txHash.trim()}
                 className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black text-xs shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
               >
                 {isSubmitting ? 'Transmitting for Aegis Review...' : 'I Have Deposited ($2,500)'}

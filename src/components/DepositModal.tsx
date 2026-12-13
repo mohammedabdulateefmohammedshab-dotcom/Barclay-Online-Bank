@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   Copy,
@@ -11,8 +11,9 @@ import {
   DollarSign,
   Loader2
 } from 'lucide-react';
+import QRCode from 'qrcode';
 import { UserProfile, FinancialSettings } from '../types';
-import { store } from '../lib/store';
+import { store, formatFriendlyAppError } from '../lib/store';
 import { uploadMediaFile } from '../lib/firebase';
 import { BrandLogo } from './BrandLogo';
 
@@ -32,6 +33,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
   const [activeTab, setActiveTab] = useState<'crypto' | 'wire'>('crypto');
   const [selectedCrypto, setSelectedCrypto] = useState<'BTC' | 'USDT'>('BTC');
   const [copiedText, setCopiedText] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
   const [showProofModal, setShowProofModal] = useState(false);
   const [proofAmount, setProofAmount] = useState('');
@@ -42,6 +44,23 @@ export const DepositModal: React.FC<DepositModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  const activeAddress = selectedCrypto === 'BTC' ? settings.btcAddress : settings.usdtAddress;
+
+  useEffect(() => {
+    if (!isOpen || !activeAddress) return;
+    let cancelled = false;
+    QRCode.toDataURL(activeAddress, { width: 180, margin: 1 })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, activeAddress]);
 
   if (!isOpen) return null;
 
@@ -65,7 +84,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
       const res = await uploadMediaFile(file, `deposit_proofs/${currentUser.uid}`);
       setProofImage(res.url);
     } catch (err: any) {
-      setSubmitError(err?.message || 'Failed to upload deposit proof.');
+      setSubmitError(formatFriendlyAppError(err, 'Unable to upload deposit proof. Please try again.'));
     } finally {
       setUploadingProof(false);
     }
@@ -113,7 +132,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
         }, 2200);
       }
     } catch (err: any) {
-      setSubmitError(err.message || 'Failed to submit deposit request.');
+      setSubmitError(formatFriendlyAppError(err, 'Unable to submit deposit request. Please try again.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -201,7 +220,11 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                   </div>
                   <div>
                     <p className="text-xs font-bold text-white">Tether USD</p>
-                    <p className="text-[10px] text-emerald-400 font-mono">USDT (ERC-20)</p>
+                    <p className="text-[10px] text-emerald-400 font-mono">
+                      {settings.networkLabel?.includes('TRC') && !settings.networkLabel?.includes('ERC')
+                        ? 'USDT (TRC-20)'
+                        : 'USDT Stablecoin'}
+                    </p>
                   </div>
                 </button>
               </div>
@@ -209,7 +232,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
               <div className="p-4 rounded-xl bg-[#001f3d] border border-[#003866] space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-300">
-                    {selectedCrypto === 'BTC' ? 'Official Bitcoin Deposit Address' : 'Official USDT (ERC-20) Address'}
+                    {selectedCrypto === 'BTC' ? 'Official Bitcoin Deposit Address' : 'Official Tether (USDT) Address'}
                   </span>
                   <span className="text-[10px] px-2 py-0.5 rounded bg-cyan-950 text-cyan-400 font-mono border border-cyan-800">
                     Live Treasury Sync
@@ -218,19 +241,20 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
                 <div className="bg-[#001326] p-3 rounded-lg border border-[#002d57] flex flex-col gap-2">
                   <p className="font-mono text-xs text-cyan-300 break-all select-all font-semibold">
-                    {selectedCrypto === 'BTC' ? settings.btcAddress : settings.usdtAddress}
+                    {activeAddress}
                   </p>
 
-                  <div className="flex items-center justify-between pt-1 border-t border-[#002447]">
-                    <span className="text-[10px] text-slate-400">
-                      Network: <strong className="text-white">{selectedCrypto === 'BTC' ? 'Bitcoin Native (SegWit)' : 'Ethereum ERC-20'}</strong>
+                  <div className="flex items-center justify-between pt-1 border-t border-[#002447] gap-2">
+                    <span className="text-[10px] text-slate-400 truncate">
+                      Network:{' '}
+                      <strong className="text-white">
+                        {settings.networkLabel ||
+                          (selectedCrypto === 'BTC' ? 'Bitcoin Native (SegWit)' : 'Ethereum ERC-20')}
+                      </strong>
                     </span>
                     <button
-                      onClick={() => copyToClipboard(
-                        selectedCrypto === 'BTC' ? settings.btcAddress : settings.usdtAddress,
-                        selectedCrypto
-                      )}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#003366] hover:bg-[#004080] text-cyan-300 text-xs font-medium transition-colors"
+                      onClick={() => copyToClipboard(activeAddress, selectedCrypto)}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#003366] hover:bg-[#004080] text-cyan-300 text-xs font-medium transition-colors shrink-0"
                     >
                       {copiedText === selectedCrypto ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>{copiedText === selectedCrypto ? 'Copied!' : 'Copy Address'}</span>
@@ -239,10 +263,16 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-4 bg-[#001830] p-3 rounded-lg border border-[#00284d]">
-                  <div className="w-16 h-16 bg-white p-1 rounded-md flex items-center justify-center shrink-0">
-                    <svg viewBox="0 0 24 24" className="w-full h-full text-slate-900" fill="currentColor">
-                      <path d="M2 2h8v8H2zm2 2v4h4V4zm10-2h8v8h-8zm2 2v4h4V4zM2 14h8v8H2zm2 2v4h4v-4zm14-2h4v2h-4zm-4 0h2v4h-2zm2 4h4v4h-4zm-2 2h2v2h-2zm6-4h2v6h-2z" />
-                    </svg>
+                  <div className="w-20 h-20 bg-white p-1.5 rounded-lg flex items-center justify-center shrink-0">
+                    {qrDataUrl ? (
+                      <img
+                        src={qrDataUrl}
+                        alt={`${selectedCrypto} deposit QR code`}
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <Loader2 className="w-5 h-5 text-slate-700 animate-spin" />
+                    )}
                   </div>
                   <div className="text-xs text-slate-300 space-y-0.5">
                     <p className="font-semibold text-white">Deposit Verification Flow</p>
@@ -384,13 +414,13 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Upload Proof of Payment (Firebase Storage)
+                    Upload Proof of Payment
                   </label>
                   <div className="border-2 border-dashed border-[#003866] rounded-xl p-3 text-center bg-[#001326] hover:border-cyan-400 transition-colors">
                     {uploadingProof ? (
                       <div className="py-4 flex flex-col items-center gap-2 text-cyan-400">
                         <Loader2 className="w-6 h-6 animate-spin" />
-                        <span className="text-xs font-medium">Uploading to Firebase Storage...</span>
+                        <span className="text-xs font-medium">Uploading payment proof...</span>
                       </div>
                     ) : proofImage ? (
                       <div className="relative">
