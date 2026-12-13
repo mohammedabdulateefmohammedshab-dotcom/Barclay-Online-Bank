@@ -476,7 +476,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
               <h3 className="text-lg font-bold text-white">Commercial & Trade Lending</h3>
               <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-                Our commercial specialists customize working capital facilities, equipment lines, and acquisition financing with swift administrative decisions.
+                Our commercial specialists customize working capital facilities, equipment lines, and acquisition financing with swift underwriting decisions.
               </p>
             </div>
 
@@ -487,7 +487,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
               <h3 className="text-lg font-bold text-white">Secure Custody & Storage</h3>
               <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-                Protected by multi-layered 256-bit TLS cryptography, role-based administrative gates, and offline cold custody infrastructure to prevent unauthorized access.
+                Protected by multi-layered 256-bit TLS cryptography, role-based access gates, and offline cold custody infrastructure to prevent unauthorized access.
               </p>
             </div>
           </div>

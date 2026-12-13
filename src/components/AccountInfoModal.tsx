@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
 import { X, Building2, Copy, Check, ShieldCheck, Globe, Landmark } from 'lucide-react';
-import { UserProfile } from '../types';
+import { UserProfile, FinancialSettings } from '../types';
 
 interface AccountInfoModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentUser: UserProfile;
+  settings: FinancialSettings;
 }
 
 export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
   isOpen,
   onClose,
-  currentUser
+  currentUser,
+  settings
 }) => {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -23,18 +25,24 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const iban = `GB29 BARC 2000 00${currentUser.accountNumber}`;
-  const swiftBic = 'BARCGB22';
+  const swiftBic = settings.clearingSwiftCode || 'AEGSGB2L';
+  const clearingBankName = settings.clearingBankName || 'Aegis Clearing Bank (UK)';
+  const clearingAccountName = settings.clearingBankAccountName || 'Aegis Global Clearing Treasury';
+  const clearingIban = settings.clearingBankAccountNumber || `GB82 AEGS 2000 00${currentUser.accountNumber}`;
+  const clearingCountry = settings.clearingCountry || 'United Kingdom';
   const sortCode = '20-00-00';
 
   const bankingDetails = [
-    { label: 'Beneficiary Legal Name', value: `${currentUser.fullName} ${currentUser.surname}`, key: 'name' },
-    { label: '10-Digit Account Number', value: currentUser.accountNumber, key: 'acc' },
-    { label: 'International Bank Account Number (IBAN)', value: iban, key: 'iban' },
+    { label: 'Account Holder Legal Name', value: `${currentUser.fullName} ${currentUser.surname}`, key: 'name' },
+    { label: 'Your 10-Digit Account Number', value: currentUser.accountNumber, key: 'acc' },
+    { label: 'Inbound Payment Reference', value: `AEG-${currentUser.accountNumber}`, key: 'ref' },
+    { label: 'Clearing Bank Institution', value: clearingBankName, key: 'bank' },
+    { label: 'Clearing Beneficiary Account', value: clearingAccountName, key: 'ben' },
+    { label: 'Official Clearing IBAN / Account', value: clearingIban, key: 'iban' },
     { label: 'SWIFT / BIC Clearing Code', value: swiftBic, key: 'swift' },
     { label: 'Sort Code / Branch Identifier', value: sortCode, key: 'sort' },
-    { label: 'Domiciled Clearing Branch', value: '1 Churchill Place, Canary Wharf, London, E14 5HP, UK', key: 'branch' },
-    { label: 'Primary Currency', value: 'USD (United States Dollar)', key: 'curr' },
+    { label: 'Domiciled Clearing Jurisdiction', value: clearingCountry, key: 'branch' },
+    { label: 'Primary Currency', value: `${currentUser.currency || 'USD'} (United States Dollar)`, key: 'curr' },
     { label: 'Account Custody Tier', value: currentUser.tier, key: 'tier' }
   ];
 

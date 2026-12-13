@@ -611,7 +611,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                           {dep.method.replace('_', ' ')} • ${dep.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </p>
                         <p className="text-[10px] text-slate-400 font-mono truncate">
-                          Ref: {dep.txHashOrRef}
+                          Ref: {dep.txHashOrRef} • {new Date(dep.createdAt).toLocaleString()}
                         </p>
                       </div>
                       <span
@@ -654,7 +654,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                           {wd.method === 'bank' ? 'Bank Payout' : 'Crypto Payout'} • ${wd.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </p>
                         <p className="text-[10px] text-slate-400 font-mono truncate">
-                          {wd.destination}
+                          {wd.destination} • {new Date(wd.createdAt).toLocaleString()}
                         </p>
                       </div>
                       <span
@@ -779,7 +779,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-400 font-mono truncate mt-0.5">
-                          Ref: {tx.reference} • {new Date(tx.createdAt).toLocaleDateString()}
+                          Ref: {tx.reference} • {new Date(tx.createdAt).toLocaleString()}
                         </p>
                       </div>
                     </div>
@@ -858,6 +858,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
         isOpen={accountInfoModalOpen}
         onClose={() => setAccountInfoModalOpen(false)}
         currentUser={currentUser}
+        settings={settings}
       />
 
       <SecuritySettingsModal

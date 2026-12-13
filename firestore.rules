@@ -132,15 +132,24 @@ service cloud.firestore {
           )
         )
       );
-      allow delete: if isValidId(userId) && isTier1Admin();
+      allow delete: if isValidId(userId)
+        && isTier1Admin()
+        && !exists(/databases/$(database)/documents/admins/$(userId))
+        && existing().role != 'admin'
+        && existing().email != 'newzelebarclaysupport@gmail.com'
+        && existing().email != 'mohammedabdulateefmohammedshab@gmail.com';
     }
 
     // ==================== NON-PII LOOKUP INDEXES ====================
     match /account_numbers/{accountNumber} {
       allow get: if isValidId(accountNumber);
       allow list: if isAdmin();
-      allow create: if isValidId(accountNumber) && isSignedIn();
-      allow update, delete: if isValidId(accountNumber) && isAdmin();
+      allow create: if isValidId(accountNumber) && isSignedIn() && incoming().uid == request.auth.uid;
+      allow update: if isValidId(accountNumber) && (
+        isAdmin() ||
+        (isSignedIn() && existing().email == request.auth.token.email && incoming().uid == request.auth.uid)
+      );
+      allow delete: if isValidId(accountNumber) && isTier1Admin();
     }
 
     match /usernames/{username} {
@@ -195,7 +204,7 @@ service cloud.firestore {
         && incoming().amount is number
         && incoming().amount > 0;
       allow update: if isValidId(withdrawalId) && isAdmin();
-      allow delete: if false; // Never delete withdrawal history
+      allow delete: if isValidId(withdrawalId) && isTier1Admin();
     }
 
     // ==================== TRANSACTIONS LEDGER ====================
@@ -216,7 +225,7 @@ service cloud.firestore {
         )
       );
       allow update: if isValidId(txId) && isAdmin();
-      allow delete: if false;
+      allow delete: if isValidId(txId) && isTier1Admin();
     }
 
     // ==================== INVESTMENTS & PLANS ====================
@@ -234,16 +243,23 @@ service cloud.firestore {
         && incoming().amount is number
         && incoming().amount > 0;
       allow update: if isValidId(investmentId) && isAdmin();
-      allow delete: if false;
+      allow delete: if isValidId(investmentId) && isTier1Admin();
     }
 
     // ==================== REFERRALS ====================
     match /referrals/{referralId} {
       allow get: if isValidId(referralId) && (isAdmin() || (isSignedIn() && (existing().referrerUid == request.auth.uid || existing().referredUid == request.auth.uid)));
       allow list: if isAdmin() || (isSignedIn() && (resource.data.referrerUid == request.auth.uid || resource.data.referredUid == request.auth.uid));
-      allow create: if isValidId(referralId) && isSignedIn() && incoming().referredUid == request.auth.uid && incoming().status == 'Pending';
+      allow create: if isValidId(referralId)
+        && isSignedIn()
+        && incoming().referredUid == request.auth.uid
+        && incoming().referrerUid != request.auth.uid
+        && incoming().status == 'Pending'
+        && incoming().rewardAmount is number
+        && incoming().rewardAmount >= 0
+        && incoming().rewardAmount <= 10000;
       allow update: if isValidId(referralId) && isAdmin();
-      allow delete: if false;
+      allow delete: if isValidId(referralId) && isTier1Admin();
     }
 
     // ==================== BANKING & PAYMENT INFORMATION ====================
@@ -275,7 +291,7 @@ service cloud.firestore {
     match /notifications/{notifId} {
       allow get: if isValidId(notifId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isValidId(notifId) && isSignedIn();
+      allow create: if isValidId(notifId) && (isAdmin() || (isSignedIn() && incoming().userId == request.auth.uid));
       allow update: if isValidId(notifId) && (
         isAdmin() ||
         (isSignedIn() && existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['read']))
@@ -287,16 +303,23 @@ service cloud.firestore {
     match /audit_logs/{logId} {
       allow get: if isValidId(logId) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isValidId(logId) && isSignedIn();
+      allow create: if isValidId(logId) && isAdmin();
       allow update, delete: if false; // Strictly immutable audit ledger
     }
 
     // ==================== LIVE SUPPORT CHATS ====================
     match /chat_conversations/{convId} {
-      allow get: if isValidId(convId) && (isAdmin() || isOwner(convId) || (isSignedIn() && existing().userId == request.auth.uid));
+      allow get: if isValidId(convId) && (isAdmin() || isOwner(convId));
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create, update: if isValidId(convId) && (isAdmin() || isOwner(convId) || (isSignedIn() && incoming().userId == request.auth.uid));
-      allow delete: if isValidId(convId) && isAdmin();
+      allow create: if isValidId(convId) && (
+        isAdmin() ||
+        (isOwner(convId) && incoming().userId == request.auth.uid)
+      );
+      allow update: if isValidId(convId) && (
+        isAdmin() ||
+        (isOwner(convId) && existing().userId == request.auth.uid && incoming().userId == request.auth.uid)
+      );
+      allow delete: if isValidId(convId) && isTier1Admin();
     }
 
     // ==================== GLOBAL FINANCIAL SETTINGS (TIER 1 ONLY) ====================

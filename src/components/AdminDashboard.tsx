@@ -26,7 +26,12 @@ import {
   Plus,
   Power,
   Ban,
-  LogOut
+  LogOut,
+  Download,
+  Trash2,
+  Database,
+  FileText,
+  X
 } from 'lucide-react';
 import {
   UserProfile,
@@ -80,7 +85,8 @@ type AdminTab =
   | 'settings'
   | 'team'
   | 'broadcast'
-  | 'audit';
+  | 'audit'
+  | 'maintenance';
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   users,
@@ -171,6 +177,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Image preview lightbox
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
+  // User dossier sub-tab & quick reply
+  type DossierSubTab = 'overview' | 'transactions' | 'deposits' | 'withdrawals' | 'upgrades' | 'support';
+  const [dossierTab, setDossierTab] = useState<DossierSubTab>('overview');
+  const [dossierReplyText, setDossierReplyText] = useState('');
+  const [dossierReplySending, setDossierReplySending] = useState(false);
+
+  // Tier 1 Backup & Protected Reset state
+  const [backupLoading, setBackupLoading] = useState(false);
+  const [backupDownloaded, setBackupDownloaded] = useState(false);
+  const [backupSummary, setBackupSummary] = useState<{
+    exportedAt: string;
+    counts: Record<string, number>;
+    filename: string;
+  } | null>(null);
+  const [resetAcknowledged, setResetAcknowledged] = useState(false);
+  const [resetConfirmationInput, setResetConfirmationInput] = useState('');
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetResult, setResetResult] = useState<{
+    deletedCounts: Record<string, number>;
+    preservedAdmins: number;
+  } | null>(null);
+
   useEffect(() => {
     setFormData(settings);
   }, [settings]);
@@ -254,6 +282,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!selectedUser) return [];
     return withdrawals.filter((w) => w.userId === selectedUser.uid);
   }, [withdrawals, selectedUser]);
+
+  const selectedUserTransactions = useMemo(() => {
+    if (!selectedUser) return [];
+    return transactions.filter((t) => t.userId === selectedUser.uid);
+  }, [transactions, selectedUser]);
+
+  const selectedUserVerifications = useMemo(() => {
+    if (!selectedUser) return [];
+    return verificationRequests.filter((v) => v.userId === selectedUser.uid);
+  }, [verificationRequests, selectedUser]);
+
+  const selectedUserChat = useMemo(() => {
+    if (!selectedUser) return null;
+    return conversations.find((c) => c.userId === selectedUser.uid) || null;
+  }, [conversations, selectedUser]);
 
   const handleForceSync = async () => {
     setIsSyncing(true);
@@ -405,7 +448,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleCancelTransaction = async (txId: string) => {
     setProcessingId(txId);
     try {
-      const res = await store.adminCancelTransaction(txId, 'Administrative review cancellation. Funds returned.');
+      const res = await store.adminCancelTransaction(txId, 'Transaction cancelled during review. Funds returned.');
       if (res.success) {
         showBanner('success', `Transaction ${txId} reversed and funds restored.`);
       } else {
@@ -577,14 +620,100 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!selectedChatUserId || !adminReplyText.trim()) return;
     setAdminReplySending(true);
     try {
-      store.sendChatMessage({
+      await store.sendChatMessage({
         userId: selectedChatUserId,
         senderRole: 'admin',
         message: adminReplyText.trim(),
       });
       setAdminReplyText('');
+    } catch (err: any) {
+      showBanner('error', err?.message || 'Failed to send reply.');
     } finally {
       setAdminReplySending(false);
+    }
+  };
+
+  const handleSendDossierReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedUser || !dossierReplyText.trim()) return;
+    setDossierReplySending(true);
+    try {
+      await store.sendChatMessage({
+        userId: selectedUser.uid,
+        senderRole: 'admin',
+        message: dossierReplyText.trim(),
+      });
+      setDossierReplyText('');
+      store.markConversationReadByAdmin(selectedUser.uid);
+    } catch (err: any) {
+      showBanner('error', err?.message || 'Failed to dispatch support message.');
+    } finally {
+      setDossierReplySending(false);
+    }
+  };
+
+  const handleExportBackup = async () => {
+    if (!isTier1) return;
+    setBackupLoading(true);
+    try {
+      const res = await store.exportDatabaseBackup();
+      if (!res.success || !res.jsonString) {
+        showBanner('error', res.error || 'Database backup export failed.');
+        return;
+      }
+      const counts: Record<string, number> = res.counts || {};
+      const exportedAt = res.exportedAt || new Date().toISOString();
+      const filename =
+        res.filename || `aegis-bank-backup-${exportedAt.replace(/[:.]/g, '-').slice(0, 19)}.json`;
+      const blob = new Blob([res.jsonString], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      setBackupDownloaded(true);
+      setBackupSummary({
+        exportedAt,
+        counts,
+        filename,
+      });
+      showBanner('success', `Full database backup exported (${filename}). Customer reset unlocked.`);
+    } finally {
+      setBackupLoading(false);
+    }
+  };
+
+  const handleResetCustomerDatabase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isTier1) return;
+    setResetLoading(true);
+    try {
+      const res = await store.resetCustomerDatabase({
+        confirmationPhrase: resetConfirmationInput,
+        backupVerified: backupDownloaded && resetAcknowledged,
+      });
+      if (!res.success) {
+        showBanner('error', res.error || 'Customer database reset failed.');
+        return;
+      }
+      const preserved = res.preservedAdminCount ?? admins.length;
+      setResetResult({
+        deletedCounts: res.details || {},
+        preservedAdmins: preserved,
+      });
+      setSelectedUser(null);
+      setResetConfirmationInput('');
+      setResetAcknowledged(false);
+      showBanner(
+        'success',
+        `Customer database reset completed cleanly. ${preserved} administrator account(s) remained fully protected.`
+      );
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -915,6 +1044,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <ShieldCheck className="w-4 h-4" />
             <span>Audit Logs ({auditLogs.length})</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('maintenance')}
+            className={`py-3 px-4 text-xs font-bold whitespace-nowrap border-b-2 flex items-center gap-2 transition-all ${
+              activeTab === 'maintenance'
+                ? 'text-rose-400 border-rose-400 bg-[#00172e]'
+                : 'text-slate-400 border-transparent hover:text-slate-200'
+            }`}
+          >
+            {isTier1 ? <Database className="w-4 h-4" /> : <Lock className="w-4 h-4 text-amber-400" />}
+            <span>Backup & Reset</span>
+          </button>
         </div>
       </div>
 
@@ -934,23 +1076,47 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </p>
                 </div>
 
-                <div className="relative">
-                  <Search className="absolute left-3 top-3 w-4 h-4 text-cyan-400" />
-                  <input
-                    type="text"
-                    value={searchAccountInput}
-                    onChange={(e) => handleSearchCustomer(e.target.value)}
-                    placeholder="Account #, @username, email, or name..."
-                    className="w-full bg-[#001020] border border-[#003866] rounded-xl pl-9 pr-3 py-2.5 text-xs text-white placeholder-slate-400 font-mono focus:outline-none focus:border-cyan-400"
-                  />
-                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleSearchCustomer(searchAccountInput);
+                  }}
+                  className="flex items-center gap-2"
+                >
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-3 w-4 h-4 text-cyan-400" />
+                    <input
+                      type="text"
+                      value={searchAccountInput}
+                      onChange={(e) => handleSearchCustomer(e.target.value)}
+                      placeholder="10-digit account #, email, @username, or name..."
+                      className="w-full bg-[#001020] border border-[#003866] rounded-xl pl-9 pr-8 py-2.5 text-xs text-white placeholder-slate-400 font-mono focus:outline-none focus:border-cyan-400"
+                    />
+                    {searchAccountInput && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchAccountInput('')}
+                        aria-label="Clear search"
+                        className="absolute right-2.5 top-2.5 text-slate-400 hover:text-white"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-3.5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs uppercase tracking-wider shrink-0"
+                  >
+                    Search
+                  </button>
+                </form>
 
                 <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
                   <div className="flex items-center justify-between pb-1">
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                       {searchAccountInput.trim()
-                        ? `Search Results (${filteredUsers.length} of ${users.length}):`
-                        : `All Registered Customers (${users.length}):`}
+                        ? `Search Results (${filteredUsers.length} of ${customerUsers.length}):`
+                        : `All Registered Customers (${customerUsers.length}):`}
                     </span>
                     <button
                       type="button"
@@ -1108,157 +1274,527 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <span className="text-[10px] text-slate-400 block uppercase font-bold">
                           Registered
                         </span>
-                        <span className="font-mono font-semibold text-white">
-                          {new Date(selectedUser.createdAt).toLocaleDateString()}
+                        <span className="font-mono font-semibold text-white text-[11px]">
+                          {new Date(selectedUser.createdAt).toLocaleString()}
                         </span>
                       </div>
                     </div>
 
-                    {/* Customer Activity Counters */}
-                    <div className="grid grid-cols-3 gap-3 text-xs">
-                      <div className="p-2.5 rounded-lg bg-[#001326] border border-[#002447]">
+                    {/* Complete Customer Activity Summary Strip */}
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setDossierTab('transactions')}
+                        className="p-2.5 rounded-lg bg-[#001326] border border-[#002447] hover:border-cyan-500/50 text-left transition-colors"
+                      >
+                        <span className="text-[10px] text-slate-400 block">Transactions</span>
+                        <span className="font-mono font-bold text-cyan-300">
+                          {selectedUserTransactions.length} records
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDossierTab('deposits')}
+                        className="p-2.5 rounded-lg bg-[#001326] border border-[#002447] hover:border-emerald-500/50 text-left transition-colors"
+                      >
                         <span className="text-[10px] text-slate-400 block">Deposits</span>
-                        <span className="font-mono font-bold text-white">
+                        <span className="font-mono font-bold text-emerald-300">
                           {selectedUserDeposits.length} records
                         </span>
-                      </div>
-                      <div className="p-2.5 rounded-lg bg-[#001326] border border-[#002447]">
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDossierTab('withdrawals')}
+                        className="p-2.5 rounded-lg bg-[#001326] border border-[#002447] hover:border-amber-500/50 text-left transition-colors"
+                      >
                         <span className="text-[10px] text-slate-400 block">Withdrawals</span>
-                        <span className="font-mono font-bold text-white">
+                        <span className="font-mono font-bold text-amber-300">
                           {selectedUserWithdrawals.length} records
                         </span>
-                      </div>
-                      <div className="p-2.5 rounded-lg bg-[#001326] border border-[#002447]">
-                        <span className="text-[10px] text-slate-400 block">Investments</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDossierTab('upgrades')}
+                        className="p-2.5 rounded-lg bg-[#001326] border border-[#002447] hover:border-cyan-500/50 text-left transition-colors"
+                      >
+                        <span className="text-[10px] text-slate-400 block">KYC Upgrades</span>
                         <span className="font-mono font-bold text-white">
-                          {selectedUserInvestments.length} positions
+                          {selectedUserVerifications.length} requests
                         </span>
-                      </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDossierTab('support')}
+                        className="p-2.5 rounded-lg bg-[#001326] border border-[#002447] hover:border-cyan-500/50 text-left transition-colors col-span-2 sm:col-span-1"
+                      >
+                        <span className="text-[10px] text-slate-400 block">Support Chat</span>
+                        <span className="font-mono font-bold text-white">
+                          {selectedUserChat?.messages.length || 0} msgs
+                        </span>
+                      </button>
                     </div>
 
-                    {/* Saved Banking & Payment Profile */}
-                    <div className="p-3.5 rounded-xl bg-[#001020] border border-[#00284d] space-y-2 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
-                          <Building2 className="w-3.5 h-3.5" /> Saved Banking & Payout Profile
-                        </span>
-                        {selectedBankingInfo && (
-                          <span className="text-[10px] text-slate-400">
-                            Preferred: {selectedBankingInfo.preferredMethod.replace('_', ' ')}
-                          </span>
-                        )}
-                      </div>
-                      {selectedBankingInfo ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300">
-                          <div>
-                            <span className="text-slate-500">Bank: </span>
-                            <span className="font-semibold text-white">{selectedBankingInfo.bankName}</span>
+                    {/* Dossier Section Sub-Tabs */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-[#002447]">
+                      {(
+                        [
+                          { id: 'overview', label: 'Profile & Controls' },
+                          { id: 'transactions', label: `Transactions (${selectedUserTransactions.length})` },
+                          { id: 'deposits', label: `Deposits (${selectedUserDeposits.length})` },
+                          { id: 'withdrawals', label: `Withdrawals (${selectedUserWithdrawals.length})` },
+                          { id: 'upgrades', label: `Upgrades (${selectedUserVerifications.length})` },
+                          { id: 'support', label: `Support (${selectedUserChat?.messages.length || 0})` },
+                        ] as const
+                      ).map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => {
+                            setDossierTab(tab.id);
+                            if (tab.id === 'support' && selectedUserChat) {
+                              store.markConversationReadByAdmin(selectedUser.uid);
+                            }
+                          }}
+                          className={`px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
+                            dossierTab === tab.id
+                              ? 'bg-cyan-500 text-slate-950'
+                              : 'bg-[#001020] text-slate-300 hover:text-white border border-[#002447]'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {dossierTab === 'overview' && (
+                      <div className="space-y-4">
+                        {/* Saved Banking & Payment Profile */}
+                        <div className="p-3.5 rounded-xl bg-[#001020] border border-[#00284d] space-y-2 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
+                              <Building2 className="w-3.5 h-3.5" /> Saved Banking & Payout Profile
+                            </span>
+                            {selectedBankingInfo && (
+                              <span className="text-[10px] text-slate-400">
+                                Preferred: {selectedBankingInfo.preferredMethod.replace('_', ' ')}
+                              </span>
+                            )}
                           </div>
-                          <div>
-                            <span className="text-slate-500">Account / IBAN: </span>
-                            <span className="font-mono text-cyan-300">{selectedBankingInfo.bankAccountNumber}</span>
+                          {selectedBankingInfo ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300">
+                              <div>
+                                <span className="text-slate-500">Bank: </span>
+                                <span className="font-semibold text-white">{selectedBankingInfo.bankName}</span>
+                              </div>
+                              <div>
+                                <span className="text-slate-500">Account / IBAN: </span>
+                                <span className="font-mono text-cyan-300">{selectedBankingInfo.bankAccountNumber}</span>
+                              </div>
+                              <div>
+                                <span className="text-slate-500">SWIFT/BIC: </span>
+                                <span className="font-mono text-white">{selectedBankingInfo.swiftBicCode}</span>
+                              </div>
+                              <div>
+                                <span className="text-slate-500">Investments: </span>
+                                <span className="font-mono text-white">{selectedUserInvestments.length} active/past</span>
+                              </div>
+                              {selectedBankingInfo.btcPayoutAddress && (
+                                <div className="sm:col-span-2 truncate">
+                                  <span className="text-slate-500">BTC Payout: </span>
+                                  <span className="font-mono text-amber-300">{selectedBankingInfo.btcPayoutAddress}</span>
+                                </div>
+                              )}
+                              {selectedBankingInfo.usdtPayoutAddress && (
+                                <div className="sm:col-span-2 truncate">
+                                  <span className="text-slate-500">USDT Payout: </span>
+                                  <span className="font-mono text-emerald-300">{selectedBankingInfo.usdtPayoutAddress}</span>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-slate-500">
+                              Customer has not saved external bank/crypto payout coordinates yet. ({selectedUserInvestments.length} investment position(s))
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Manual Tier Adjustment */}
+                        <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#002447] text-xs">
+                          <span className="text-slate-400">Manual Tier Adjustment:</span>
+                          <div className="flex gap-2">
+                            {(['Tier 1', 'Tier 2', 'Tier 3'] as const).map((tier) => (
+                              <button
+                                key={tier}
+                                type="button"
+                                onClick={() => handleChangeUserTier(tier)}
+                                className={`px-2.5 py-1 rounded text-[11px] font-bold transition-colors ${
+                                  selectedUser.tier === tier
+                                    ? 'bg-cyan-500 text-slate-950 shadow'
+                                    : 'bg-[#002040] text-slate-300 hover:text-white'
+                                }`}
+                              >
+                                Set {tier}
+                              </button>
+                            ))}
                           </div>
-                          <div>
-                            <span className="text-slate-500">SWIFT/BIC: </span>
-                            <span className="font-mono text-white">{selectedBankingInfo.swiftBicCode}</span>
-                          </div>
-                          <div>
-                            <span className="text-slate-500">Saved Tokenized Cards: </span>
-                            <span className="font-mono text-white">
-                              {(selectedBankingInfo.tokenizedCards || []).length}
+                        </div>
+
+                        {/* Account Security Status & Inline Confirmation */}
+                        <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#002447] text-xs">
+                          <div className="flex items-center gap-2">
+                            <span className="text-slate-400">Account Access:</span>
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                                selectedUser.status === 'suspended'
+                                  ? 'bg-rose-950 text-rose-300 border border-rose-800'
+                                  : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                              }`}
+                            >
+                              {selectedUser.status === 'suspended' ? 'Suspended' : 'Active'}
                             </span>
                           </div>
-                          {selectedBankingInfo.btcPayoutAddress && (
-                            <div className="sm:col-span-2 truncate">
-                              <span className="text-slate-500">BTC Payout: </span>
-                              <span className="font-mono text-amber-300">{selectedBankingInfo.btcPayoutAddress}</span>
-                            </div>
-                          )}
-                          {selectedBankingInfo.usdtPayoutAddress && (
-                            <div className="sm:col-span-2 truncate">
-                              <span className="text-slate-500">USDT Payout: </span>
-                              <span className="font-mono text-emerald-300">{selectedBankingInfo.usdtPayoutAddress}</span>
+
+                          {!suspensionConfirm ? (
+                            <button
+                              type="button"
+                              onClick={() => setSuspensionConfirm(true)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow ${
+                                selectedUser.status === 'suspended'
+                                  ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                                  : 'bg-rose-600 hover:bg-rose-500 text-white'
+                              }`}
+                            >
+                              {selectedUser.status === 'suspended' ? 'Reactivate Account' : 'Suspend Account'}
+                            </button>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] text-amber-300 font-semibold">
+                                Confirm {selectedUser.status === 'suspended' ? 'reactivation' : 'suspension'}?
+                              </span>
+                              <button
+                                type="button"
+                                onClick={handleToggleSuspension}
+                                disabled={suspensionLoading}
+                                className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs"
+                              >
+                                {suspensionLoading ? 'Saving...' : 'Confirm'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setSuspensionConfirm(false)}
+                                className="px-2.5 py-1 rounded-lg bg-[#002040] text-slate-300 text-xs"
+                              >
+                                Cancel
+                              </button>
                             </div>
                           )}
                         </div>
-                      ) : (
-                        <p className="text-[11px] text-slate-500">
-                          Customer has not saved external bank/crypto payout coordinates yet.
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Manual Tier Adjustment */}
-                    <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#002447] text-xs">
-                      <span className="text-slate-400">Manual Tier Adjustment:</span>
-                      <div className="flex gap-2">
-                        {(['Tier 1', 'Tier 2', 'Tier 3'] as const).map((tier) => (
-                          <button
-                            key={tier}
-                            type="button"
-                            onClick={() => handleChangeUserTier(tier)}
-                            className={`px-2.5 py-1 rounded text-[11px] font-bold transition-colors ${
-                              selectedUser.tier === tier
-                                ? 'bg-cyan-500 text-slate-950 shadow'
-                                : 'bg-[#002040] text-slate-300 hover:text-white'
-                            }`}
-                          >
-                            Set {tier}
-                          </button>
-                        ))}
                       </div>
-                    </div>
+                    )}
 
-                    {/* Account Security Status & Inline Confirmation */}
-                    <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#002447] text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="text-slate-400">Account Access:</span>
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                            selectedUser.status === 'suspended'
-                              ? 'bg-rose-950 text-rose-300 border border-rose-800'
-                              : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                          }`}
-                        >
-                          {selectedUser.status === 'suspended' ? 'Suspended' : 'Active'}
-                        </span>
+                    {dossierTab === 'transactions' && (
+                      <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                        {selectedUserTransactions.length === 0 ? (
+                          <p className="py-6 text-center text-xs text-slate-400">
+                            No transactions recorded for this customer yet.
+                          </p>
+                        ) : (
+                          selectedUserTransactions.map((tx) => (
+                            <div
+                              key={tx.id}
+                              className="p-3 rounded-xl bg-[#001020] border border-[#002447] flex items-center justify-between gap-3 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-white capitalize">
+                                    {tx.type.replace('_', ' ')}
+                                  </span>
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                      tx.status === 'Completed'
+                                        ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                                        : tx.status === 'Pending'
+                                        ? 'bg-amber-950 text-amber-400 border border-amber-800'
+                                        : 'bg-rose-950 text-rose-400 border border-rose-800'
+                                    }`}
+                                  >
+                                    {tx.status}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                                  {tx.recipientName || tx.senderName || tx.description}
+                                </p>
+                                <p className="text-[10px] text-slate-500 font-mono">
+                                  Ref: {tx.reference} • {new Date(tx.createdAt).toLocaleString()}
+                                </p>
+                              </div>
+                              <div className="text-right shrink-0 space-y-1">
+                                <p className="font-mono font-black text-emerald-400">
+                                  ${tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => onViewReceipt(tx)}
+                                  className="text-[10px] font-bold text-cyan-400 hover:underline inline-flex items-center gap-1"
+                                >
+                                  <FileText className="w-3 h-3" />
+                                  <span>Receipt</span>
+                                </button>
+                              </div>
+                            </div>
+                          ))
+                        )}
                       </div>
+                    )}
 
-                      {!suspensionConfirm ? (
-                        <button
-                          type="button"
-                          onClick={() => setSuspensionConfirm(true)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow ${
-                            selectedUser.status === 'suspended'
-                              ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-                              : 'bg-rose-600 hover:bg-rose-500 text-white'
-                          }`}
-                        >
-                          {selectedUser.status === 'suspended' ? 'Reactivate Account' : 'Suspend Account'}
-                        </button>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] text-amber-300 font-semibold">
-                            Confirm {selectedUser.status === 'suspended' ? 'reactivation' : 'suspension'}?
+                    {dossierTab === 'deposits' && (
+                      <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                        {selectedUserDeposits.length === 0 ? (
+                          <p className="py-6 text-center text-xs text-slate-400">
+                            No deposits recorded for this customer.
+                          </p>
+                        ) : (
+                          selectedUserDeposits.map((dep) => (
+                            <div
+                              key={dep.id}
+                              className="p-3 rounded-xl bg-[#001020] border border-[#002447] space-y-2 text-xs"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <span className="font-bold text-white">
+                                    {dep.method.replace('_', ' ')} • ${Number(dep.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                  </span>
+                                  <p className="text-[10px] text-slate-400 font-mono truncate">
+                                    Ref: {dep.txHashOrRef} • {new Date(dep.createdAt).toLocaleString()}
+                                  </p>
+                                </div>
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
+                                    dep.status === 'Approved'
+                                      ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                                      : dep.status === 'Pending'
+                                      ? 'bg-amber-950 text-amber-400 border border-amber-800'
+                                      : 'bg-rose-950 text-rose-400 border border-rose-800'
+                                  }`}
+                                >
+                                  {dep.status}
+                                </span>
+                              </div>
+                              {dep.status === 'Pending' && (
+                                <div className="flex gap-2 pt-1">
+                                  <button
+                                    type="button"
+                                    disabled={processingId === dep.id}
+                                    onClick={() => handleApproveDeposit(dep.id)}
+                                    className="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]"
+                                  >
+                                    Approve & Credit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={processingId === dep.id}
+                                    onClick={() => handleCancelDeposit(dep.id)}
+                                    className="flex-1 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px]"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+
+                    {dossierTab === 'withdrawals' && (
+                      <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                        {selectedUserWithdrawals.length === 0 ? (
+                          <p className="py-6 text-center text-xs text-slate-400">
+                            No withdrawals recorded for this customer.
+                          </p>
+                        ) : (
+                          selectedUserWithdrawals.map((wd) => (
+                            <div
+                              key={wd.id}
+                              className="p-3 rounded-xl bg-[#001020] border border-[#002447] space-y-2 text-xs"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                  <span className="font-bold text-white uppercase">
+                                    {wd.method} • ${wd.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                  </span>
+                                  <p className="text-[10px] text-slate-400 font-mono truncate">
+                                    {wd.beneficiaryName} ({wd.destination}) • {new Date(wd.createdAt).toLocaleString()}
+                                  </p>
+                                </div>
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
+                                    wd.status === 'Approved'
+                                      ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                                      : wd.status === 'Pending'
+                                      ? 'bg-amber-950 text-amber-400 border border-amber-800'
+                                      : 'bg-rose-950 text-rose-400 border border-rose-800'
+                                  }`}
+                                >
+                                  {wd.status}
+                                </span>
+                              </div>
+                              {wd.status === 'Pending' && (
+                                <div className="flex gap-2 pt-1">
+                                  <button
+                                    type="button"
+                                    disabled={processingId === wd.id}
+                                    onClick={() => handleApproveWithdrawal(wd.id)}
+                                    className="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]"
+                                  >
+                                    Approve Payout
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={processingId === wd.id}
+                                    onClick={() => handleCancelWithdrawal(wd.id)}
+                                    className="flex-1 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px]"
+                                  >
+                                    Cancel & Refund
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+
+                    {dossierTab === 'upgrades' && (
+                      <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                        {selectedUserVerifications.length === 0 ? (
+                          <p className="py-6 text-center text-xs text-slate-400">
+                            No KYC or tier upgrade requests submitted by this customer.
+                          </p>
+                        ) : (
+                          selectedUserVerifications.map((req) => (
+                            <div
+                              key={req.id}
+                              className="p-3 rounded-xl bg-[#001020] border border-[#002447] space-y-2 text-xs"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div>
+                                  <span className="font-bold text-cyan-300">{req.targetTier}</span>
+                                  <span className="text-slate-400"> • {req.documentType}</span>
+                                  <p className="text-[10px] text-slate-500 font-mono">
+                                    Submitted {new Date(req.createdAt).toLocaleString()}
+                                  </p>
+                                </div>
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                    req.status === 'Approved'
+                                      ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                                      : req.status === 'Pending Review'
+                                      ? 'bg-amber-950 text-amber-400 border border-amber-800'
+                                      : 'bg-rose-950 text-rose-400 border border-rose-800'
+                                  }`}
+                                >
+                                  {req.status}
+                                </span>
+                              </div>
+                              {req.mediaUrl && (
+                                <img
+                                  src={req.mediaUrl}
+                                  alt="Verification Capture"
+                                  onClick={() => setPreviewImage(req.mediaUrl)}
+                                  className="h-24 w-full object-cover rounded-lg border border-[#002b52] cursor-pointer hover:opacity-90"
+                                />
+                              )}
+                              {req.status === 'Pending Review' && (
+                                <div className="flex gap-2 pt-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApproveTier(req.id)}
+                                    className="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]"
+                                  >
+                                    Approve Upgrade
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRejectTier(req.id)}
+                                    className="flex-1 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px]"
+                                  >
+                                    Reject
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+
+                    {dossierTab === 'support' && (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] text-slate-400">
+                            Real-time customer conversation thread
                           </span>
                           <button
                             type="button"
-                            onClick={handleToggleSuspension}
-                            disabled={suspensionLoading}
-                            className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs"
+                            onClick={() => {
+                              setActiveTab('chats');
+                              handleSelectChatUser(selectedUser.uid);
+                            }}
+                            className="text-[11px] font-bold text-cyan-400 hover:underline"
                           >
-                            {suspensionLoading ? 'Saving...' : 'Confirm'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setSuspensionConfirm(false)}
-                            className="px-2.5 py-1 rounded-lg bg-[#002040] text-slate-300 text-xs"
-                          >
-                            Cancel
+                            Open in Live Support Desk →
                           </button>
                         </div>
-                      )}
-                    </div>
+
+                        <div className="max-h-52 overflow-y-auto space-y-2 p-3 rounded-xl bg-[#000d1a] border border-[#002447]">
+                          {!selectedUserChat || selectedUserChat.messages.length === 0 ? (
+                            <p className="py-6 text-center text-xs text-slate-500">
+                              No support messages yet. Send an initial message below.
+                            </p>
+                          ) : (
+                            selectedUserChat.messages.map((msg) => (
+                              <div
+                                key={msg.id}
+                                className={`flex flex-col ${
+                                  msg.senderRole === 'admin' ? 'items-end' : 'items-start'
+                                }`}
+                              >
+                                <span className="text-[9px] text-slate-500 mb-0.5">
+                                  {msg.senderName} • {new Date(msg.timestamp).toLocaleString()}
+                                </span>
+                                <div
+                                  className={`max-w-[85%] px-3 py-2 rounded-xl text-xs ${
+                                    msg.senderRole === 'admin'
+                                      ? 'bg-cyan-600 text-white'
+                                      : 'bg-[#001d3b] border border-[#003366] text-slate-100'
+                                  }`}
+                                >
+                                  {msg.message}
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+
+                        <form onSubmit={handleSendDossierReply} className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={dossierReplyText}
+                            onChange={(e) => setDossierReplyText(e.target.value)}
+                            placeholder={`Message ${selectedUser.fullName} directly...`}
+                            className="flex-1 bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+                          />
+                          <button
+                            type="submit"
+                            disabled={!dossierReplyText.trim() || dossierReplySending}
+                            className="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs disabled:opacity-40"
+                          >
+                            {dossierReplySending ? 'Sending...' : 'Send'}
+                          </button>
+                        </form>
+                      </div>
+                    )}
                   </div>
 
                   {/* Direct Administrative Deposit Form */}
@@ -2243,15 +2779,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <span className="font-bold text-xs text-white truncate">
                                 {conv.userName || 'Client'}
                               </span>
-                              <span className="text-[10px] text-slate-400 font-mono shrink-0">
-                                {conv.lastMessageTime
-                                  ? new Date(conv.lastMessageTime).toLocaleTimeString([], {
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                    })
-                                  : ''}
-                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {conv.unreadByAdminCount > 0 && (
+                                  <span className="px-1.5 py-0.5 rounded-full bg-cyan-400 text-slate-950 font-black text-[9px]">
+                                    {conv.unreadByAdminCount}
+                                  </span>
+                                )}
+                                <span className="text-[10px] text-slate-400 font-mono">
+                                  {conv.lastMessageTime
+                                    ? new Date(conv.lastMessageTime).toLocaleTimeString([], {
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })
+                                    : ''}
+                                </span>
+                              </div>
                             </div>
+                            <p className="text-[10px] text-cyan-300 font-mono truncate">
+                              {conv.userEmail} • Acc: {conv.userAccountNumber || 'N/A'}
+                            </p>
                             <p className="text-[11px] text-slate-400 truncate mt-0.5">
                               {conv.lastMessage}
                             </p>
@@ -2296,7 +2842,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             >
                               <div className="text-[10px] text-slate-400 mb-1">
                                 {msg.senderName} •{' '}
-                                {new Date(msg.timestamp).toLocaleTimeString([], {
+                                {new Date(msg.timestamp).toLocaleString([], {
+                                  month: 'short',
+                                  day: 'numeric',
                                   hour: '2-digit',
                                   minute: '2-digit',
                                 })}
@@ -2921,6 +3469,197 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     ))}
                 </tbody>
               </table>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 12: Database Backup & Protected Customer Reset (Tier 1 Only) */}
+        {activeTab === 'maintenance' && (
+          <div className="space-y-6">
+            <div className="p-6 rounded-2xl bg-[#00172e] border border-[#002b52] shadow-xl space-y-6">
+              <div className="border-b border-[#002447] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Database className="w-5 h-5 text-cyan-400" />
+                    <h3 className="text-base font-extrabold text-white">
+                      Database Backup & Protected Customer Account Reset
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Export a complete Cloud Firestore backup before wiping customer records. All administrator accounts remain strictly protected and untouched.
+                  </p>
+                </div>
+              </div>
+
+              {!isTier1 ? (
+                <div className="p-8 rounded-xl bg-rose-950/30 border border-rose-800/50 text-center space-y-2">
+                  <Lock className="w-8 h-8 text-rose-400 mx-auto" />
+                  <h4 className="text-sm font-bold text-white">
+                    Access Denied: Tier 1 Super Administrator Clearance Required
+                  </h4>
+                  <p className="text-xs text-slate-400 max-w-md mx-auto">
+                    Database backups and customer account resets can only be executed by Tier 1 Super Administrators.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Step 1: Backup Export */}
+                  <div className="p-5 rounded-xl bg-[#001020] border border-cyan-500/30 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <span className="px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 text-[10px] font-black uppercase tracking-wider">
+                          Step 1 — Mandatory Pre-Reset Backup
+                        </span>
+                        <h4 className="text-sm font-extrabold text-white mt-2">
+                          Export Complete Cloud Firestore Backup (.json)
+                        </h4>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          Downloads all customer profiles, deposits, withdrawals, transactions, KYC records, support chats, settings, and admin records.
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleExportBackup}
+                        disabled={backupLoading}
+                        className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center gap-2 shrink-0 disabled:opacity-50"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>{backupLoading ? 'Exporting Backup...' : 'Download Full Backup (.json)'}</span>
+                      </button>
+                    </div>
+
+                    {backupSummary && (
+                      <div className="p-3.5 rounded-xl bg-emerald-950/50 border border-emerald-700/60 text-xs space-y-2">
+                        <div className="flex items-center gap-2 text-emerald-300 font-bold">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                          <span>
+                            Backup saved: <span className="font-mono">{backupSummary.filename}</span> ({new Date(backupSummary.exportedAt).toLocaleString()})
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono text-slate-300">
+                          <span>users: {backupSummary.counts.users ?? 0}</span>
+                          <span>transactions: {backupSummary.counts.transactions ?? 0}</span>
+                          <span>deposits: {backupSummary.counts.deposits ?? 0}</span>
+                          <span>withdrawals: {backupSummary.counts.withdrawals ?? 0}</span>
+                          <span>chats: {backupSummary.counts.chat_conversations ?? 0}</span>
+                          <span>kyc: {backupSummary.counts.verification_requests ?? 0}</span>
+                          <span>admins: {backupSummary.counts.admins ?? 0}</span>
+                          <span>audit_logs: {backupSummary.counts.audit_logs ?? 0}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Protected Administrators Guard List */}
+                  <div className="p-5 rounded-xl bg-[#001020] border border-emerald-500/30 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                      <h4 className="text-xs font-extrabold text-white uppercase tracking-wider">
+                        Protected Administrator Accounts ({admins.length}) — Exempt From Deletion
+                      </h4>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                      {admins.map((adm) => (
+                        <div
+                          key={adm.uid}
+                          className="p-3 rounded-lg bg-[#00172e] border border-[#002b52] flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-bold text-white truncate">{adm.fullName}</p>
+                            <p className="text-[11px] text-cyan-300 font-mono truncate">{adm.email}</p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-black uppercase shrink-0">
+                            PROTECTED
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Step 2: Protected Customer Reset Form */}
+                  <form
+                    onSubmit={handleResetCustomerDatabase}
+                    className="p-5 rounded-xl bg-rose-950/20 border border-rose-500/40 space-y-4"
+                  >
+                    <div>
+                      <span className="px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800 text-[10px] font-black uppercase tracking-wider">
+                        Step 2 — Clean Customer Database Reset
+                      </span>
+                      <h4 className="text-sm font-extrabold text-white mt-2">
+                        Reset All Customer Accounts & Financial History
+                      </h4>
+                      <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                        Deletes all customer profiles ({customerUsers.length}), deposits, withdrawals, transactions, investments, referrals, KYC requests, notifications, and live support threads. Administrator accounts, financial settings, investment plans, and audit logs remain intact.
+                      </p>
+                    </div>
+
+                    <label className="flex items-start gap-2.5 text-xs text-slate-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={resetAcknowledged}
+                        onChange={(e) => setResetAcknowledged(e.target.checked)}
+                        disabled={!backupDownloaded}
+                        className="mt-0.5 rounded border-rose-500"
+                      />
+                      <span className={!backupDownloaded ? 'text-slate-500' : 'text-slate-200'}>
+                        I confirm that I downloaded and verified the JSON database backup above and want to erase all customer records while keeping all administrator accounts protected.
+                      </span>
+                    </label>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                        Type <span className="font-mono font-bold text-rose-300">RESET CUSTOMER DATABASE</span> to confirm *
+                      </label>
+                      <input
+                        type="text"
+                        value={resetConfirmationInput}
+                        onChange={(e) => setResetConfirmationInput(e.target.value)}
+                        placeholder="RESET CUSTOMER DATABASE"
+                        disabled={!backupDownloaded}
+                        className="w-full bg-[#001020] border border-rose-500/40 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-rose-400 disabled:opacity-50"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={
+                        resetLoading ||
+                        !backupDownloaded ||
+                        !resetAcknowledged ||
+                        resetConfirmationInput.trim() !== 'RESET CUSTOMER DATABASE'
+                      }
+                      className="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors disabled:opacity-40"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>
+                        {resetLoading
+                          ? 'Resetting Customer Database...'
+                          : 'Execute Protected Customer Database Reset'}
+                      </span>
+                    </button>
+
+                    {resetResult && (
+                      <div className="p-4 rounded-xl bg-[#001020] border border-emerald-700/60 text-xs space-y-2">
+                        <p className="font-bold text-emerald-400">
+                          Reset Complete — {resetResult.preservedAdmins} administrator account(s) preserved.
+                        </p>
+                        <p className="text-slate-300 text-[11px]">
+                          Customer Firestore collections cleared:{' '}
+                          <span className="font-mono text-cyan-300">
+                            {Object.entries(resetResult.deletedCounts)
+                              .map(([k, v]) => `${k}: ${v}`)
+                              .join(', ') || '0 documents'}
+                          </span>
+                        </p>
+                        <p className="text-amber-300 text-[11px]">
+                          Note: If you want to reuse the exact same old customer email addresses with Email/Password registration, also remove those non-admin test accounts in Firebase Console &gt; Authentication &gt; Users. New email addresses and Google Sign-In accounts work immediately.
+                        </p>
+                      </div>
+                    )}
+                  </form>
+                </div>
+              )}
             </div>
           </div>
         )}

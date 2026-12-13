@@ -10,8 +10,11 @@ import {
   where,
   runTransaction,
   limit,
+  writeBatch,
+  DocumentReference,
   Unsubscribe,
 } from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -89,6 +92,10 @@ function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+function genId(prefix: string): string {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
 class AegisStore {
   private users: UserProfile[] = [];
   private admins: AdminRoleRecord[] = [];
@@ -112,6 +119,10 @@ class AegisStore {
   private currentAdminRecord: AdminRoleRecord | null = null;
   private authReady = false;
   private registrationInProgress = false;
+  private sessionSyncPromises = new Map<
+    string,
+    Promise<{ profile: UserProfile | null; adminRecord: AdminRoleRecord | null }>
+  >();
   private activeUnsubscribes: Unsubscribe[] = [];
   private publicUnsubscribes: Unsubscribe[] = [];
   private listeners: Set<() => void> = new Set();
@@ -245,6 +256,21 @@ class AegisStore {
    * Existing customer accounts, balances, and histories are preserved intact.
    */
   private async ensureAuthenticatedUserSession(
+    firebaseUser: FirebaseAuthUser
+  ): Promise<{ profile: UserProfile | null; adminRecord: AdminRoleRecord | null }> {
+    const existingPromise = this.sessionSyncPromises.get(firebaseUser.uid);
+    if (existingPromise) {
+      return existingPromise;
+    }
+
+    const syncPromise = this.runAuthenticatedUserSessionSync(firebaseUser).finally(() => {
+      this.sessionSyncPromises.delete(firebaseUser.uid);
+    });
+    this.sessionSyncPromises.set(firebaseUser.uid, syncPromise);
+    return syncPromise;
+  }
+
+  private async runAuthenticatedUserSessionSync(
     firebaseUser: FirebaseAuthUser
   ): Promise<{ profile: UserProfile | null; adminRecord: AdminRoleRecord | null }> {
     const uid = firebaseUser.uid;
@@ -874,7 +900,7 @@ class AegisStore {
       };
 
       const welcomeNotif: BankNotification = {
-        id: `notif_${Date.now()}`,
+        id: genId('notif'),
         userId: finalUid,
         title: 'Account Registered Successfully',
         message: `Welcome, ${newUser.fullName} ${newUser.surname}. Your permanent 10-digit account number is ${accountNumber}. Your opening balance is $0.00 USD.`,
@@ -950,7 +976,10 @@ class AegisStore {
       return { user: newUser };
     } catch (err: any) {
       let msg = err?.message || 'Registration failed.';
-      if (err?.code === 'auth/email-already-in-use') {
+      if (err?.code === 'auth/operation-not-allowed') {
+        msg =
+          'Email/Password registration is disabled in Firebase Console for this project. Use "Continue with Google" below or enable Authentication > Sign-in method > Email/Password in Firebase Console.';
+      } else if (err?.code === 'auth/email-already-in-use') {
         msg = 'An account with this email address already exists. Please sign in instead.';
       } else if (err?.code === 'auth/weak-password') {
         msg = 'Password is too weak. Please choose a stronger password.';
@@ -1248,6 +1277,59 @@ class AegisStore {
       return { error: err?.message || 'Failed to initialize administrator credentials.' };
     } finally {
       this.registrationInProgress = false;
+    }
+  }
+
+  /**
+   * Unified Google Sign-In for both Customers and Administrators.
+   * Automatically routes admins/super-admins to the Admin Portal and customers to their banking dashboard.
+   */
+  public async loginWithGoogleUnified(): Promise<{
+    user: UserProfile | null;
+    adminRecord?: AdminRoleRecord | null;
+    role?: AuthRole;
+    error?: string;
+  }> {
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const cred = await signInWithPopup(auth, provider);
+      const { profile, adminRecord } = await this.ensureAuthenticatedUserSession(cred.user);
+
+      this.currentUserId = profile?.uid || adminRecord?.uid || cred.user.uid;
+      this.authReady = true;
+      this.clearUserSubscriptions();
+
+      if (this.currentAdminTier) {
+        this.subscribeAdminCollections();
+        await this.addAuditLog({
+          adminEmail: adminRecord?.email || cred.user.email || 'admin',
+          action: 'MANAGEMENT_LOGIN',
+          details: `${this.currentAdminTier.toUpperCase()} administrator authenticated via Google SSO.`,
+        });
+      } else if (profile) {
+        this.subscribeCustomerCollections(profile);
+      }
+
+      const resolvedRole: AuthRole =
+        this.currentAdminTier === 'tier1'
+          ? 'SUPER_ADMIN'
+          : this.currentAdminTier === 'tier2'
+            ? 'ADMIN'
+            : profile?.role === 'admin'
+              ? 'ADMIN'
+              : 'CUSTOMER';
+
+      this.notify();
+      return { user: profile, adminRecord, role: resolvedRole };
+    } catch (err: any) {
+      if (err?.code === 'auth/popup-closed-by-user') {
+        return { user: null, error: 'Google sign-in window was closed before completing authentication.' };
+      }
+      if (err?.code === 'auth/popup-blocked') {
+        return { user: null, error: 'Popup was blocked by the browser. Please allow popups and try again.' };
+      }
+      return { user: null, error: err?.message || 'Google authentication failed.' };
     }
   }
 
@@ -1603,7 +1685,7 @@ class AegisStore {
         const amount = roundMoney(Number(sourceData.amount));
         const newBalance = roundMoney(previousBalance + amount);
 
-        const txId = `tx_dep_${Date.now()}`;
+        const txId = genId('tx_dep');
         const bankTx: BankTransaction = {
           id: txId,
           userId: userData.uid,
@@ -1623,7 +1705,7 @@ class AegisStore {
           updatedAt: now,
         };
 
-        const notifId = `notif_dep_${Date.now()}`;
+        const notifId = genId('notif_dep');
         const notif: BankNotification = {
           id: notifId,
           userId: userData.uid,
@@ -1697,7 +1779,7 @@ class AegisStore {
 
     const actor = this.getActorMetadata();
     const now = new Date().toISOString();
-    const cancelReason = reason?.trim() || 'Deposit verification declined by administration.';
+    const cancelReason = reason?.trim() || 'Deposit verification could not be completed.';
 
     try {
       const res = await runTransaction(db, async (tx) => {
@@ -1735,7 +1817,7 @@ class AegisStore {
           });
         }
 
-        const notifId = `notif_dep_can_${Date.now()}`;
+        const notifId = genId('notif_dep_can');
         tx.set(doc(db, 'notifications', notifId), {
           id: notifId,
           userId: sourceData.userId,
@@ -1783,8 +1865,19 @@ class AegisStore {
       return { success: false, error: 'Administrator clearance required.' };
     }
 
-    const user = this.getUserByAccountNumber(params.accountNumber);
-    if (!user) return { success: false, error: `Account ${params.accountNumber} not found.` };
+    const cleanAcc = params.accountNumber.trim();
+    let targetUid = this.getUserByAccountNumber(cleanAcc)?.uid || '';
+    if (!targetUid) {
+      try {
+        const accSnap = await getDoc(doc(db, 'account_numbers', cleanAcc));
+        if (accSnap.exists()) {
+          targetUid = String((accSnap.data() as any).uid || '');
+        }
+      } catch {
+        // Ignore lookup fallback error
+      }
+    }
+    if (!targetUid) return { success: false, error: `Account ${cleanAcc} not found.` };
 
     const amount = roundMoney(params.amount);
     if (amount <= 0 || isNaN(amount)) {
@@ -1797,7 +1890,7 @@ class AegisStore {
 
     try {
       const result = await runTransaction(db, async (tx) => {
-        const userRef = doc(db, 'users', user.uid);
+        const userRef = doc(db, 'users', targetUid);
         const userSnap = await tx.get(userRef);
         if (!userSnap.exists()) throw new Error('Customer record not found.');
 
@@ -1805,8 +1898,8 @@ class AegisStore {
         const previousBalance = Number(uData.balance || 0);
         const newBalance = roundMoney(previousBalance + amount);
 
-        const txId = `tx_dep_${Date.now()}`;
-        const depId = `dep_adm_${Date.now()}`;
+        const txId = genId('tx_dep');
+        const depId = genId('dep_adm');
 
         const newTx: BankTransaction = {
           id: txId,
@@ -1819,7 +1912,7 @@ class AegisStore {
           senderName: sender,
           recipientName: `${uData.fullName} ${uData.surname}`,
           reference: `AGS-DEP-${Math.floor(100000 + Math.random() * 900000)}`,
-          description: params.note?.trim() || `Administrative Deposit from ${sender}`,
+          description: params.note?.trim() || `Direct Deposit from ${sender}`,
           previousBalance,
           balanceAfter: newBalance,
           linkedRecordId: depId,
@@ -1847,7 +1940,7 @@ class AegisStore {
           updatedAt: now,
         };
 
-        const notifId = `notif_${Date.now()}`;
+        const notifId = genId('notif');
         tx.update(userRef, { balance: newBalance, updatedAt: now });
         tx.set(doc(db, 'deposits', depId), depositDoc);
         tx.set(doc(db, 'transactions', txId), newTx);
@@ -1909,8 +2002,8 @@ class AegisStore {
     }
 
     const now = new Date().toISOString();
-    const wId = `wd_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-    const txId = `tx_wd_${Date.now()}`;
+    const wId = genId('wd');
+    const txId = genId('tx_wd');
 
     try {
       const result = await runTransaction(db, async (tx) => {
@@ -1985,7 +2078,7 @@ class AegisStore {
           updatedAt: now,
         };
 
-        const notifId = `notif_wd_${Date.now()}`;
+        const notifId = genId('notif_wd');
         tx.set(doc(db, 'withdrawals', wId), withdrawalDoc);
         tx.set(doc(db, 'transactions', txId), txDoc);
         tx.update(userRef, {
@@ -2039,7 +2132,11 @@ class AegisStore {
         }
 
         const userRef = doc(db, 'users', wd.userId);
-        const userSnap = await tx.get(userRef);
+        const linkedTxRef = wd.linkedTxId ? doc(db, 'transactions', wd.linkedTxId) : null;
+        const [userSnap, linkedTxSnap] = await Promise.all([
+          tx.get(userRef),
+          linkedTxRef ? tx.get(linkedTxRef) : Promise.resolve(null),
+        ]);
         if (!userSnap.exists()) throw new Error('User record not found.');
 
         const userData = userSnap.data() as UserProfile;
@@ -2064,19 +2161,15 @@ class AegisStore {
           updatedAt: now,
         });
 
-        if (wd.linkedTxId) {
-          const linkedTxRef = doc(db, 'transactions', wd.linkedTxId);
-          const linkedTxSnap = await tx.get(linkedTxRef);
-          if (linkedTxSnap.exists()) {
-            tx.update(linkedTxRef, {
-              status: 'Completed',
-              reason: reason?.trim() || 'Withdrawal approved',
-              updatedAt: now,
-            });
-          }
+        if (linkedTxRef && linkedTxSnap?.exists()) {
+          tx.update(linkedTxRef, {
+            status: 'Completed',
+            reason: reason?.trim() || 'Withdrawal approved',
+            updatedAt: now,
+          });
         }
 
-        const notifId = `notif_wd_app_${Date.now()}`;
+        const notifId = genId('notif_wd_app');
         tx.set(doc(db, 'notifications', notifId), {
           id: notifId,
           userId: wd.userId,
@@ -2135,7 +2228,11 @@ class AegisStore {
         }
 
         const userRef = doc(db, 'users', wd.userId);
-        const userSnap = await tx.get(userRef);
+        const linkedTxRef = wd.linkedTxId ? doc(db, 'transactions', wd.linkedTxId) : null;
+        const [userSnap, linkedTxSnap] = await Promise.all([
+          tx.get(userRef),
+          linkedTxRef ? tx.get(linkedTxRef) : Promise.resolve(null),
+        ]);
         if (!userSnap.exists()) throw new Error('User record not found.');
 
         const userData = userSnap.data() as UserProfile;
@@ -2160,20 +2257,16 @@ class AegisStore {
           updatedAt: now,
         });
 
-        if (wd.linkedTxId) {
-          const linkedTxRef = doc(db, 'transactions', wd.linkedTxId);
-          const linkedTxSnap = await tx.get(linkedTxRef);
-          if (linkedTxSnap.exists()) {
-            tx.update(linkedTxRef, {
-              status: 'Reversed',
-              reason: cancelReason,
-              balanceAfter: restoredBalance,
-              updatedAt: now,
-            });
-          }
+        if (linkedTxRef && linkedTxSnap?.exists()) {
+          tx.update(linkedTxRef, {
+            status: 'Reversed',
+            reason: cancelReason,
+            balanceAfter: restoredBalance,
+            updatedAt: now,
+          });
         }
 
-        const notifId = `notif_wd_can_${Date.now()}`;
+        const notifId = genId('notif_wd_can');
         tx.set(doc(db, 'notifications', notifId), {
           id: notifId,
           userId: wd.userId,
@@ -2264,7 +2357,7 @@ class AegisStore {
     }
 
     const now = new Date().toISOString();
-    const txId = `tx_tr_${Date.now()}`;
+    const txId = genId('tx_tr');
     const newTx: BankTransaction = {
       id: txId,
       userId: user.uid,
@@ -2290,12 +2383,12 @@ class AegisStore {
     };
 
     const notif: BankNotification = {
-      id: `notif_${Date.now()}`,
+      id: genId('notif'),
       userId: user.uid,
       title: 'Transfer Submitted (Pending Review)',
       message: `Your transfer of $${amount.toLocaleString('en-US', {
         minimumFractionDigits: 2,
-      })} to ${params.recipientName} has been submitted and is awaiting administrator clearance.`,
+      })} to ${params.recipientName} has been submitted and is currently under verification review.`,
       type: 'transaction',
       read: false,
       relatedId: txId,
@@ -2364,7 +2457,7 @@ class AegisStore {
           updatedAt: now,
         });
 
-        const notifId = `notif_${Date.now()}`;
+        const notifId = genId('notif');
         tx.set(doc(db, 'notifications', notifId), {
           id: notifId,
           userId: userData.uid,
@@ -2413,7 +2506,7 @@ class AegisStore {
     }
 
     const now = new Date().toISOString();
-    const cancelReason = reason?.trim() || 'Administrative review cancellation.';
+    const cancelReason = reason?.trim() || 'Transaction cancelled during verification review.';
 
     try {
       const result = await runTransaction(db, async (tx) => {
@@ -2452,7 +2545,7 @@ class AegisStore {
           updatedAt: now,
         });
 
-        const notifId = `notif_${Date.now()}`;
+        const notifId = genId('notif');
         tx.set(doc(db, 'notifications', notifId), {
           id: notifId,
           userId: userData.uid,
@@ -2499,7 +2592,7 @@ class AegisStore {
 
     const now = new Date().toISOString();
     const actor = this.getActorMetadata();
-    const id = `plan_${Date.now()}`;
+    const id = genId('plan');
     const newPlan: InvestmentPlan = {
       ...plan,
       id,
@@ -2561,8 +2654,8 @@ class AegisStore {
 
     const now = new Date();
     const nowIso = now.toISOString();
-    const invId = `inv_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-    const txId = `tx_inv_${Date.now()}`;
+    const invId = genId('inv');
+    const txId = genId('tx_inv');
 
     try {
       const res = await runTransaction(db, async (tx) => {
@@ -2634,7 +2727,7 @@ class AegisStore {
           updatedAt: nowIso,
         };
 
-        const notifId = `notif_inv_${Date.now()}`;
+        const notifId = genId('notif_inv');
         tx.set(doc(db, 'investments', invId), inv);
         tx.set(doc(db, 'transactions', txId), txDoc);
         tx.update(doc(db, 'users', user.uid), {
@@ -2698,7 +2791,7 @@ class AegisStore {
         const newBal = roundMoney(prevBal + payout);
         const newStatus = action === 'Complete' ? 'Completed' : 'Cancelled';
 
-        const txId = `tx_inv_out_${Date.now()}`;
+        const txId = genId('tx_inv_out');
         tx.update(userRef, { balance: newBal, updatedAt: now });
         tx.update(invRef, { status: newStatus, settledAt: now, updatedAt: now });
         tx.set(doc(db, 'transactions', txId), {
@@ -2723,7 +2816,7 @@ class AegisStore {
           updatedAt: now,
         });
 
-        const notifId = `notif_inv_set_${Date.now()}`;
+        const notifId = genId('notif_inv_set');
         tx.set(doc(db, 'notifications', notifId), {
           id: notifId,
           userId: user.uid,
@@ -2799,7 +2892,7 @@ class AegisStore {
         tx.update(userRef, { balance: newBal, updatedAt: now });
         tx.update(refRef, { status: 'Credited', updatedAt: now });
 
-        const txId = `tx_ref_${Date.now()}`;
+        const txId = genId('tx_ref');
         tx.set(doc(db, 'transactions', txId), {
           id: txId,
           userId: referrer.uid,
@@ -2819,7 +2912,7 @@ class AegisStore {
           updatedAt: now,
         });
 
-        const notifId = `notif_ref_${Date.now()}`;
+        const notifId = genId('notif_ref');
         tx.set(doc(db, 'notifications', notifId), {
           id: notifId,
           userId: referrer.uid,
@@ -2950,7 +3043,7 @@ class AegisStore {
       }).catch(() => {});
 
       await this.addAuditLog({
-        action: 'ADMIN_ACCESS_REVOKED',
+        action: status === 'revoked' ? 'ADMIN_ACCESS_REVOKED' : 'ADMIN_ACCESS_RESTORED',
         affectedUserId: adminUid,
         previousStatus: targetAdmin.status,
         newStatus: status,
@@ -2981,13 +3074,14 @@ class AegisStore {
     const actionReason =
       reason?.trim() ||
       (newStatus === 'suspended'
-        ? 'Administrative compliance restriction'
-        : 'Administrative security clearance restored');
+        ? 'Compliance review restriction'
+        : 'Security clearance restored');
 
     try {
       await updateDoc(doc(db, 'users', user.uid), { status: newStatus, updatedAt: now });
-      await setDoc(doc(db, 'notifications', `notif_status_${Date.now()}`), {
-        id: `notif_status_${Date.now()}`,
+      const statusNotifId = genId('notif_status');
+      await setDoc(doc(db, 'notifications', statusNotifId), {
+        id: statusNotifId,
         userId: user.uid,
         title: newStatus === 'suspended' ? 'Account Security Suspension' : 'Account Reactivated',
         message:
@@ -3042,7 +3136,7 @@ class AegisStore {
         ? this.settings.tier2UpgradeFee
         : this.settings.tier3UpgradeFee;
     const now = new Date().toISOString();
-    const reqId = `verif_${Date.now()}`;
+    const reqId = genId('verif');
 
     const newReq: VerificationRequest = {
       id: reqId,
@@ -3066,8 +3160,9 @@ class AegisStore {
 
     try {
       await setDoc(doc(db, 'verification_requests', reqId), newReq);
-      await setDoc(doc(db, 'notifications', `notif_${Date.now()}`), {
-        id: `notif_${Date.now()}`,
+      const verifNotifId = genId('notif_verif');
+      await setDoc(doc(db, 'notifications', verifNotifId), {
+        id: verifNotifId,
         userId: user.uid,
         title: `${params.targetTier} Verification Submitted`,
         message: `Your ${params.targetTier} verification submission is Pending Review by compliance.`,
@@ -3108,7 +3203,7 @@ class AegisStore {
 
         tx.update(reqRef, { status: 'Approved', updatedAt: now });
         tx.update(userRef, { tier: req.targetTier, updatedAt: now });
-        const notifId = `notif_${Date.now()}`;
+        const notifId = genId('notif');
         tx.set(doc(db, 'notifications', notifId), {
           id: notifId,
           userId: user.uid,
@@ -3160,8 +3255,9 @@ class AegisStore {
         notes: rejectReason,
         updatedAt: now,
       });
-      await setDoc(doc(db, 'notifications', `notif_${Date.now()}`), {
-        id: `notif_${Date.now()}`,
+      const rejectNotifId = genId('notif_verif_rej');
+      await setDoc(doc(db, 'notifications', rejectNotifId), {
+        id: rejectNotifId,
         userId: req.userId,
         title: `${req.targetTier} Verification Rejected`,
         message: `Your verification submission was declined. Reason: ${rejectReason}.`,
@@ -3202,8 +3298,9 @@ class AegisStore {
     const now = new Date().toISOString();
     try {
       await updateDoc(doc(db, 'users', user.uid), { tier, updatedAt: now });
-      await setDoc(doc(db, 'notifications', `notif_${Date.now()}`), {
-        id: `notif_${Date.now()}`,
+      const tierNotifId = genId('notif_tier');
+      await setDoc(doc(db, 'notifications', tierNotifId), {
+        id: tierNotifId,
         userId: user.uid,
         title: `Account Tier Updated to ${tier}`,
         message: `Your account tier has been updated to ${tier}.`,
@@ -3279,7 +3376,7 @@ class AegisStore {
     if (!user) return { success: false, error: `Account ${params.accountNumber} not found.` };
 
     const notif: BankNotification = {
-      id: `notif_${Date.now()}`,
+      id: genId('notif'),
       userId: user.uid,
       title: params.title.trim(),
       message: params.message.trim(),
@@ -3375,8 +3472,9 @@ class AegisStore {
         assignedCode: code,
         updatedAt: now,
       });
-      await setDoc(doc(db, 'notifications', `notif_swift_${Date.now()}`), {
-        id: `notif_swift_${Date.now()}`,
+      const notifSwiftId = genId('notif_swift');
+      await setDoc(doc(db, 'notifications', notifSwiftId), {
+        id: notifSwiftId,
         userId: req.userId,
         title: 'SWIFT Authorization Code Issued',
         message: `Your 4-digit transfer authorization code is ${code}.`,
@@ -3478,8 +3576,9 @@ class AegisStore {
 
     try {
       await updateDoc(doc(db, 'users', user.uid), { card: newCard, updatedAt: now });
-      await setDoc(doc(db, 'notifications', `notif_card_${Date.now()}`), {
-        id: `notif_card_${Date.now()}`,
+      const notifCardId = genId('notif_card');
+      await setDoc(doc(db, 'notifications', notifCardId), {
+        id: notifCardId,
         userId: user.uid,
         title: 'Aegis Platinum Virtual Card Issued',
         message: `Your Aegis Platinum Digital Debit Card ending in ${last4} has been issued and activated.`,
@@ -3541,8 +3640,9 @@ class AegisStore {
       card: { ...user.card, status: 'blocked' as const },
       updatedAt: now,
     });
-    await setDoc(doc(db, 'notifications', `notif_block_${Date.now()}`), {
-      id: `notif_block_${Date.now()}`,
+    const notifBlockId = genId('notif_block');
+    await setDoc(doc(db, 'notifications', notifBlockId), {
+      id: notifBlockId,
       userId: user.uid,
       title: 'Emergency Card Blocked',
       message: `Your card ending in ${user.card.cardNumber.slice(-4)} has been blocked. Reason: ${reason || 'Security alert'}.`,
@@ -3635,17 +3735,17 @@ class AegisStore {
     }
   }
 
-  public sendChatMessage(params: {
+  public async sendChatMessage(params: {
     userId: string;
     senderRole: 'user' | 'admin';
     message: string;
     senderName?: string;
-  }): ChatMessage {
+  }): Promise<ChatMessage> {
+    const cleanText = params.message.trim();
     const user = this.getUserById(params.userId);
     const now = new Date().toISOString();
-    const msgId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const msgId = genId('msg');
 
-    const existingConv = this.chatConversations.find((c) => c.userId === params.userId);
     const newMsg: ChatMessage = {
       id: msgId,
       chatId: params.userId,
@@ -3655,47 +3755,330 @@ class AegisStore {
         params.senderRole === 'admin'
           ? 'Aegis Support Desk'
           : user
-          ? `${user.fullName} ${user.surname}`
-          : params.senderName || 'Client',
-      message: params.message.trim(),
+            ? `${user.fullName} ${user.surname}`
+            : params.senderName || 'Client',
+      message: cleanText,
       timestamp: now,
       read: false,
     };
 
-    const nextConv: SupportConversation = existingConv
-      ? {
-          ...existingConv,
-          lastMessage: params.message.trim(),
-          lastMessageTime: now,
-          unreadByAdminCount:
-            params.senderRole === 'user'
-              ? (existingConv.unreadByAdminCount || 0) + 1
-              : existingConv.unreadByAdminCount || 0,
-          unreadByUserCount:
-            params.senderRole === 'admin'
-              ? (existingConv.unreadByUserCount || 0) + 1
-              : existingConv.unreadByUserCount || 0,
-          messages: [...existingConv.messages, newMsg],
-        }
-      : {
-          id: params.userId,
-          userId: params.userId,
-          userName: user ? `${user.fullName} ${user.surname}` : params.senderName || 'Valued Client',
-          userEmail: user?.email || '',
-          userAccountNumber: user?.accountNumber || '',
-          lastMessage: params.message.trim(),
-          lastMessageTime: now,
-          unreadByAdminCount: params.senderRole === 'user' ? 1 : 0,
-          unreadByUserCount: params.senderRole === 'admin' ? 1 : 0,
-          status: 'open',
-          messages: [newMsg],
-        };
+    try {
+      await runTransaction(db, async (tx) => {
+        const convRef = doc(db, 'chat_conversations', params.userId);
+        const convSnap = await tx.get(convRef);
+        const existingConv = convSnap.exists() ? (convSnap.data() as SupportConversation) : null;
 
-    setDoc(doc(db, 'chat_conversations', nextConv.id), nextConv, { merge: true }).catch((e) =>
-      console.warn('Firestore chat message write warning:', e)
-    );
+        const nextConv: SupportConversation = existingConv
+          ? {
+              ...existingConv,
+              userName:
+                existingConv.userName ||
+                (user ? `${user.fullName} ${user.surname}` : params.senderName || 'Valued Client'),
+              userEmail: existingConv.userEmail || user?.email || '',
+              userAccountNumber: existingConv.userAccountNumber || user?.accountNumber || '',
+              lastMessage: cleanText,
+              lastMessageTime: now,
+              unreadByAdminCount:
+                params.senderRole === 'user'
+                  ? (existingConv.unreadByAdminCount || 0) + 1
+                  : existingConv.unreadByAdminCount || 0,
+              unreadByUserCount:
+                params.senderRole === 'admin'
+                  ? (existingConv.unreadByUserCount || 0) + 1
+                  : existingConv.unreadByUserCount || 0,
+              status: 'open',
+              messages: [...(existingConv.messages || []), newMsg],
+            }
+          : {
+              id: params.userId,
+              userId: params.userId,
+              userName: user
+                ? `${user.fullName} ${user.surname}`
+                : params.senderName || 'Valued Client',
+              userEmail: user?.email || '',
+              userAccountNumber: user?.accountNumber || '',
+              lastMessage: cleanText,
+              lastMessageTime: now,
+              unreadByAdminCount: params.senderRole === 'user' ? 1 : 0,
+              unreadByUserCount: params.senderRole === 'admin' ? 1 : 0,
+              status: 'open',
+              messages: [newMsg],
+            };
+
+        tx.set(convRef, nextConv);
+      });
+    } catch (e: any) {
+      console.error('Firestore chat message write failed:', e);
+      throw new Error(e?.message || 'Unable to deliver message to Cloud Firestore.');
+    }
+
+    if (params.senderRole === 'admin' && this.isCurrentUserAdmin()) {
+      await this.addAuditLog({
+        action: 'SUPPORT_REPLY_SENT',
+        affectedUserId: params.userId,
+        targetAccount: user?.accountNumber || '',
+        reason: 'Support desk reply dispatched',
+        details: `Support reply sent to ${user?.email || params.userId}: "${cleanText.slice(0, 140)}"`,
+      });
+    }
 
     return newMsg;
+  }
+
+  // ==================== DATABASE BACKUP & CUSTOMER RESET (TIER 1 ONLY) ====================
+  public async exportDatabaseBackup(): Promise<{
+    success: boolean;
+    jsonString?: string;
+    filename?: string;
+    exportedAt?: string;
+    counts?: Record<string, number>;
+    error?: string;
+  }> {
+    if (!this.isTier1Admin()) {
+      return {
+        success: false,
+        error: 'Access Denied: Only Tier 1 Super Administrators can export full database backups.',
+      };
+    }
+
+    const collectionNames = [
+      'users',
+      'admins',
+      'transactions',
+      'deposits',
+      'withdrawals',
+      'payment_submissions',
+      'verification_requests',
+      'investment_plans',
+      'investments',
+      'referrals',
+      'banking_info',
+      'notifications',
+      'swift_requests',
+      'chat_conversations',
+      'account_numbers',
+      'usernames',
+      'referral_codes',
+      'audit_logs',
+      'settings',
+    ];
+
+    try {
+      const collectionsData: Record<string, Record<string, any>[]> = {};
+      const counts: Record<string, number> = {};
+
+      await Promise.all(
+        collectionNames.map(async (colName) => {
+          const snap = await getDocs(collection(db, colName));
+          collectionsData[colName] = snap.docs.map((d) => ({
+            _docId: d.id,
+            ...d.data(),
+          }));
+          counts[colName] = snap.size;
+        })
+      );
+
+      const exportedAt = new Date().toISOString();
+      const actor = this.getActorMetadata();
+      const backupPayload = {
+        platform: 'Aegis Online Bank',
+        projectId: firebaseConfig.projectId,
+        firestoreDatabaseId: firebaseConfig.firestoreDatabaseId,
+        exportedAt,
+        exportedBy: actor.adminEmail,
+        counts,
+        collections: collectionsData,
+      };
+
+      const jsonString = JSON.stringify(backupPayload, null, 2);
+      const filename = `aegis-bank-backup-${exportedAt.replace(/[:.]/g, '-')}.json`;
+
+      await this.addAuditLog({
+        action: 'DATABASE_BACKUP_EXPORTED',
+        reason: 'Pre-reset full Firestore database backup exported',
+        details: `Tier 1 admin exported ${Object.values(counts).reduce((a, b) => a + b, 0)} total Firestore documents across ${collectionNames.length} collections.`,
+      });
+
+      return { success: true, jsonString, filename, exportedAt, counts };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Failed to export Firestore database backup.',
+      };
+    }
+  }
+
+  public async resetCustomerDatabase(params: {
+    confirmationPhrase: string;
+    backupVerified: boolean;
+  }): Promise<{
+    success: boolean;
+    deletedCount?: number;
+    preservedAdminCount?: number;
+    details?: Record<string, number>;
+    error?: string;
+  }> {
+    if (!this.isTier1Admin()) {
+      return {
+        success: false,
+        error: 'Access Denied: Only Tier 1 Super Administrators can reset customer database records.',
+      };
+    }
+
+    if (!params.backupVerified) {
+      return {
+        success: false,
+        error: 'Safety Gate: You must download a full database backup before resetting customer accounts.',
+      };
+    }
+
+    if (params.confirmationPhrase.trim() !== 'RESET CUSTOMER DATABASE') {
+      return {
+        success: false,
+        error: 'Confirmation phrase mismatch. Type RESET CUSTOMER DATABASE exactly to confirm.',
+      };
+    }
+
+    try {
+      // 1. Identify all protected administrator UIDs and emails (NEVER delete any admin record)
+      const [adminsSnap, usersSnap] = await Promise.all([
+        getDocs(collection(db, 'admins')),
+        getDocs(collection(db, 'users')),
+      ]);
+
+      const protectedUids = new Set<string>();
+      const protectedEmails = new Set<string>(
+        PRIMARY_SUPER_ADMIN_EMAILS.map((e) => e.toLowerCase())
+      );
+
+      adminsSnap.docs.forEach((d) => {
+        const data = d.data() as AdminRoleRecord;
+        protectedUids.add(d.id);
+        if (data.uid) protectedUids.add(data.uid);
+        if (data.email) protectedEmails.add(data.email.toLowerCase());
+      });
+
+      usersSnap.docs.forEach((d) => {
+        const data = d.data() as UserProfile;
+        const emailLower = (data.email || '').toLowerCase();
+        if (
+          data.role === 'admin' ||
+          protectedUids.has(d.id) ||
+          protectedEmails.has(emailLower)
+        ) {
+          protectedUids.add(d.id);
+          if (data.uid) protectedUids.add(data.uid);
+          if (emailLower) protectedEmails.add(emailLower);
+        }
+      });
+
+      const refsToDelete: DocumentReference[] = [];
+      const details: Record<string, number> = {};
+
+      // Non-admin customer user profiles
+      details.users = 0;
+      usersSnap.docs.forEach((d) => {
+        const data = d.data() as UserProfile;
+        const emailLower = (data.email || '').toLowerCase();
+        if (
+          !protectedUids.has(d.id) &&
+          !protectedEmails.has(emailLower) &&
+          data.role !== 'admin'
+        ) {
+          refsToDelete.push(d.ref);
+          details.users++;
+        }
+      });
+
+      // Helper for collections keyed by uid or userId
+      const queueByOwner = async (
+        colName: string,
+        predicate: (id: string, data: Record<string, any>) => boolean
+      ) => {
+        const snap = await getDocs(collection(db, colName));
+        let count = 0;
+        snap.docs.forEach((d) => {
+          if (predicate(d.id, d.data() as Record<string, any>)) {
+            refsToDelete.push(d.ref);
+            count++;
+          }
+        });
+        details[colName] = count;
+      };
+
+      await Promise.all([
+        queueByOwner(
+          'account_numbers',
+          (_id, data) =>
+            !protectedUids.has(String(data.uid || '')) &&
+            !protectedEmails.has(String(data.email || '').toLowerCase())
+        ),
+        queueByOwner(
+          'usernames',
+          (_id, data) =>
+            !protectedUids.has(String(data.uid || '')) &&
+            !protectedEmails.has(String(data.email || '').toLowerCase())
+        ),
+        queueByOwner(
+          'referral_codes',
+          (_id, data) =>
+            !protectedUids.has(String(data.uid || '')) &&
+            !protectedEmails.has(String(data.email || '').toLowerCase())
+        ),
+        queueByOwner(
+          'banking_info',
+          (id, data) => !protectedUids.has(id) && !protectedUids.has(String(data.uid || ''))
+        ),
+        queueByOwner(
+          'chat_conversations',
+          (id, data) => !protectedUids.has(id) && !protectedUids.has(String(data.userId || ''))
+        ),
+        queueByOwner('deposits', (_id, data) => !protectedUids.has(String(data.userId || ''))),
+        queueByOwner(
+          'payment_submissions',
+          (_id, data) => !protectedUids.has(String(data.userId || ''))
+        ),
+        queueByOwner('withdrawals', (_id, data) => !protectedUids.has(String(data.userId || ''))),
+        queueByOwner('transactions', (_id, data) => !protectedUids.has(String(data.userId || ''))),
+        queueByOwner('investments', (_id, data) => !protectedUids.has(String(data.userId || ''))),
+        queueByOwner(
+          'verification_requests',
+          (_id, data) => !protectedUids.has(String(data.userId || ''))
+        ),
+        queueByOwner('swift_requests', (_id, data) => !protectedUids.has(String(data.userId || ''))),
+        queueByOwner('notifications', (_id, data) => !protectedUids.has(String(data.userId || ''))),
+        queueByOwner(
+          'referrals',
+          (_id, data) =>
+            !protectedUids.has(String(data.referrerUid || '')) &&
+            !protectedUids.has(String(data.referredUid || ''))
+        ),
+      ]);
+
+      // Commit deletes in batches of 400
+      for (let i = 0; i < refsToDelete.length; i += 400) {
+        const batch = writeBatch(db);
+        refsToDelete.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+        await batch.commit();
+      }
+
+      const deletedCount = refsToDelete.length;
+      const preservedAdminCount = adminsSnap.size || protectedUids.size;
+
+      await this.addAuditLog({
+        action: 'CUSTOMER_DATABASE_RESET',
+        reason: 'Backed-up customer database reset executed by Tier 1 Super Admin',
+        details: `Deleted ${deletedCount} customer documents (${details.users || 0} customer profiles) while strictly protecting ${preservedAdminCount} administrator records.`,
+      });
+
+      await this.syncFromFirestoreNow();
+      return { success: true, deletedCount, preservedAdminCount, details };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Failed to reset customer database.',
+      };
+    }
   }
 }
 

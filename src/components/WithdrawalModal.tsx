@@ -197,7 +197,7 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
             </div>
             <h4 className="text-lg font-bold text-white">Withdrawal Request Saved</h4>
             <p className="text-xs text-slate-300">
-              Your withdrawal has been persisted as <strong>Pending</strong> with reserved balance protection. If cancelled by an administrator, the exact reserved amount is returned automatically to your balance.
+              Your withdrawal has been persisted as <strong>Pending</strong> with reserved balance protection. If cancelled during processing, the exact reserved amount is returned automatically to your balance.
             </p>
           </div>
         ) : (
@@ -341,7 +341,7 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
                 </span>
               </div>
               <p className="text-[10px] text-slate-400 pt-0.5">
-                Requested funds are atomically reserved while Pending and automatically refunded if the request is Cancelled by administration.
+                Requested funds are atomically reserved while Pending and automatically refunded if the request is Cancelled.
               </p>
             </div>
 

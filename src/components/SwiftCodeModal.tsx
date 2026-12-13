@@ -78,7 +78,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
 
     setIsSubmitting(true);
     try {
-      store.submitSwiftRequest({
+      await store.submitSwiftRequest({
         userId: currentUser.uid,
         paymentMethod: selectedMethod,
         txHashOrRef: txHash.trim(),

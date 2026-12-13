@@ -157,7 +157,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-400 font-mono truncate mt-0.5">
-                        Ref: {tx.reference} • {new Date(tx.createdAt).toLocaleDateString()}
+                        Ref: {tx.reference} • {new Date(tx.createdAt).toLocaleString()}
                       </p>
                     </div>
                   </div>

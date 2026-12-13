@@ -247,7 +247,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                   <div className="text-xs text-slate-300 space-y-0.5">
                     <p className="font-semibold text-white">Deposit Verification Flow</p>
                     <p className="text-[11px] text-slate-400">Minimum deposit: 50 USD equivalent.</p>
-                    <p className="text-[11px] text-slate-400">Deposits remain <strong>Pending</strong> until approved by Admin; your balance is credited once per approved deposit.</p>
+                    <p className="text-[11px] text-slate-400">Deposits remain <strong>Pending</strong> during verification review; your balance is credited once per approved deposit.</p>
                   </div>
                 </div>
               </div>
@@ -337,7 +337,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                 </div>
                 <h5 className="text-lg font-bold text-white">Deposit Request Saved!</h5>
                 <p className="text-xs text-slate-300">
-                  Your deposit is now marked <strong>Pending</strong> in Cloud Firestore. You will be notified as soon as an authorized administrator reviews and approves it.
+                  Your deposit is now marked <strong>Pending</strong>. You will be notified as soon as our verification team completes review.
                 </p>
               </div>
             ) : (

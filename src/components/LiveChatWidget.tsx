@@ -20,6 +20,8 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [inputText, setInputText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [chatError, setChatError] = useState('');
   const [conversations, setConversations] = useState<SupportConversation[]>(store.getConversations());
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -47,23 +49,32 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
     }
   }, [isOpen, messages]);
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputText.trim()) return;
+    setChatError('');
+    if (!inputText.trim() || sending) return;
 
     if (!currentUser) {
       onOpenAuth?.();
       return;
     }
 
-    store.sendChatMessage({
-      userId: currentUser.uid,
-      senderRole: 'user',
-      message: inputText.trim(),
-      senderName: `${currentUser.fullName} ${currentUser.surname}`
-    });
-
+    const msgText = inputText.trim();
     setInputText('');
+    setSending(true);
+    try {
+      await store.sendChatMessage({
+        userId: currentUser.uid,
+        senderRole: 'user',
+        message: msgText,
+        senderName: `${currentUser.fullName} ${currentUser.surname}`
+      });
+    } catch (err: any) {
+      setInputText(msgText);
+      setChatError(err?.message || 'Unable to send message. Please check your connection.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -148,7 +159,14 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
                     <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mb-0.5 px-1">
                       <span>{m.senderName}</span>
                       <span>·</span>
-                      <span>{new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span>
+                        {new Date(m.timestamp).toLocaleString([], {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
                     </div>
                     <div
                       className={`max-w-[82%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${
@@ -167,6 +185,11 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
           </div>
 
           {/* Input Box */}
+          {chatError && (
+            <div className="px-4 py-2 bg-rose-950/90 border-t border-rose-800 text-rose-200 text-[11px] shrink-0">
+              {chatError}
+            </div>
+          )}
           <div className="p-3 bg-[#0d0f17] border-t border-white/[0.08] shrink-0">
             {currentUser ? (
               <form onSubmit={handleSend} className="flex items-center gap-2">
@@ -179,7 +202,7 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
                 />
                 <button
                   type="submit"
-                  disabled={!inputText.trim()}
+                  disabled={!inputText.trim() || sending}
                   className="w-9 h-9 rounded-full bg-gradient-to-r from-[#2176ff] to-[#7c3aed] text-white flex items-center justify-center transition-opacity disabled:opacity-40 cursor-pointer shrink-0"
                 >
                   <Send className="w-4 h-4" />

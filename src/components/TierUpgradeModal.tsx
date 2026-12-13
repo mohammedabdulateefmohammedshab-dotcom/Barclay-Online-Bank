@@ -234,7 +234,7 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
               </div>
               <h5 className="text-lg font-bold text-white">Verification Submitted!</h5>
               <p className="text-xs text-slate-300">
-                Your request has been placed in the Administrator compliance queue with status: <strong>Pending Review</strong>.
+                Your request has been submitted for compliance review with status: <strong>Pending Review</strong>.
               </p>
             </div>
           ) : (

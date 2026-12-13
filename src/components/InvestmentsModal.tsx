@@ -138,7 +138,7 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
                 <div className="py-12 text-center text-slate-400 space-y-2">
                   <Sparkles className="w-8 h-8 mx-auto text-slate-600" />
                   <p className="text-sm font-bold text-white">No Active Investment Plans Available</p>
-                  <p className="text-xs">Investment offerings configured by Tier 1 Treasury Administration will appear here immediately.</p>
+                  <p className="text-xs">Investment offerings configured by Aegis Treasury will appear here immediately.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

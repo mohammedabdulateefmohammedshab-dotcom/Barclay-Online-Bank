@@ -31,6 +31,7 @@ import { TransactionReceiptModal } from './components/TransactionReceiptModal';
 import { TierUpgradeModal } from './components/TierUpgradeModal';
 import { NotificationsModal } from './components/NotificationsModal';
 import { SupportModal } from './components/SupportModal';
+import { SwiftCodeModal } from './components/SwiftCodeModal';
 import { AboutModal } from './components/AboutModal';
 import { LiveChatWidget } from './components/LiveChatWidget';
 import { testConnection } from './lib/firebase';
@@ -131,6 +132,7 @@ export default function App() {
   const [tierModalOpen, setTierModalOpen] = useState(false);
   const [notificationsModalOpen, setNotificationsModalOpen] = useState(false);
   const [supportModalOpen, setSupportModalOpen] = useState(false);
+  const [swiftModalOpen, setSwiftModalOpen] = useState(false);
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
   const [selectedReceiptTx, setSelectedReceiptTx] = useState<BankTransaction | null>(null);
 
@@ -286,12 +288,11 @@ export default function App() {
           <div className="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 mx-auto flex items-center justify-center font-black text-lg">
             403
           </div>
-          <h1 className="text-xl font-black text-white">Access Denied</h1>
+          <h1 className="text-xl font-black text-white">Access Restricted</h1>
           <p className="text-xs text-slate-300 leading-relaxed">
-            Your signed-in account (<span className="font-mono text-white">{currentUser.email}</span>) has{' '}
-            <span className="font-bold text-blue-300">CUSTOMER</span> permissions and is not authorized to access the Aegis Admin Portal. Your banking session has been preserved.
+            Your account (<span className="font-mono text-white">{currentUser.email}</span>) does not have permission to view this page. Your customer banking session has been preserved.
           </p>
-          <div className="pt-2 space-y-2.5">
+          <div className="pt-2">
             <button
               type="button"
               onClick={() => {
@@ -304,19 +305,6 @@ export default function App() {
               className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#2176ff] via-[#4f46e5] to-[#7c3aed] text-white font-bold text-xs tracking-wide cursor-pointer"
             >
               Return to My Customer Dashboard
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                await store.logoutUser();
-                setCurrentUser(null);
-                setActiveAdmin(null);
-                setAdminTier(null);
-                setIsAdminMode(false);
-              }}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#11192d] hover:bg-[#18223d] border border-white/10 text-slate-300 font-semibold text-xs cursor-pointer"
-            >
-              Sign Out &amp; Switch to Administrator Account
             </button>
           </div>
         </div>
@@ -491,6 +479,7 @@ export default function App() {
             currentUser={currentUser}
             settings={settings}
             onTransferSuccess={handleTransferCreated}
+            onRequestSwiftCode={() => setSwiftModalOpen(true)}
           />
 
           <WithdrawalModal
@@ -514,6 +503,13 @@ export default function App() {
             notifications={userNotifications}
             userId={currentUser.uid}
           />
+
+          <SwiftCodeModal
+            isOpen={swiftModalOpen}
+            onClose={() => setSwiftModalOpen(false)}
+            currentUser={currentUser}
+            settings={settings}
+          />
         </>
       )}
 
@@ -527,6 +523,11 @@ export default function App() {
       <SupportModal
         isOpen={supportModalOpen}
         onClose={() => setSupportModalOpen(false)}
+        currentUser={currentUser}
+        onOpenAuth={() => {
+          setSupportModalOpen(false);
+          handleOpenAuth('login');
+        }}
         userName={currentUser ? `${currentUser.fullName} ${currentUser.surname}` : undefined}
         accountNumber={currentUser?.accountNumber}
       />
