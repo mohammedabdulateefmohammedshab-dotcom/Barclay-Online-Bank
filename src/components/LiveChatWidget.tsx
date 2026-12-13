@@ -78,16 +78,16 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-40 font-sans">
-      {/* Floating Blue Circular Chat Bubble matching video bottom-right */}
+    <div className="fixed bottom-3.5 right-3.5 sm:bottom-5 sm:right-5 z-40 font-sans">
+      {/* Floating Blue Circular Chat Bubble */}
       {!isOpen && (
         <button
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label="Open Aegis Live Support Chat"
-          className="relative w-14 h-14 rounded-full bg-[#1a73e8] hover:bg-[#2563eb] text-white shadow-xl shadow-blue-600/40 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
+          className="relative w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-[#1a73e8] hover:bg-[#2563eb] text-white shadow-xl shadow-blue-600/40 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
         >
-          <MessageSquare className="w-6 h-6 fill-white text-white" />
+          <MessageSquare className="w-5 h-5 sm:w-6 sm:h-6 fill-white text-white" />
           {unreadCount > 0 && (
             <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-purple-600 text-white font-bold text-[10px] flex items-center justify-center border-2 border-[#0b0d13]">
               {unreadCount}
@@ -98,7 +98,7 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
 
       {/* Expanded Dark Chat Window */}
       {isOpen && (
-        <div className="w-[92vw] sm:w-96 h-[480px] bg-[#131620] border border-white/15 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-white">
+        <div className="w-[calc(100vw-1.75rem)] sm:w-96 h-[460px] max-h-[calc(100vh-5rem)] bg-[#131620] border border-white/15 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-white">
           {/* Top Bar */}
           <div className="p-4 bg-[#0d0f17] border-b border-white/[0.08] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">

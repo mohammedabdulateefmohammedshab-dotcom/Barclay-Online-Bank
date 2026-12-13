@@ -22,9 +22,7 @@ import {
   Menu,
   Bell,
   ExternalLink,
-  ChevronRight,
-  Gift,
-  Building2
+  ChevronRight
 } from 'lucide-react';
 import {
   UserProfile,
@@ -236,10 +234,10 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
   });
 
   return (
-    <div className="min-h-screen bg-[#0A192F] text-white pb-36 font-sans">
+    <div className="min-h-screen bg-[#0A192F] text-white pb-40 sm:pb-36 font-sans">
       {/* Welcome Bar */}
-      <div className="bg-[#071324] border-b border-[#14233D] py-4 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <div className="bg-[#071324] border-b border-[#14233D] py-3.5 sm:py-4 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
             <button
               type="button"
@@ -312,7 +310,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
       )}
 
       {/* Main Content Area */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 sm:pt-6 space-y-5 sm:space-y-6">
         {cardActionMsg && (
           <div className={`p-4 rounded-2xl flex items-center justify-between text-xs font-medium border ${
             cardActionMsg.type === 'success'
@@ -328,18 +326,18 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
         )}
 
         {/* PRIMARY DASHBOARD ROW */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
           {/* Account Balance & Primary Card */}
-          <div className="lg:col-span-7 rounded-3xl bg-gradient-to-br from-[#0c203b] via-[#081629] to-[#040c17] border border-blue-500/40 p-6 sm:p-8 shadow-2xl relative overflow-hidden space-y-6">
+          <div className="lg:col-span-7 rounded-3xl bg-gradient-to-br from-[#0c203b] via-[#081629] to-[#040c17] border border-blue-500/40 p-5 sm:p-8 shadow-2xl relative overflow-hidden space-y-5 sm:space-y-6">
             <div className="absolute top-0 right-0 w-72 h-72 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
 
             <div className="flex items-center justify-between relative z-10 gap-2">
               <BrandLogo variant="horizontal" size="sm" />
               <button
                 onClick={onOpenTierUpgrade}
-                className="px-2.5 sm:px-3 py-1.5 rounded-full bg-blue-950/80 hover:bg-blue-900/80 text-cyan-300 border border-blue-500/40 text-[11px] sm:text-xs font-bold flex items-center gap-1.5 transition-all shadow shrink-0 cursor-pointer"
+                className="px-2.5 sm:px-3 py-1.5 rounded-full bg-blue-950/80 hover:bg-blue-900/80 text-cyan-300 border border-blue-500/40 text-[10px] sm:text-xs font-bold flex items-center gap-1 sm:gap-1.5 transition-all shadow shrink-0 cursor-pointer whitespace-nowrap"
               >
-                <Sparkles className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-cyan-400 shrink-0" />
                 <span>{currentUser.tier} • UPGRADE</span>
               </button>
             </div>
@@ -348,8 +346,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 block">
                 10-DIGIT ACCOUNT NUMBER
               </span>
-              <div className="flex items-center gap-3">
-                <p className="font-mono text-xl sm:text-2xl font-black tracking-widest text-white">
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                <p className="font-mono text-lg sm:text-2xl font-black tracking-widest text-white">
                   {formatAccountNumber(currentUser.accountNumber)}
                 </p>
                 <button
@@ -375,8 +373,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                 </button>
               </div>
 
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl sm:text-4xl font-black text-white font-mono tracking-tight">
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span className="text-[26px] sm:text-4xl font-black text-white font-mono tracking-tight">
                   {showBalance
                     ? `$${currentUser.balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                     : '••••••••••'}
@@ -385,100 +383,102 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               </div>
             </div>
 
-            <div className="pt-4 border-t border-[#142642] space-y-4 relative z-10">
-              <div className="flex items-center justify-between text-xs">
-                <div>
+            <div className="pt-4 border-t border-[#142642] space-y-3.5 sm:space-y-4 relative z-10">
+              <div className="flex items-center justify-between text-xs gap-3">
+                <div className="min-w-0">
                   <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 block">CARDHOLDER</span>
-                  <span className="font-mono text-xs font-bold text-slate-200">{currentUser.fullName} {currentUser.surname}</span>
+                  <span className="font-mono text-xs font-bold text-slate-200 truncate block">{currentUser.fullName} {currentUser.surname}</span>
                 </div>
-                <div className="text-right">
+                <div className="text-right shrink-0">
                   <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 block">SETTLEMENT CURRENCY</span>
                   <span className="font-mono text-xs font-bold text-cyan-400">{currentUser.currency || 'USD'} (Primary)</span>
                 </div>
               </div>
 
               {/* 3 Primary Shortcuts */}
-              <div className="grid grid-cols-3 gap-2 sm:gap-3 w-full">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-3 w-full">
                 <button
                   type="button"
                   onClick={onOpenDeposit}
-                  className="w-full py-2.5 px-1.5 sm:px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black text-[11px] sm:text-xs uppercase tracking-wider shadow-md shadow-emerald-500/20 flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer active:scale-95"
+                  className="w-full py-2.5 px-1.5 sm:px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black text-[10px] sm:text-xs uppercase tracking-normal sm:tracking-wider shadow-md shadow-emerald-500/20 flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer active:scale-95 whitespace-nowrap"
                 >
-                  <ArrowDownLeft className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
-                  <span className="truncate">Deposit</span>
+                  <ArrowDownLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.5] shrink-0" />
+                  <span>DEPOSIT</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onOpenTransfer}
-                  className="w-full py-2.5 px-1.5 sm:px-3 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-cyan-500 text-white font-black text-[11px] sm:text-xs uppercase tracking-wider shadow-md shadow-blue-500/25 flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer active:scale-95"
+                  className="w-full py-2.5 px-1.5 sm:px-3 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-cyan-500 text-white font-black text-[10px] sm:text-xs uppercase tracking-normal sm:tracking-wider shadow-md shadow-blue-500/25 flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer active:scale-95 whitespace-nowrap"
                 >
                   <Send className="w-3 h-3 stroke-[2.5] shrink-0" />
-                  <span className="truncate">Transfer</span>
+                  <span>TRANSFER</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onOpenWithdrawal}
-                  className="w-full py-2.5 px-1.5 sm:px-3 rounded-xl bg-[#0F223D] hover:bg-[#162C4E] border border-[#1E3A5F] text-slate-200 hover:text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer active:scale-95"
+                  className="w-full py-2.5 px-1.5 sm:px-3 rounded-xl bg-[#0F223D] hover:bg-[#162C4E] border border-[#1E3A5F] text-slate-200 hover:text-white font-extrabold text-[10px] sm:text-xs uppercase tracking-normal sm:tracking-wider flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer active:scale-95 whitespace-nowrap"
                 >
-                  <ArrowDownRight className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Withdraw</span>
+                  <ArrowDownRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                  <span>WITHDRAW</span>
                 </button>
               </div>
 
-              {/* Quick Feature Links: Investments, Referrals, Banking Info */}
-              <div className="grid grid-cols-3 gap-2 pt-1">
+              {/* Quick Feature Links: Invest, Cards, History */}
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 pt-0.5">
                 <button
                   type="button"
                   onClick={() => setInvestmentsModalOpen(true)}
-                  className="py-2 px-2 rounded-xl bg-[#071324] hover:bg-[#0d1f3a] border border-[#142642] text-emerald-300 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="py-2 px-2 sm:px-3 rounded-xl bg-[#071324] hover:bg-[#0d1f3a] border border-[#142642] text-emerald-300 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <TrendingUp className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Investments ({investments.filter(i => i.status === 'Active').length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReferralsModalOpen(true)}
-                  className="py-2 px-2 rounded-xl bg-[#071324] hover:bg-[#0d1f3a] border border-[#142642] text-amber-300 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Gift className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Referrals ({referrals.length})</span>
+                  <span>Invest</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPaymentMethodsModalOpen(true)}
-                  className="py-2 px-2 rounded-xl bg-[#071324] hover:bg-[#0d1f3a] border border-[#142642] text-cyan-300 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="py-2 px-2 sm:px-3 rounded-xl bg-[#071324] hover:bg-[#0d1f3a] border border-[#142642] text-amber-300 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <Building2 className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Banking Info</span>
+                  <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                  <span>Cards</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHistoryInitialFilter('all');
+                    setHistoryModalOpen(true);
+                  }}
+                  className="py-2 px-2 sm:px-3 rounded-xl bg-[#071324] hover:bg-[#0d1f3a] border border-[#142642] text-cyan-300 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span>History</span>
                 </button>
               </div>
             </div>
           </div>
 
           {/* Virtual Debit Card Capsule */}
-          <div className="lg:col-span-5 rounded-3xl bg-[#001428] border border-[#00284d] p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-cyan-400" />
+          <div className="lg:col-span-5 rounded-3xl bg-[#001428] border border-[#00284d] p-5 sm:p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 min-w-0">
+                <CreditCard className="w-4 h-4 text-cyan-400 shrink-0" />
                 <h3 className="text-sm font-extrabold text-white">Aegis Platinum Card</h3>
+                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                  !isCardIssued
+                    ? 'bg-purple-950/80 text-purple-300 border border-purple-700/60'
+                    : card.status === 'active'
+                    ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                    : card.status === 'frozen'
+                    ? 'bg-blue-950 text-blue-300 border border-blue-800'
+                    : 'bg-amber-950 text-amber-400 border border-amber-800'
+                }`}>
+                  {!isCardIssued ? 'UNISSUED' : card.status.toUpperCase()}
+                </span>
               </div>
-
-              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                !isCardIssued
-                  ? 'bg-purple-950/80 text-purple-300 border border-purple-700/60'
-                  : card.status === 'active'
-                  ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
-                  : card.status === 'frozen'
-                  ? 'bg-blue-950 text-blue-300 border border-blue-800'
-                  : 'bg-amber-950 text-amber-400 border border-amber-800'
-              }`}>
-                {!isCardIssued ? 'UNISSUED' : card.status.toUpperCase()}
-              </span>
             </div>
 
-            <div className="p-5 rounded-2xl bg-gradient-to-br from-[#0c1f38] via-[#071324] to-[#02070f] border border-slate-700/60 space-y-4 shadow-2xl relative overflow-hidden">
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#0c1f38] via-[#071324] to-[#02070f] border border-slate-700/60 space-y-4 shadow-2xl relative overflow-hidden">
               <div className="absolute inset-0 bg-gradient-to-tr from-cyan-500/5 via-transparent to-white/5 pointer-events-none" />
 
               <div className="flex items-center justify-between relative z-10">
@@ -505,7 +505,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
 
               <div className="relative z-10 pt-1">
                 <div className="flex items-center justify-between">
-                  <p className="font-mono text-base sm:text-lg font-black tracking-widest text-white">
+                  <p className="font-mono text-[15px] sm:text-lg font-black tracking-widest text-white">
                     {!isCardIssued
                       ? '•••• •••• •••• 0000'
                       : formatCardNumber(card.cardNumber, showCardNumber)}
@@ -677,14 +677,14 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
         )}
 
         {/* RECENT TRANSACTIONS LEDGER */}
-        <div className="p-6 rounded-3xl bg-[#001428] border border-[#00284d] shadow-xl space-y-5">
+        <div className="p-5 sm:p-6 rounded-3xl bg-[#001428] border border-[#00284d] shadow-xl space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#002447] pb-4">
             <div>
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-cyan-400" />
                 <h3 className="text-base font-extrabold text-white">Recent Transactions</h3>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">Real-time Cloud Firestore custody ledger</p>
+              <p className="text-xs text-slate-400 mt-0.5">Real-time synchronized custody ledger</p>
             </div>
 
             <div className="flex items-center gap-2">

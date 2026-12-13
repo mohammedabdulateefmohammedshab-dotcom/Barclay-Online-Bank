@@ -96,6 +96,52 @@ function genId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+export function formatFriendlyAuthError(err: any, fallback: string): string {
+  const code = String(err?.code || '').toLowerCase();
+  const rawMessage = String(err?.message || '');
+
+  const extractCode = (msg: string): string => {
+    const match = msg.match(/\((auth\/[a-z0-9-]+)\)/i);
+    return match ? match[1].toLowerCase() : '';
+  };
+
+  const resolvedCode = code || extractCode(rawMessage);
+
+  switch (resolvedCode) {
+    case 'auth/operation-not-allowed':
+      return 'This sign-in method is currently unavailable. Please use your email and password or contact support.';
+    case 'auth/unauthorized-domain':
+      return 'Single sign-on is unavailable on this domain. Please use your email and password or contact support.';
+    case 'auth/email-already-in-use':
+      return 'An account with this email address already exists. Please sign in instead.';
+    case 'auth/weak-password':
+      return 'Your password does not meet our security requirements. Please choose a stronger password.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Invalid email or password. Please verify your credentials and try again.';
+    case 'auth/too-many-requests':
+      return 'Too many failed attempts. Please wait a few minutes or reset your password.';
+    case 'auth/network-request-failed':
+      return 'Network connection interrupted. Please check your internet connection and try again.';
+    case 'auth/popup-closed-by-user':
+      return 'Sign-in window was closed before completing authentication.';
+    case 'auth/popup-blocked':
+      return 'Sign-in popup was blocked by your browser. Please allow popups and try again.';
+    case 'auth/user-disabled':
+      return 'This account has been disabled. Please contact customer support for assistance.';
+    case 'auth/requires-recent-login':
+      return 'For your security, please sign out and sign back in before updating this setting.';
+    default:
+      if (!rawMessage || /firebase:|auth\//i.test(rawMessage)) {
+        return fallback;
+      }
+      return rawMessage;
+  }
+}
+
 class AegisStore {
   private users: UserProfile[] = [];
   private admins: AdminRoleRecord[] = [];
@@ -975,18 +1021,13 @@ class AegisStore {
 
       return { user: newUser };
     } catch (err: any) {
-      let msg = err?.message || 'Registration failed.';
-      if (err?.code === 'auth/operation-not-allowed') {
-        msg =
-          'Email/Password registration is disabled in Firebase Console for this project. Use "Continue with Google" below or enable Authentication > Sign-in method > Email/Password in Firebase Console.';
-      } else if (err?.code === 'auth/email-already-in-use') {
-        msg = 'An account with this email address already exists. Please sign in instead.';
-      } else if (err?.code === 'auth/weak-password') {
-        msg = 'Password is too weak. Please choose a stronger password.';
-      } else if (err?.code === 'auth/invalid-email') {
-        msg = 'Please enter a valid email address.';
-      }
-      return { user: null as any, error: msg };
+      return {
+        user: null as any,
+        error: formatFriendlyAuthError(
+          err,
+          'Unable to complete registration right now. Please verify your details and try again.'
+        ),
+      };
     } finally {
       this.registrationInProgress = false;
     }
@@ -1154,20 +1195,13 @@ class AegisStore {
       this.notify();
       return { user: profile, adminRecord, role: resolvedRole };
     } catch (err: any) {
-      let msg = 'Invalid email or password. Please verify your credentials and try again.';
-      if (err?.code === 'auth/operation-not-allowed') {
-        msg =
-          'Email/Password sign-in is disabled in Firebase Console for this project. Enable Authentication > Sign-in method > Email/Password in Firebase Console.';
-      } else if (err?.code === 'auth/too-many-requests') {
-        msg = 'Too many failed login attempts. Please wait a moment or reset your password.';
-      } else if (
-        err?.code === 'auth/invalid-credential' ||
-        err?.code === 'auth/wrong-password' ||
-        err?.code === 'auth/user-not-found'
-      ) {
-        msg = 'Invalid email or password. Please verify your credentials and try again.';
-      }
-      return { user: null, error: msg };
+      return {
+        user: null,
+        error: formatFriendlyAuthError(
+          err,
+          'Invalid email or password. Please verify your credentials and try again.'
+        ),
+      };
     }
   }
 
@@ -1261,12 +1295,6 @@ class AegisStore {
       this.notify();
       return { adminRecord: superAdminRecord };
     } catch (err: any) {
-      if (err?.code === 'auth/operation-not-allowed') {
-        return {
-          error:
-            'Email/Password authentication is disabled in Firebase Console for this project. Enable Authentication > Sign-in method > Email/Password in Firebase Console first.',
-        };
-      }
       if (err?.code === 'auth/email-already-in-use') {
         return {
           code: 'EMAIL_EXISTS',
@@ -1274,7 +1302,9 @@ class AegisStore {
             'Credentials already exist for this administrator email. Sign in with your password or use Reset Admin Password.',
         };
       }
-      return { error: err?.message || 'Failed to initialize administrator credentials.' };
+      return {
+        error: formatFriendlyAuthError(err, 'Failed to initialize administrator credentials.'),
+      };
     } finally {
       this.registrationInProgress = false;
     }
@@ -1323,13 +1353,13 @@ class AegisStore {
       this.notify();
       return { user: profile, adminRecord, role: resolvedRole };
     } catch (err: any) {
-      if (err?.code === 'auth/popup-closed-by-user') {
-        return { user: null, error: 'Google sign-in window was closed before completing authentication.' };
-      }
-      if (err?.code === 'auth/popup-blocked') {
-        return { user: null, error: 'Popup was blocked by the browser. Please allow popups and try again.' };
-      }
-      return { user: null, error: err?.message || 'Google authentication failed.' };
+      return {
+        user: null,
+        error: formatFriendlyAuthError(
+          err,
+          'Unable to complete Google sign-in right now. Please sign in with your email and password.'
+        ),
+      };
     }
   }
 
@@ -1369,10 +1399,9 @@ class AegisStore {
       this.notify();
       return { adminRecord, adminUser: profile };
     } catch (err: any) {
-      if (err?.code === 'auth/popup-closed-by-user') {
-        return { error: 'Google sign-in window was closed before completing authentication.' };
-      }
-      return { error: err?.message || 'Google administrator sign-in failed.' };
+      return {
+        error: formatFriendlyAuthError(err, 'Google administrator sign-in failed.'),
+      };
     }
   }
 
@@ -1390,12 +1419,12 @@ class AegisStore {
       await sendPasswordResetEmail(auth, email);
       return {
         success: true,
-        message: `A secure Firebase password reset email has been dispatched to ${email}. Check your inbox and spam folder to reset your password.`,
+        message: `A secure password reset email has been dispatched to ${email}. Check your inbox and spam folder to reset your password.`,
       };
     } catch (err: any) {
       return {
         success: false,
-        error: err?.message || 'Unable to send password reset email.',
+        error: formatFriendlyAuthError(err, 'Unable to send password reset email.'),
       };
     }
   }
@@ -1499,13 +1528,10 @@ class AegisStore {
       }
       return { success: true };
     } catch (err: any) {
-      if (err?.code === 'auth/requires-recent-login') {
-        return {
-          success: false,
-          error: 'For your security, please sign out and sign back in before changing your password.',
-        };
-      }
-      return { success: false, error: err?.message || 'Password update failed.' };
+      return {
+        success: false,
+        error: formatFriendlyAuthError(err, 'Password update failed.'),
+      };
     }
   }
 

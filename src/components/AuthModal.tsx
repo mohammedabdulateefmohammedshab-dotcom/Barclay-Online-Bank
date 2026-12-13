@@ -16,11 +16,10 @@ import {
   Check,
   ArrowLeft,
   ChevronDown,
-  AtSign,
-  Gift
+  AtSign
 } from 'lucide-react';
 import { SUPPORTED_COUNTRIES } from '../lib/banksData';
-import { store } from '../lib/store';
+import { store, formatFriendlyAuthError } from '../lib/store';
 import { UserProfile, AdminRoleRecord, AuthRole } from '../types';
 import { BrandLogo } from './BrandLogo';
 import confetti from 'canvas-confetti';
@@ -65,7 +64,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [country, setCountry] = useState('United Kingdom');
   const [pin, setPin] = useState('');
   const [password, setPassword] = useState('');
-  const [referralCode, setReferralCode] = useState('');
 
   // Login Form State
   const [loginIdentifier, setLoginIdentifier] = useState(''); // Email, Username, or 10-digit Account Number
@@ -119,12 +117,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         email,
         country,
         pin,
-        password,
-        referralCode: referralCode.trim() || undefined
+        password
       });
 
       if (result.error || !result.user) {
-        setErrorMessage(result.error || 'Registration failed');
+        setErrorMessage(
+          result.error
+            ? formatFriendlyAuthError({ message: result.error }, 'Unable to complete registration. Please check your details and try again.')
+            : 'Unable to complete registration. Please check your details and try again.'
+        );
       } else {
         confetti({
           particleCount: 80,
@@ -134,7 +135,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setRegisteredUser(result.user);
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'An unexpected error occurred during registration.');
+      setErrorMessage(
+        formatFriendlyAuthError(err, 'An unexpected error occurred during registration. Please try again.')
+      );
     } finally {
       setLoading(false);
     }
@@ -165,7 +168,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         onClose();
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Login failed');
+      setErrorMessage(formatFriendlyAuthError(err, 'Unable to sign in. Please verify your credentials and try again.'));
     } finally {
       setLoading(false);
     }
@@ -185,12 +188,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const res = await store.recoverPassword(recoveryIdentifier);
       if (res.error || !res.success) {
-        setErrorMessage(res.error || 'Unable to locate account for recovery.');
+        setErrorMessage(
+          res.error
+            ? formatFriendlyAuthError({ message: res.error }, 'Unable to locate account for recovery.')
+            : 'Unable to locate account for recovery.'
+        );
       } else {
         setInfoMessage(res.message || 'Password recovery email dispatched.');
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Password recovery failed.');
+      setErrorMessage(formatFriendlyAuthError(err, 'Password recovery failed. Please try again later.'));
     } finally {
       setLoading(false);
     }
@@ -209,13 +216,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const result = await store.loginWithGoogleUnified();
       if (result.error || (!result.user && !result.adminRecord)) {
-        setErrorMessage(result.error || 'Google sign-in failed.');
+        setErrorMessage(
+          result.error
+            ? formatFriendlyAuthError({ message: result.error }, 'Unable to complete Google sign-in right now.')
+            : 'Unable to complete Google sign-in right now.'
+        );
       } else {
         onSuccess(result.user, result.adminRecord || null, result.role);
         onClose();
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Google authentication failed.');
+      setErrorMessage(formatFriendlyAuthError(err, 'Unable to complete Google sign-in right now.'));
     } finally {
       setLoading(false);
     }
@@ -241,46 +252,42 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             Welcome to Aegis Online Bank!
           </h3>
 
-          <p className="text-sm text-slate-300 mt-2">
-            Welcome, <strong className="text-white">{registeredUser.fullName} {registeredUser.surname}</strong>. Your profile has been permanently saved in Cloud Firestore. Take note of your unique 10-digit account number to sign in.
+          <p className="text-sm text-slate-300 mt-2 leading-relaxed">
+            Welcome, <strong className="text-white">{registeredUser.fullName} {registeredUser.surname}</strong>. Thanks for banking with us! Your account is now active. Please save your unique 10-digit account number below, as you will need it to sign in.
           </p>
 
           <div className="my-6 p-4 rounded-2xl bg-[#0F223D] border border-blue-500/30 shadow-inner text-left">
-            <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-              <span>YOUR PERMANENT 10-DIGIT ACCOUNT NUMBER</span>
-              <span className="text-emerald-400 font-semibold">• Active & Synced</span>
+            <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
+              <span>YOUR UNIQUE 10-DIGIT ACCOUNT NUMBER</span>
+              <span className="text-emerald-400 font-semibold">• Active</span>
             </div>
 
-            <div className="flex items-center justify-between bg-[#0A192F] px-4 py-3 rounded-xl border border-blue-500/40">
-              <span className="font-mono text-2xl font-black tracking-widest text-blue-400">
+            <div className="flex items-center justify-between bg-[#0A192F] px-3.5 sm:px-4 py-3 rounded-xl border border-blue-500/40 gap-2">
+              <span className="font-mono text-xl sm:text-2xl font-black tracking-widest text-blue-400">
                 {registeredUser.accountNumber}
               </span>
               <button
                 type="button"
                 onClick={() => copyAccountNumber(registeredUser.accountNumber)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors shrink-0"
               >
                 {copiedAcc ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedAcc ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-slate-300">
+            <div className="mt-3.5 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs text-slate-300">
               <div>
-                <span className="text-slate-400">Account Tier: </span>
+                <span className="text-slate-400 block text-[11px]">Account Tier</span>
                 <span className="font-semibold text-blue-300">{registeredUser.tier}</span>
               </div>
               <div>
-                <span className="text-slate-400">Opening Balance: </span>
+                <span className="text-slate-400 block text-[11px]">Opening Balance</span>
                 <span className="font-semibold text-slate-200">$0.00 USD</span>
               </div>
-              <div>
-                <span className="text-slate-400">Username: </span>
-                <span className="font-mono font-medium text-white">@{registeredUser.username}</span>
-              </div>
-              <div>
-                <span className="text-slate-400">Referral Code: </span>
-                <span className="font-mono font-bold text-amber-300">{registeredUser.referralCode}</span>
+              <div className="col-span-2 sm:col-span-1">
+                <span className="text-slate-400 block text-[11px]">Username</span>
+                <span className="font-mono font-medium text-white">@{registeredUser.username || registeredUser.email.split('@')[0]}</span>
               </div>
             </div>
           </div>
@@ -291,7 +298,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               setRegisteredUser(null);
               setMode('login');
               setLoginIdentifier(acc);
-              setInfoMessage(`Account ${acc} registered in Firestore! Sign in with your account password to continue.`);
+              setInfoMessage(`Account ${acc} is active! Sign in with your account password to continue.`);
             }}
             className="w-full py-3.5 px-6 rounded-full bg-gradient-to-r from-[#2176ff] via-[#4f46e5] to-[#7c3aed] hover:opacity-95 text-white font-bold text-sm tracking-wide shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
@@ -490,37 +497,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Username
-                  </label>
-                  <div className="relative">
-                    <AtSign className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
-                    <input
-                      type="text"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_.-]/g, ''))}
-                      placeholder="r.jenkins"
-                      className="w-full bg-[#0F223D] border border-[#1E293B] rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Referral Code (Optional)
-                  </label>
-                  <div className="relative">
-                    <Gift className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
-                    <input
-                      type="text"
-                      value={referralCode}
-                      onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
-                      placeholder="AEG-123456"
-                      className="w-full bg-[#0F223D] border border-[#1E293B] rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder-slate-400 font-mono focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Username
+                </label>
+                <div className="relative">
+                  <AtSign className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_.-]/g, ''))}
+                    placeholder="e.g. username"
+                    className="w-full bg-[#0F223D] border border-[#1E293B] rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                  />
                 </div>
               </div>
 
@@ -634,29 +623,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               >
                 {loading ? 'Creating Permanent Account...' : 'Complete Registration'}
                 <ArrowRight className="w-4 h-4" />
-              </button>
-
-              <div className="relative flex items-center py-1">
-                <div className="flex-grow border-t border-white/10" />
-                <span className="shrink mx-3 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                  Or Quick Setup
-                </span>
-                <div className="flex-grow border-t border-white/10" />
-              </div>
-
-              <button
-                type="button"
-                disabled={loading}
-                onClick={handleGoogleSignIn}
-                className="w-full py-2.5 px-4 rounded-full bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs shadow flex items-center justify-center gap-2.5 transition-all disabled:opacity-50 cursor-pointer"
-              >
-                <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
-                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
-                  <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
-                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
-                </svg>
-                <span>Register / Continue with Google</span>
               </button>
             </form>
           )}
