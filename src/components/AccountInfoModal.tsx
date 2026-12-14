@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Building2, Copy, Check, ShieldCheck, Globe, Landmark } from 'lucide-react';
+import { X, Copy, Check, Landmark } from 'lucide-react';
 import { UserProfile, FinancialSettings } from '../types';
 
 interface AccountInfoModalProps {
@@ -13,7 +13,7 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
   isOpen,
   onClose,
   currentUser,
-  settings: _settings
+  settings
 }) => {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -27,33 +27,35 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
 
   const bankingDetails = [
     { label: 'Account Holder Legal Name', value: `${currentUser.fullName} ${currentUser.surname}`, key: 'name' },
-    { label: 'Your 10-Digit Account Number', value: currentUser.accountNumber, key: 'acc' },
+    { label: '10-Digit Account Number', value: currentUser.accountNumber, key: 'acc' },
+    { label: 'Routing / SWIFT BIC Code', value: settings.clearingSwiftCode || 'AEGSGB2L', key: 'swift' },
     { label: 'Inbound Payment Reference', value: `AEG-${currentUser.accountNumber}`, key: 'ref' },
-    { label: 'Primary Currency', value: `${currentUser.currency || 'USD'}`, key: 'curr' },
+    { label: 'Settlement Currency', value: `${currentUser.currency || 'USD'}`, key: 'curr' },
     { label: 'Account Tier', value: currentUser.tier, key: 'tier' },
     { label: 'Account Status', value: currentUser.status === 'suspended' ? 'Restricted' : 'Active', key: 'status' },
     { label: 'Registered Country', value: currentUser.country || 'International', key: 'country' }
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200 font-sans">
-      <div className="relative w-full max-w-lg bg-[#001020] border border-blue-500/40 rounded-3xl shadow-2xl overflow-hidden text-white">
-        
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm font-sans">
+      <div className="relative w-full max-w-lg bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B]">
         {/* Header */}
-        <div className="p-6 bg-[#000d1a] border-b border-[#002447] flex items-center justify-between">
+        <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
-              <Landmark className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-lg bg-[#0052CC] flex items-center justify-center text-white">
+              <Landmark className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-black text-white">Account Information</h3>
-              <p className="text-xs text-slate-400">Verified Account Summary & Reference Details</p>
+              <h3 className="text-sm sm:text-base font-bold text-white">Account Information</h3>
+              <p className="text-[11px] text-slate-300">Premier Checking &amp; Wire Settlement Details</p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#001e3d] transition-colors"
+            className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
@@ -61,53 +63,56 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
 
         {/* Content */}
         <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
-          <div className="p-3.5 rounded-2xl bg-[#00172e] border border-[#002b52] flex items-center gap-3">
+          <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center gap-3">
             {currentUser.photoUrl ? (
               <img
                 src={currentUser.photoUrl}
                 alt={currentUser.fullName}
-                className="w-11 h-11 rounded-full object-cover border border-cyan-400/50 shrink-0"
+                className="w-11 h-11 rounded-lg object-cover border border-[#CBD5E1] shrink-0"
               />
             ) : (
-              <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-500 text-slate-950 flex items-center justify-center font-black text-sm shrink-0">
+              <div className="w-11 h-11 rounded-lg bg-[#0A2540] text-white flex items-center justify-center font-bold text-sm shrink-0">
                 {currentUser.fullName.charAt(0)}{currentUser.surname.charAt(0)}
               </div>
             )}
             <div className="min-w-0">
-              <p className="text-xs font-extrabold text-white truncate">
+              <p className="text-xs font-bold text-[#0A2540] truncate">
                 {currentUser.fullName} {currentUser.surname}
               </p>
-              <p className="text-[11px] font-mono text-cyan-300 tabular-nums">
-                Acc: {currentUser.accountNumber} • {currentUser.tier}
+              <p className="text-[11px] font-mono text-[#64748B] tabular-nums">
+                Acc: {currentUser.accountNumber} &middot; {currentUser.tier}
               </p>
             </div>
           </div>
 
-          <p className="text-xs text-slate-300 leading-relaxed">
-            Use your 10-digit account number and payment reference when submitting deposits or receiving account transfers. For wire funding instructions, open the Deposit page or contact Support.
+          <p className="text-xs text-[#475569] leading-relaxed">
+            Use your 10-digit account number, SWIFT code, and payment reference when submitting deposits or receiving account settlements.
           </p>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {bankingDetails.map((item) => (
-              <div 
-                key={item.key} 
-                className="p-3.5 rounded-xl bg-[#001428] border border-[#00264d] flex items-center justify-between text-xs hover:border-[#003866] transition-colors"
+              <div
+                key={item.key}
+                className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between text-xs"
               >
                 <div className="min-w-0 pr-3">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-bold">{item.label}</span>
-                  <span className="font-mono text-white font-semibold text-xs sm:text-sm mt-0.5 block break-all">
+                  <span className="text-[10px] text-[#64748B] uppercase tracking-wider block font-semibold">
+                    {item.label}
+                  </span>
+                  <span className="font-mono text-[#0A2540] font-semibold text-xs sm:text-sm mt-0.5 block break-all">
                     {item.value}
                   </span>
                 </div>
 
-                {(item.key === 'acc' || item.key === 'ref' || item.key === 'name') && (
+                {(item.key === 'acc' || item.key === 'ref' || item.key === 'name' || item.key === 'swift') && (
                   <button
+                    type="button"
                     onClick={() => handleCopy(item.value, item.key)}
-                    className="p-2 rounded-lg bg-[#001f3d] hover:bg-[#002d59] text-cyan-300 transition-colors shrink-0"
+                    className="p-2 rounded bg-white hover:bg-[#EEF2F6] border border-[#CBD5E1] text-[#0A2540] transition-colors shrink-0 cursor-pointer"
                     title={`Copy ${item.label}`}
                   >
                     {copiedKey === item.key ? (
-                      <Check className="w-4 h-4 text-emerald-400" />
+                      <Check className="w-4 h-4 text-[#047857]" />
                     ) : (
                       <Copy className="w-4 h-4" />
                     )}
@@ -118,13 +123,13 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="w-full mt-2 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold text-xs shadow-lg transition-all"
+            className="w-full py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs transition-colors cursor-pointer"
           >
             Done
           </button>
         </div>
-
       </div>
     </div>
   );

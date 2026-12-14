@@ -1,40 +1,46 @@
 @import "tailwindcss";
 
 :root {
-  --bg-obsidian: #0b0d13;
-  --surface-card: #131620;
-  --surface-elevated: #171b27;
-  --accent-blue: #1d8cf8;
-  --accent-indigo: #4f46e5;
-  --accent-purple: #7c3aed;
+  --bg-canvas: #F4F6F9;
+  --surface-card: #FFFFFF;
+  --border-hairline: #E2E8F0;
+  --navy-corporate: #0A2540;
+  --text-primary: #1E293B;
+  --text-muted: #64748B;
+  --accent-corporate: #0052CC;
 }
 
 body {
-  background-color: #0b0d13;
-  color: #f8fafc;
+  background-color: #F4F6F9;
+  color: #1E293B;
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   overflow-x: hidden;
 }
 
 .font-mono {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Custom banking scrollbar */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle institutional scrollbar */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b0d13;
+  background: #F4F6F9;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #23293d;
+  background: #CBD5E1;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3b82f6;
+  background: #94A3B8;
 }

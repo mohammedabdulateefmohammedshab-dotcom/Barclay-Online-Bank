@@ -75,11 +75,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       const uploaded = await uploadMediaFile(file, `profile_pictures/${currentUser.uid}`);
       const res = await store.updateUserProfile(currentUser.uid, { photoUrl: uploaded.url });
       if (res.success) {
-        setFeedback({ type: 'success', text: 'Account updated successfully.' });
+        setFeedback({ type: 'success', text: 'Profile updated successfully.' });
       } else {
         setFeedback({ type: 'error', text: res.error || 'Unable to save profile photo.' });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setFeedback({
         type: 'error',
         text: formatFriendlyAppError(err, 'Unable to upload profile photo. Please try again.')
@@ -102,7 +102,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         phoneNumber
       });
       if (res.success) {
-        setFeedback({ type: 'success', text: 'Account updated successfully.' });
+        setFeedback({ type: 'success', text: 'Profile updated successfully.' });
         setEditing(false);
       } else {
         setFeedback({ type: 'error', text: res.error || 'Unable to complete your request.' });
@@ -122,63 +122,64 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     : 'Active Member';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200 font-sans">
-      <div className="relative w-full max-w-lg bg-[#001020] border border-blue-500/40 rounded-3xl shadow-2xl overflow-hidden text-white">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm font-sans">
+      <div className="relative w-full max-w-lg bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B]">
         {/* Header */}
-        <div className="p-6 bg-[#000d1a] border-b border-[#002447] flex items-center justify-between">
+        <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-500/20 border border-blue-400/40 flex items-center justify-center text-cyan-300">
-              <User className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-lg bg-[#0052CC] flex items-center justify-center text-white">
+              <User className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-black text-white">Client Profile & Identity</h3>
-              <p className="text-xs text-slate-400">Verified Banking Profile</p>
+              <h3 className="text-sm sm:text-base font-bold text-white">Client Profile &amp; Identity</h3>
+              <p className="text-[11px] text-slate-300">Verified Account Profile</p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#001e3d] transition-colors"
+            className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Content */}
         <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
           {feedback && (
             <div
-              className={`p-3 rounded-xl text-xs flex items-center gap-2 border ${
+              className={`p-3 rounded-lg text-xs flex items-center gap-2 border ${
                 feedback.type === 'success'
-                  ? 'bg-emerald-950/70 border-emerald-700 text-emerald-200'
-                  : 'bg-rose-950/70 border-rose-700 text-rose-200'
+                  ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
               }`}
             >
               {feedback.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#047857] shrink-0" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               )}
               <span>{feedback.text}</span>
             </div>
           )}
 
           {/* Avatar Upload & Verification Badge */}
-          <div className="p-4 rounded-2xl bg-[#00172e] border border-[#002b52] flex items-center justify-between gap-3">
+          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3">
             <div className="flex items-center gap-3.5 min-w-0">
               <label className="relative cursor-pointer group shrink-0" title="Upload Profile Picture">
                 {currentUser.photoUrl ? (
                   <img
                     src={currentUser.photoUrl}
                     alt={currentUser.fullName}
-                    className="w-16 h-16 rounded-full object-cover border-2 border-cyan-400/60 shadow-lg"
+                    className="w-14 h-14 rounded-lg object-cover border border-[#CBD5E1]"
                   />
                 ) : (
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-500 text-slate-950 flex items-center justify-center text-xl font-black shadow-lg">
+                  <div className="w-14 h-14 rounded-lg bg-[#0A2540] text-white flex items-center justify-center text-lg font-bold">
                     {currentUser.fullName.charAt(0)}{currentUser.surname.charAt(0)}
                   </div>
                 )}
-                <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-cyan-500 text-slate-950 flex items-center justify-center shadow border border-[#00172e]">
+                <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#0052CC] text-white flex items-center justify-center shadow border border-white">
                   {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
                 </div>
                 <input
@@ -190,34 +191,31 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </label>
 
               <div className="min-w-0">
-                <h4 className="font-extrabold text-white text-sm sm:text-base truncate">
+                <h4 className="font-bold text-[#0A2540] text-sm sm:text-base truncate">
                   {currentUser.fullName} {currentUser.surname}
                 </h4>
-                <p className="text-xs text-slate-400 font-mono truncate">{currentUser.email}</p>
-                {currentUser.username && (
-                  <p className="text-[11px] text-cyan-400 font-mono">@{currentUser.username}</p>
-                )}
+                <p className="text-xs text-[#64748B] font-mono truncate">{currentUser.email}</p>
               </div>
             </div>
 
             <div className="flex flex-col items-end gap-1.5 shrink-0">
               <span
-                className={`px-2.5 py-1 rounded-full border text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${
+                className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-wide flex items-center gap-1 ${
                   currentUser.status === 'suspended'
-                    ? 'bg-rose-950 text-rose-300 border-rose-800'
-                    : 'bg-emerald-950 text-emerald-400 border-emerald-800'
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
                 }`}
               >
                 <CheckCircle2 className="w-3 h-3" />
                 <span>{currentUser.status === 'suspended' ? 'Restricted' : 'Active'}</span>
               </span>
               <span
-                className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${
+                className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-wide flex items-center gap-1 ${
                   isKycVerified
-                    ? 'bg-cyan-950 text-cyan-300 border-cyan-700'
+                    ? 'bg-[#E6F0FA] text-[#0052CC] border-[#BFDBFE]'
                     : isKycPending
-                    ? 'bg-amber-950 text-amber-300 border-amber-700'
-                    : 'bg-slate-900 text-slate-300 border-slate-700'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-slate-100 text-[#475569] border-[#CBD5E1]'
                 }`}
               >
                 <ShieldCheck className="w-3 h-3" />
@@ -232,46 +230,46 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <form onSubmit={handleSaveProfile} className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">First Name</label>
+                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">First Name</label>
                   <input
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full bg-[#001326] border border-[#003866] rounded-xl px-3 py-2 text-white"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B]"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">Surname</label>
+                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">Surname</label>
                   <input
                     type="text"
                     value={surname}
                     onChange={(e) => setSurname(e.target.value)}
-                    className="w-full bg-[#001326] border border-[#003866] rounded-xl px-3 py-2 text-white"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B]"
                     required
                   />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">Username</label>
+                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">User ID</label>
                   <input
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_.-]/g, ''))}
-                    className="w-full bg-[#001326] border border-[#003866] rounded-xl px-3 py-2 text-white font-mono"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B] font-mono"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">Country</label>
+                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">Country</label>
                   <select
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
-                    className="w-full bg-[#001326] border border-[#003866] rounded-xl px-3 py-2 text-white"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B]"
                   >
                     {SUPPORTED_COUNTRIES.map((c) => (
-                      <option key={c.code} value={c.name} className="bg-[#001326]">
+                      <option key={c.code} value={c.name} className="bg-white">
                         {c.name}
                       </option>
                     ))}
@@ -279,27 +277,27 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </div>
               </div>
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">Registered Phone Number</label>
+                <label className="block text-[11px] font-semibold text-[#475569] mb-1">Registered Phone Number</label>
                 <input
                   type="tel"
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
                   placeholder="+44 7700 900000"
-                  className="w-full bg-[#001326] border border-[#003866] rounded-xl px-3 py-2 text-white font-mono"
+                  className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B] font-mono"
                 />
               </div>
-              <div className="flex gap-2 pt-2">
+              <div className="flex gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
-                  className="w-1/2 py-2.5 rounded-xl bg-[#00172e] text-slate-300 font-bold"
+                  className="w-1/2 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] text-[#475569] font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="w-1/2 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold flex items-center justify-center gap-1.5"
+                  className="w-1/2 py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{saving ? 'Saving...' : 'Save Changes'}</span>
@@ -308,56 +306,64 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </form>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
-                <span className="text-[10px] text-slate-400 block uppercase font-bold">Full Name</span>
-                <span className="font-bold text-white text-sm mt-0.5 block">{currentUser.fullName} {currentUser.surname}</span>
+              <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Full Legal Name</span>
+                <span className="font-bold text-[#0A2540] text-sm mt-0.5 block">
+                  {currentUser.fullName} {currentUser.surname}
+                </span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
-                <span className="text-[10px] text-slate-400 block uppercase font-bold">10-Digit Account Number</span>
-                <span className="font-mono font-bold text-cyan-300 text-sm mt-0.5 block tabular-nums">{currentUser.accountNumber}</span>
+              <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">10-Digit Account Number</span>
+                <span className="font-mono font-bold text-[#0A2540] text-sm mt-0.5 block tabular-nums">
+                  {currentUser.accountNumber}
+                </span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
-                <span className="text-[10px] text-slate-400 block uppercase font-bold">Account Status</span>
-                <span className={`font-bold text-xs mt-0.5 block ${currentUser.status === 'suspended' ? 'text-rose-400' : 'text-emerald-400'}`}>
+              <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Account Status</span>
+                <span className={`font-semibold text-xs mt-0.5 block ${currentUser.status === 'suspended' ? 'text-rose-700' : 'text-[#047857]'}`}>
                   {currentUser.status === 'suspended' ? 'Restricted' : 'Active & Verified'}
                 </span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
-                <span className="text-[10px] text-slate-400 block uppercase font-bold">Account Type & Member Since</span>
-                <span className="font-medium text-white text-xs mt-0.5 block">
-                  {currentUser.tier} • Since {memberSince}
+              <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Account Tier &amp; Opened</span>
+                <span className="font-medium text-[#0A2540] text-xs mt-0.5 block">
+                  {currentUser.tier} &middot; {memberSince}
                 </span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
-                <span className="text-[10px] text-slate-400 block uppercase font-bold">Primary Registered Email</span>
-                <span className="font-mono text-cyan-300 font-medium text-xs mt-0.5 block truncate">{currentUser.email}</span>
+              <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Registered Email</span>
+                <span className="font-mono text-[#0A2540] font-medium text-xs mt-0.5 block truncate">
+                  {currentUser.email}
+                </span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
-                <span className="text-[10px] text-slate-400 block uppercase font-bold">Registered Phone Number</span>
-                <span className="font-mono text-white text-xs mt-0.5 block">
+              <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Registered Phone</span>
+                <span className="font-mono text-[#0A2540] text-xs mt-0.5 block">
                   {currentUser.phoneNumber?.trim() || 'Not provided'}
                 </span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
-                <span className="text-[10px] text-slate-400 block uppercase font-bold">Country of Residence</span>
-                <span className="font-medium text-white text-xs mt-0.5 block">{currentUser.country}</span>
+              <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Country of Residence</span>
+                <span className="font-medium text-[#0A2540] text-xs mt-0.5 block">{currentUser.country}</span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447]">
-                <span className="text-[10px] text-slate-400 block uppercase font-bold">Username</span>
-                <span className="font-mono font-bold text-cyan-300 text-xs mt-0.5 block">@{currentUser.username || 'client'}</span>
+              <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">User ID</span>
+                <span className="font-mono font-semibold text-[#0A2540] text-xs mt-0.5 block">
+                  {currentUser.username || 'client'}
+                </span>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#001326] border border-[#002447] flex items-center justify-between sm:col-span-2">
+              <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between sm:col-span-2">
                 <div>
-                  <span className="text-[10px] text-slate-400 block uppercase font-bold">Personal Referral Code</span>
-                  <span className="font-mono font-bold text-amber-300 text-xs mt-0.5 block">{refCode}</span>
+                  <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Client Invitation Code</span>
+                  <span className="font-mono font-bold text-[#0A2540] text-xs mt-0.5 block">{refCode}</span>
                 </div>
                 <button
                   type="button"
@@ -366,39 +372,30 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     setCopiedCode(true);
                     setTimeout(() => setCopiedCode(false), 2000);
                   }}
-                  className="p-2 rounded-lg bg-[#002040] text-cyan-300 hover:text-white"
+                  className="p-2 rounded-md bg-white border border-[#CBD5E1] text-[#0A2540] hover:bg-[#EEF2F6] cursor-pointer"
                 >
-                  {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedCode ? <Check className="w-3.5 h-3.5 text-[#047857]" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
               </div>
             </div>
           )}
 
-          <div className="p-4 rounded-2xl bg-[#00172e] border border-[#002b52] text-xs text-slate-300 space-y-1.5">
-            <div className="flex items-center gap-2 text-cyan-400 font-bold">
-              <ShieldCheck className="w-4 h-4" />
-              <span>Automatic Account Sync</span>
-            </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
-              Your profile, photo, balances, and account details sync automatically across your signed-in devices.
-            </p>
-          </div>
-
-          <div className="flex gap-2">
+          <div className="flex gap-2.5">
             {!editing && (
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="w-1/2 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition-colors"
+                className="w-1/2 py-2.5 rounded-lg bg-[#0052CC] hover:bg-[#0747A6] text-white font-semibold text-xs transition-colors cursor-pointer"
               >
-                Edit Profile Info
+                Edit Profile
               </button>
             )}
             <button
+              type="button"
               onClick={onClose}
-              className={`${editing ? 'w-full' : 'w-1/2'} py-3 rounded-xl bg-[#002447] hover:bg-[#00315c] text-white font-bold text-xs transition-colors`}
+              className={`${editing ? 'w-full' : 'w-1/2'} py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs transition-colors cursor-pointer`}
             >
-              Close Profile
+              Close
             </button>
           </div>
         </div>

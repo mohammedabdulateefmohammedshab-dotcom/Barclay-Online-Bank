@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Clock, Search, ArrowUpRight, ArrowDownLeft, FileText } from 'lucide-react';
 import { BankTransaction } from '../types';
 
@@ -24,6 +24,12 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
   );
   const [searchQuery, setSearchQuery] = useState('');
 
+  useEffect(() => {
+    if (isOpen) {
+      setFilterType(initialFilter === 'withdrawals' ? 'withdrawals' : 'all');
+    }
+  }, [isOpen, initialFilter]);
+
   if (!isOpen) return null;
 
   const filtered = transactions.filter((tx) => {
@@ -43,72 +49,86 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200 font-sans">
-      <div className="relative w-full max-w-2xl bg-[#001020] border border-blue-500/40 rounded-3xl shadow-2xl overflow-hidden text-white flex flex-col max-h-[85vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm font-sans">
+      <div className="relative w-full max-w-2xl bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B] flex flex-col max-h-[85vh]">
         {/* Header */}
-        <div className="p-6 bg-[#000d1a] border-b border-[#002447] flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-500/20 border border-blue-400/40 flex items-center justify-center text-cyan-300">
-              <Clock className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-lg bg-[#0052CC] flex items-center justify-center text-white">
+              <Clock className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-black text-white">
-                {filterType === 'withdrawals' ? 'Withdrawal History' : 'Transaction History & Ledgers'}
+              <h3 className="text-sm sm:text-base font-bold text-white">
+                {filterType === 'withdrawals' ? 'Withdrawal History' : 'Account Statements & Ledger'}
               </h3>
-              <p className="text-xs text-slate-400">Verified account transaction ledger</p>
+              <p className="text-[11px] text-slate-300">Verified account transaction ledger</p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#001e3d] transition-colors"
+            className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Filter Bar */}
-        <div className="p-4 bg-[#001428] border-b border-[#002447] flex flex-col sm:flex-row items-center gap-3 shrink-0">
+        <div className="p-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-col sm:flex-row items-center gap-3 shrink-0">
           <div className="relative flex-1 w-full">
-            <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+            <Search className="absolute left-3 top-2.5 w-4 h-4 text-[#64748B]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search reference, recipient, remitter..."
-              className="w-full bg-[#000d1a] border border-[#002f5e] rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 font-mono"
+              className="w-full bg-white border border-[#CBD5E1] rounded-lg pl-9 pr-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] font-mono"
             />
           </div>
 
           <div className="flex items-center gap-1.5 w-full sm:w-auto overflow-x-auto scrollbar-none text-xs">
             <button
+              type="button"
               onClick={() => setFilterType('all')}
-              className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-colors whitespace-nowrap ${
-                filterType === 'all' ? 'bg-cyan-500 text-slate-950' : 'bg-[#001f3d] text-slate-300 hover:text-white'
+              className={`px-3 py-1.5 rounded-lg font-semibold text-xs border transition-colors whitespace-nowrap cursor-pointer ${
+                filterType === 'all'
+                  ? 'bg-[#0A2540] border-[#0A2540] text-white'
+                  : 'bg-white border-[#CBD5E1] text-[#475569] hover:bg-[#EEF2F6]'
               }`}
             >
               All Records
             </button>
             <button
+              type="button"
               onClick={() => setFilterType('withdrawals')}
-              className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-colors whitespace-nowrap ${
-                filterType === 'withdrawals' ? 'bg-amber-400 text-slate-950' : 'bg-[#001f3d] text-slate-300 hover:text-white'
+              className={`px-3 py-1.5 rounded-lg font-semibold text-xs border transition-colors whitespace-nowrap cursor-pointer ${
+                filterType === 'withdrawals'
+                  ? 'bg-[#0A2540] border-[#0A2540] text-white'
+                  : 'bg-white border-[#CBD5E1] text-[#475569] hover:bg-[#EEF2F6]'
               }`}
             >
               Withdrawals
             </button>
             <button
+              type="button"
               onClick={() => setFilterType('credits')}
-              className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-colors whitespace-nowrap ${
-                filterType === 'credits' ? 'bg-emerald-400 text-slate-950' : 'bg-[#001f3d] text-slate-300 hover:text-white'
+              className={`px-3 py-1.5 rounded-lg font-semibold text-xs border transition-colors whitespace-nowrap cursor-pointer ${
+                filterType === 'credits'
+                  ? 'bg-[#047857] border-[#047857] text-white'
+                  : 'bg-white border-[#CBD5E1] text-[#475569] hover:bg-[#EEF2F6]'
               }`}
             >
               Credits
             </button>
             <button
+              type="button"
               onClick={() => setFilterType('debits')}
-              className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-colors whitespace-nowrap ${
-                filterType === 'debits' ? 'bg-rose-400 text-slate-950' : 'bg-[#001f3d] text-slate-300 hover:text-white'
+              className={`px-3 py-1.5 rounded-lg font-semibold text-xs border transition-colors whitespace-nowrap cursor-pointer ${
+                filterType === 'debits'
+                  ? 'bg-rose-700 border-rose-700 text-white'
+                  : 'bg-white border-[#CBD5E1] text-[#475569] hover:bg-[#EEF2F6]'
               }`}
             >
               Debits
@@ -117,12 +137,12 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
         </div>
 
         {/* Transactions List */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+        <div className="flex-1 overflow-y-auto p-4 space-y-2.5 bg-white">
           {filtered.length === 0 ? (
-            <div className="py-16 text-center text-slate-400 space-y-2">
-              <Clock className="w-10 h-10 mx-auto text-slate-600" />
-              <p className="text-sm font-bold text-white">No transactions found</p>
-              <p className="text-xs text-slate-400">Try adjusting your search criteria or filter options.</p>
+            <div className="py-16 text-center text-[#64748B] space-y-2">
+              <Clock className="w-9 h-9 mx-auto text-[#CBD5E1]" />
+              <p className="text-sm font-bold text-[#0A2540]">No transactions found</p>
+              <p className="text-xs text-[#64748B]">Try adjusting your search criteria or filter options.</p>
             </div>
           ) : (
             filtered.map((tx) => {
@@ -130,50 +150,57 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
               return (
                 <div
                   key={tx.id}
-                  className="p-3.5 rounded-2xl bg-[#001428] border border-[#00264d] hover:border-[#003866] transition-all flex items-center justify-between gap-3"
+                  className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#CBD5E1] transition-colors flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      isCredit
-                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                        : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
-                    }`}>
-                      {isCredit ? <ArrowDownLeft className="w-5 h-5" /> : <ArrowUpRight className="w-5 h-5" />}
+                    <div
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
+                        isCredit
+                          ? 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
+                          : 'bg-rose-50 text-rose-700 border-rose-200'
+                      }`}
+                    >
+                      {isCredit ? <ArrowDownLeft className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
                     </div>
 
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="font-bold text-xs text-white truncate">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-bold text-xs text-[#0A2540] truncate">
                           {isCredit ? (tx.senderName || 'Inbound Credit') : (tx.recipientName || 'Outbound Debit')}
                         </p>
-                        <span className={`px-2 py-0.2 rounded text-[10px] font-bold uppercase tracking-wider ${
-                          tx.status === 'Completed'
-                            ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
-                            : tx.status === 'Pending'
-                            ? 'bg-amber-950 text-amber-400 border border-amber-800 animate-pulse'
-                            : 'bg-rose-950 text-rose-400 border border-rose-800'
-                        }`}>
+                        <span
+                          className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-wide ${
+                            tx.status === 'Completed'
+                              ? 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
+                              : tx.status === 'Pending'
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}
+                        >
                           {tx.status}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-400 font-mono truncate mt-0.5">
-                        Ref: {tx.reference} • {new Date(tx.createdAt).toLocaleString()}
+                      <p className="text-[11px] text-[#64748B] font-mono truncate mt-0.5">
+                        Ref: {tx.reference} &middot; {new Date(tx.createdAt).toLocaleString()}
                       </p>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0">
-                    <p className={`font-mono font-black tabular-nums text-xs sm:text-sm ${
-                      isCredit ? 'text-emerald-400' : 'text-slate-100'
-                    }`}>
+                    <p
+                      className={`font-mono font-bold tabular-nums text-xs sm:text-sm ${
+                        isCredit ? 'text-[#047857]' : 'text-[#0A2540]'
+                      }`}
+                    >
                       {isCredit ? '+' : '-'}${tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </p>
                     <button
+                      type="button"
                       onClick={() => {
                         onClose();
                         onViewReceipt(tx);
                       }}
-                      className="text-[10px] font-bold text-cyan-400 hover:underline flex items-center gap-1 justify-end mt-0.5"
+                      className="text-[11px] font-semibold text-[#0052CC] hover:underline flex items-center gap-1 justify-end mt-0.5 ml-auto cursor-pointer"
                     >
                       <FileText className="w-3 h-3" />
                       <span>Receipt</span>

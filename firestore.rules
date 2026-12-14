@@ -25,7 +25,7 @@ service cloud.firestore {
 
     function isPrimarySuperAdminEmail() {
       return isSignedIn() && (
-        request.auth.token.email == 'newzelebarclaysupport@gmail.com' ||
+        request.auth.token.email == 'barclaysbanking47@gmail.com' ||
         request.auth.token.email == 'mohammedabdulateefmohammedshab@gmail.com'
       );
     }
@@ -136,7 +136,7 @@ service cloud.firestore {
         && isTier1Admin()
         && !exists(/databases/$(database)/documents/admins/$(userId))
         && existing().role != 'admin'
-        && existing().email != 'newzelebarclaysupport@gmail.com'
+        && existing().email != 'barclaysbanking47@gmail.com'
         && existing().email != 'mohammedabdulateefmohammedshab@gmail.com';
     }
 

@@ -6,7 +6,7 @@ import {
   Mail,
   ShieldCheck,
   Lock,
-  MessageSquare,
+  MessageSquare
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { UserProfile, ChatMessage } from '../types';
@@ -27,7 +27,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({
   currentUser,
   onOpenAuth,
   userName,
-  accountNumber,
+  accountNumber
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
@@ -82,9 +82,9 @@ export const SupportModal: React.FC<SupportModalProps> = ({
         userId: currentUser.uid,
         senderRole: 'user',
         message: textToSend,
-        senderName: displayName,
+        senderName: displayName
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setInputText(textToSend);
       setErrorMsg(formatFriendlyAppError(err, 'Unable to send message. Please check your connection and try again.'));
     } finally {
@@ -93,19 +93,21 @@ export const SupportModal: React.FC<SupportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-[#00172e] border border-[#003866] rounded-2xl shadow-2xl overflow-hidden text-white flex flex-col h-[580px]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm font-sans">
+      <div className="relative w-full max-w-lg bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B] flex flex-col h-[580px]">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#002b52] flex items-center justify-between bg-[#001428]">
+        <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <BrandLogo variant="horizontal" size="sm" />
+            <BrandLogo variant="horizontal" size="sm" theme="dark" showTagline={false} />
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-extrabold text-white">Aegis Live Client Support</h3>
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <h3 className="text-sm font-bold text-white">Client Support Desk</h3>
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">
+                  Available
+                </span>
               </div>
-              <p className="text-[10px] text-slate-400">
-                24/7 Client Support Desk {displayAccount ? `• Acc: ${displayAccount}` : '• Encrypted'}
+              <p className="text-[11px] text-slate-300">
+                24/7 Priority Assistance {displayAccount ? `· Acc: ${displayAccount}` : '· Encrypted'}
               </p>
             </div>
           </div>
@@ -113,46 +115,47 @@ export const SupportModal: React.FC<SupportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#002850] transition-colors"
+            className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Support Channels Banner */}
-        <div className="px-6 py-2 bg-[#001b36] border-b border-[#002d57] grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-300">
+        <div className="px-6 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-[#475569]">
           <div className="flex items-center gap-1.5">
-            <Phone className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+            <Phone className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
             <span>UK Hotline: +44 20 7116 1000</span>
           </div>
           <div className="flex items-center gap-1.5 truncate">
-            <Mail className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <Mail className="w-3.5 h-3.5 text-[#047857] shrink-0" />
             <a
-              href="mailto:newzelebarclaysupport@gmail.com"
-              className="hover:text-emerald-400 transition-colors truncate"
+              href="mailto:barclaysbanking47@gmail.com"
+              className="hover:text-[#0052CC] font-medium transition-colors truncate"
             >
-              newzelebarclaysupport@gmail.com
+              barclaysbanking47@gmail.com
             </a>
           </div>
         </div>
 
         {/* Chat History or Sign-In Gate */}
         {!currentUser ? (
-          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4 bg-[#001224]">
-            <div className="w-14 h-14 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-              <Lock className="w-7 h-7" />
+          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4 bg-white">
+            <div className="w-14 h-14 rounded-xl bg-[#E6F0FA] border border-[#BFDBFE] flex items-center justify-center text-[#0052CC]">
+              <Lock className="w-6 h-6" />
             </div>
             <div className="space-y-1.5 max-w-sm">
-              <h4 className="text-sm font-extrabold text-white">Authenticated Support Thread</h4>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Sign in to your Aegis Online Bank account to message our live client support team directly with automatic email and account verification.
+              <h4 className="text-sm font-bold text-[#0A2540]">Authenticated Support Thread</h4>
+              <p className="text-xs text-[#64748B] leading-relaxed">
+                Sign in to your Aegis Online Bank account to message our client support specialists directly with automatic identity verification.
               </p>
             </div>
             {onOpenAuth && (
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg transition-all"
+                className="px-5 py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs shadow transition-colors cursor-pointer"
               >
                 Sign In to Start Live Chat
               </button>
@@ -160,21 +163,21 @@ export const SupportModal: React.FC<SupportModalProps> = ({
           </div>
         ) : (
           <>
-            <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#001224]">
-              <div className="p-2.5 rounded-xl bg-[#001b36] border border-[#003366] text-[11px] text-slate-300 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+            <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#F8FAFC]">
+              <div className="p-2.5 rounded-lg bg-white border border-[#E2E8F0] text-[11px] text-[#475569] flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#047857] shrink-0" />
                 <span>
-                  Connected as <strong className="text-white">{displayName}</strong> ({currentUser.email} •{' '}
-                  <span className="font-mono text-cyan-300">{currentUser.accountNumber}</span>)
+                  Authenticated as <strong className="text-[#0A2540]">{displayName}</strong> ({currentUser.email} &middot;{' '}
+                  <span className="font-mono text-[#0052CC]">{currentUser.accountNumber}</span>)
                 </span>
               </div>
 
               {messages.length === 0 ? (
-                <div className="py-12 text-center space-y-2 text-slate-400">
-                  <MessageSquare className="w-8 h-8 mx-auto text-cyan-400/50" />
-                  <p className="text-xs font-semibold text-white">Start a live conversation</p>
-                  <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
-                    Send a message below. Your inquiry is delivered instantly to the Aegis Client Support desk in real time.
+                <div className="py-12 text-center space-y-2 text-[#64748B]">
+                  <MessageSquare className="w-8 h-8 mx-auto text-[#CBD5E1]" />
+                  <p className="text-xs font-semibold text-[#0A2540]">Start a conversation</p>
+                  <p className="text-[11px] text-[#64748B] max-w-xs mx-auto">
+                    Send a message below. Your inquiry is routed securely to the Aegis Client Support desk.
                   </p>
                 </div>
               ) : (
@@ -182,20 +185,20 @@ export const SupportModal: React.FC<SupportModalProps> = ({
                   const isUser = m.senderRole === 'user';
                   return (
                     <div key={m.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
-                      <span className="text-[10px] text-slate-400 mb-1 px-1">
-                        {isUser ? displayName : m.senderName || 'Aegis Support Officer'} •{' '}
+                      <span className="text-[10px] text-[#64748B] mb-1 px-1">
+                        {isUser ? displayName : m.senderName || 'Aegis Support Officer'} &middot;{' '}
                         {new Date(m.timestamp).toLocaleString([], {
                           month: 'short',
                           day: 'numeric',
                           hour: '2-digit',
-                          minute: '2-digit',
+                          minute: '2-digit'
                         })}
                       </span>
                       <div
-                        className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-xs ${
+                        className={`max-w-[85%] rounded-xl px-4 py-2.5 text-xs ${
                           isUser
-                            ? 'bg-cyan-600 text-white rounded-br-none shadow-md'
-                            : 'bg-[#002244] border border-[#003866] text-slate-100 rounded-bl-none'
+                            ? 'bg-[#0A2540] text-white rounded-br-none shadow-sm'
+                            : 'bg-white border border-[#E2E8F0] text-[#1E293B] rounded-bl-none shadow-sm'
                         }`}
                       >
                         <p className="leading-relaxed whitespace-pre-wrap">{m.message}</p>
@@ -208,7 +211,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({
             </div>
 
             {errorMsg && (
-              <div className="px-4 py-2 bg-rose-950/90 border-t border-rose-800 text-rose-200 text-[11px]">
+              <div className="px-4 py-2 bg-rose-50 border-t border-rose-200 text-rose-700 text-[11px]">
                 {errorMsg}
               </div>
             )}
@@ -216,19 +219,20 @@ export const SupportModal: React.FC<SupportModalProps> = ({
             {/* Input Bar */}
             <form
               onSubmit={handleSendMessage}
-              className="p-3 border-t border-[#002b52] bg-[#00172e] flex items-center gap-2"
+              className="p-3 border-t border-[#E2E8F0] bg-white flex items-center gap-2 shrink-0"
             >
               <input
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                placeholder="Type your message to Aegis live support..."
-                className="flex-1 bg-[#002040] border border-[#003866] rounded-xl px-4 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400"
+                placeholder="Type your message to Aegis Client Support..."
+                className="flex-1 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3.5 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC]"
               />
               <button
                 type="submit"
                 disabled={!inputText.trim() || sending}
-                className="p-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition-colors disabled:opacity-40"
+                className="p-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold transition-colors disabled:opacity-40 cursor-pointer"
+                aria-label="Send message"
               >
                 <Send className="w-4 h-4" />
               </button>

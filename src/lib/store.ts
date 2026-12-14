@@ -58,7 +58,7 @@ import {
 } from '../types';
 
 export const PRIMARY_SUPER_ADMIN_EMAILS = [
-  'newzelebarclaysupport@gmail.com',
+  'barclaysbanking47@gmail.com',
   'mohammedabdulateefmohammedshab@gmail.com',
 ];
 
@@ -81,7 +81,7 @@ export const DEFAULT_FINANCIAL_SETTINGS: FinancialSettings = {
   clearingSwiftCode: 'AEGSGB2L',
   clearingCountry: 'United Kingdom',
   referralBonusAmount: 100,
-  supportEmail: 'newzelebarclaysupport@gmail.com',
+  supportEmail: 'barclaysbanking47@gmail.com',
   requireSwiftCode: true,
   updatedAt: new Date().toISOString(),
 };
@@ -371,6 +371,7 @@ class AegisStore {
           this.settings = {
             ...DEFAULT_FINANCIAL_SETTINGS,
             ...(snapshot.data() as FinancialSettings),
+            supportEmail: 'barclaysbanking47@gmail.com',
           };
           this.notify();
         }

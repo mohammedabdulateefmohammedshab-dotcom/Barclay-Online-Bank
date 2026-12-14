@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
   X,
   TrendingUp,
-  Sparkles,
+  Landmark,
   CheckCircle2,
   AlertCircle,
   DollarSign,
@@ -56,7 +56,7 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
       } else {
         setFeedback({
           type: 'success',
-          text: `Successfully allocated $${num.toLocaleString('en-US', { minimumFractionDigits: 2 })} to ${selectedPlan.name}!`
+          text: `Successfully allocated $${num.toLocaleString('en-US', { minimumFractionDigits: 2 })} to ${selectedPlan.name}.`
         });
         setAmountInput('');
         setSelectedPlan(null);
@@ -68,65 +68,74 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200 font-sans">
-      <div className="relative w-full max-w-2xl bg-[#001020] border border-blue-500/40 rounded-3xl shadow-2xl overflow-hidden text-white flex flex-col max-h-[85vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm font-sans">
+      <div className="relative w-full max-w-2xl bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B] flex flex-col max-h-[85vh]">
         {/* Header */}
-        <div className="p-6 bg-[#000d1a] border-b border-[#002447] flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400">
-              <TrendingUp className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-lg bg-[#0052CC] flex items-center justify-center text-white">
+              <TrendingUp className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-black text-white">Investment Plans & Treasury Portfolio</h3>
-              <p className="text-xs text-slate-400">
-                Available Balance: <strong className="text-emerald-400 font-mono tabular-nums">${currentUser.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
+              <h3 className="text-sm sm:text-base font-bold text-white">Treasury &amp; Investment Portfolio</h3>
+              <p className="text-[11px] text-slate-300">
+                Available Balance:{' '}
+                <strong className="text-white font-mono tabular-nums">
+                  ${currentUser.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </strong>
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#001e3d] transition-colors"
+            className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Subtabs */}
-        <div className="flex border-b border-[#002447] bg-[#000d1a] shrink-0">
+        <div className="flex border-b border-[#E2E8F0] bg-[#F8FAFC] shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('plans')}
-            className={`flex-1 py-3 text-xs font-bold border-b-2 transition-colors ${
-              activeTab === 'plans' ? 'border-cyan-400 text-cyan-400 bg-[#001428]' : 'border-transparent text-slate-400 hover:text-white'
+            className={`flex-1 py-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'plans'
+                ? 'border-[#0052CC] text-[#0A2540] bg-white'
+                : 'border-transparent text-[#64748B] hover:text-[#0A2540]'
             }`}
           >
-            Available Plans ({activePlans.length})
+            Available Treasury Plans ({activePlans.length})
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('portfolio')}
-            className={`flex-1 py-3 text-xs font-bold border-b-2 transition-colors ${
-              activeTab === 'portfolio' ? 'border-cyan-400 text-cyan-400 bg-[#001428]' : 'border-transparent text-slate-400 hover:text-white'
+            className={`flex-1 py-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'portfolio'
+                ? 'border-[#0052CC] text-[#0A2540] bg-white'
+                : 'border-transparent text-[#64748B] hover:text-[#0A2540]'
             }`}
           >
-            My Active & Past Investments ({investments.length})
+            Active &amp; Past Allocations ({investments.length})
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto space-y-4">
+        <div className="p-6 overflow-y-auto space-y-4 bg-white">
           {feedback && (
             <div
-              className={`p-3 rounded-xl text-xs flex items-center gap-2 border ${
+              className={`p-3 rounded-lg text-xs flex items-center gap-2 border ${
                 feedback.type === 'success'
-                  ? 'bg-emerald-950/70 border-emerald-700 text-emerald-200'
-                  : 'bg-rose-950/70 border-rose-700 text-rose-200'
+                  ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
               }`}
             >
               {feedback.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#047857] shrink-0" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               )}
               <span>{feedback.text}</span>
             </div>
@@ -135,47 +144,49 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
           {activeTab === 'plans' ? (
             <>
               {activePlans.length === 0 ? (
-                <div className="py-12 text-center text-slate-400 space-y-2">
-                  <Sparkles className="w-8 h-8 mx-auto text-slate-600" />
-                  <p className="text-sm font-bold text-white">No Active Investment Plans Available</p>
-                  <p className="text-xs">Investment offerings configured by Aegis Treasury will appear here immediately.</p>
+                <div className="py-12 text-center text-[#64748B] space-y-2">
+                  <Landmark className="w-8 h-8 mx-auto text-[#CBD5E1]" />
+                  <p className="text-sm font-bold text-[#0A2540]">No Active Investment Plans Available</p>
+                  <p className="text-xs text-[#64748B]">
+                    Treasury offerings configured for your account will appear here immediately.
+                  </p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {activePlans.map((plan) => (
                     <div
                       key={plan.id}
-                      className={`p-4 rounded-2xl border transition-all space-y-3 ${
+                      className={`p-4 rounded-xl border transition-colors space-y-3 ${
                         selectedPlan?.id === plan.id
-                          ? 'bg-[#002244] border-cyan-400 shadow-lg'
-                          : 'bg-[#001428] border-[#00284d] hover:border-[#003d73]'
+                          ? 'bg-[#F0F7FF] border-[#0052CC]'
+                          : 'bg-[#F8FAFC] border-[#E2E8F0] hover:border-[#CBD5E1]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <h4 className="text-sm font-black text-white">{plan.name}</h4>
-                          <span className="text-[10px] px-2 py-0.5 rounded bg-blue-950 text-cyan-300 border border-blue-800 inline-block mt-1">
+                          <h4 className="text-sm font-bold text-[#0A2540]">{plan.name}</h4>
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-white text-[#0052CC] border border-[#BFDBFE] font-semibold inline-block mt-1">
                             {plan.riskLevel} Risk
                           </span>
                         </div>
                         <div className="text-right">
-                          <span className="text-lg font-black text-emerald-400 font-mono">{plan.roiPercent}%</span>
-                          <span className="text-[10px] text-slate-400 block">Target ROI</span>
+                          <span className="text-lg font-bold text-[#047857] font-mono tabular-nums">{plan.roiPercent}%</span>
+                          <span className="text-[10px] text-[#64748B] block">Target Yield</span>
                         </div>
                       </div>
 
-                      <p className="text-xs text-slate-300 leading-relaxed">{plan.description}</p>
+                      <p className="text-xs text-[#475569] leading-relaxed">{plan.description}</p>
 
-                      <div className="grid grid-cols-2 gap-2 text-[11px] bg-[#000d1a] p-2.5 rounded-xl border border-[#002447]">
+                      <div className="grid grid-cols-2 gap-2 text-[11px] bg-white p-2.5 rounded-lg border border-[#E2E8F0]">
                         <div>
-                          <span className="text-slate-400 block">Range:</span>
-                          <span className="font-mono font-bold text-white">
-                            ${plan.minAmount.toLocaleString()} – ${plan.maxAmount.toLocaleString()}
+                          <span className="text-[#64748B] block">Allocation Range</span>
+                          <span className="font-mono font-bold text-[#0A2540] tabular-nums">
+                            ${plan.minAmount.toLocaleString()} &ndash; ${plan.maxAmount.toLocaleString()}
                           </span>
                         </div>
                         <div>
-                          <span className="text-slate-400 block">Term:</span>
-                          <span className="font-mono font-bold text-cyan-300">{plan.durationDays} Days</span>
+                          <span className="text-[#64748B] block">Maturity Term</span>
+                          <span className="font-mono font-bold text-[#0052CC] tabular-nums">{plan.durationDays} Days</span>
                         </div>
                       </div>
 
@@ -186,7 +197,7 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
                           setAmountInput(String(plan.minAmount));
                           setFeedback(null);
                         }}
-                        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider transition-all"
+                        className="w-full py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs transition-colors cursor-pointer"
                       >
                         Allocate Funds to Plan
                       </button>
@@ -198,22 +209,22 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
               {selectedPlan && (
                 <form
                   onSubmit={handleSubscribe}
-                  className="p-4 rounded-2xl bg-[#00172e] border border-cyan-400/50 space-y-3"
+                  className="p-4 rounded-xl bg-[#F8FAFC] border border-[#0052CC] space-y-3"
                 >
                   <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#0A2540]">
                       Confirm Allocation: {selectedPlan.name}
                     </h4>
                     <button
                       type="button"
                       onClick={() => setSelectedPlan(null)}
-                      className="text-xs text-slate-400 hover:text-white"
+                      className="text-xs text-[#64748B] hover:text-[#0A2540] font-semibold cursor-pointer"
                     >
                       Cancel
                     </button>
                   </div>
                   <div className="relative">
-                    <DollarSign className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                    <DollarSign className="absolute left-3 top-2.5 w-4 h-4 text-[#64748B]" />
                     <input
                       type="number"
                       step="any"
@@ -222,12 +233,12 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
                       value={amountInput}
                       onChange={(e) => setAmountInput(e.target.value)}
                       placeholder={`Min $${selectedPlan.minAmount}`}
-                      className="w-full bg-[#000d1a] border border-[#003866] rounded-xl pl-9 pr-3 py-2 text-xs text-white font-mono"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-lg pl-9 pr-3 py-2 text-xs text-[#1E293B] font-mono tabular-nums focus:outline-none focus:border-[#0052CC]"
                       required
                     />
                   </div>
                   {parseFloat(amountInput) > 0 && (
-                    <p className="text-xs text-emerald-300 font-mono">
+                    <p className="text-xs text-[#047857] font-mono tabular-nums">
                       Projected Payout at Maturity ({selectedPlan.durationDays}d):{' '}
                       <strong>
                         ${(parseFloat(amountInput) * (1 + selectedPlan.roiPercent / 100)).toLocaleString('en-US', {
@@ -239,7 +250,7 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full py-2.5 rounded-lg bg-[#0052CC] hover:bg-[#0747A6] text-white font-semibold text-xs flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
                     <span>{loading ? 'Processing allocation...' : 'Confirm & Lock Allocation'}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -250,43 +261,46 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
           ) : (
             <div className="space-y-3">
               {investments.length === 0 ? (
-                <div className="py-12 text-center text-slate-400 text-xs">
-                  You have not allocated funds into any investment plans yet.
+                <div className="py-12 text-center text-[#64748B] text-xs">
+                  You have not allocated funds into any treasury or investment plans yet.
                 </div>
               ) : (
                 investments.map((inv) => (
                   <div
                     key={inv.id}
-                    className="p-4 rounded-2xl bg-[#001428] border border-[#00284d] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-sm text-white">{inv.planName}</h4>
+                        <h4 className="font-bold text-sm text-[#0A2540]">{inv.planName}</h4>
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                          className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase ${
                             inv.status === 'Completed'
-                              ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                              ? 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
                               : inv.status === 'Active'
-                              ? 'bg-cyan-950 text-cyan-300 border border-cyan-800'
-                              : 'bg-rose-950 text-rose-300 border border-rose-800'
+                              ? 'bg-[#E6F0FA] text-[#0052CC] border-[#BFDBFE]'
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
                           }`}
                         >
                           {inv.status}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-400 font-mono mt-1 flex items-center gap-1.5">
+                      <p className="text-[11px] text-[#64748B] font-mono mt-1 flex items-center gap-1.5">
                         <Calendar className="w-3 h-3" />
                         <span>
-                          Started: {new Date(inv.startDate).toLocaleDateString()} • Maturity:{' '}
+                          Started: {new Date(inv.startDate).toLocaleDateString()} &middot; Maturity:{' '}
                           {new Date(inv.maturityDate).toLocaleDateString()}
                         </span>
                       </p>
                     </div>
-                    <div className="text-right font-mono">
-                      <p className="text-xs text-slate-400">
-                        Principal: <strong className="text-white">${inv.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
+                    <div className="text-right font-mono tabular-nums">
+                      <p className="text-xs text-[#64748B]">
+                        Principal:{' '}
+                        <strong className="text-[#0A2540]">
+                          ${inv.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </strong>
                       </p>
-                      <p className="text-sm font-black text-emerald-400">
+                      <p className="text-sm font-bold text-[#047857]">
                         Expected: ${inv.expectedReturn.toLocaleString('en-US', { minimumFractionDigits: 2 })} (+{inv.roiPercent}%)
                       </p>
                     </div>

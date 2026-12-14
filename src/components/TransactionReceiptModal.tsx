@@ -50,14 +50,6 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
     cleanDescription = 'Direct Account Deposit Settlement';
   }
 
-  // Clearly mark sample receipts as SAMPLE or DEMO
-  const isSample = 
-    transaction.id.startsWith('tx_seed_') || 
-    transaction.reference.includes('DEMO') || 
-    transaction.reference.includes('SAMPLE') || 
-    transaction.description?.toLowerCase().includes('seed') ||
-    transaction.description?.toLowerCase().includes('demo');
-
   const getStatusDisplay = (status: string) => {
     switch (status) {
       case 'Completed':
@@ -102,27 +94,22 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200 overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-white text-slate-900 rounded-3xl shadow-2xl overflow-hidden my-auto print:m-0 print:p-0 print:max-w-none print:shadow-none print:rounded-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 bg-slate-950/60 backdrop-blur-sm overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-white text-slate-900 rounded-xl shadow-2xl overflow-hidden my-auto print:m-0 print:p-0 print:max-w-none print:shadow-none print:rounded-none">
         
         {/* Top Control Bar (Hidden when printing) */}
-        <div className="px-5 py-3 bg-[#00172e] text-white flex items-center justify-between border-b border-[#002e5c] print:hidden">
+        <div className="px-5 py-3 bg-[#0A2540] text-white flex items-center justify-between border-b border-[#163859] print:hidden">
           <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-cyan-400" />
+            <FileText className="w-4 h-4 text-sky-300" />
             <span className="text-xs font-bold uppercase tracking-wider">
               Official Electronic Advice
             </span>
-            {isSample && (
-              <span className="px-2 py-0.5 rounded text-[10px] font-black bg-amber-500 text-slate-950 uppercase tracking-wider">
-                Sample
-              </span>
-            )}
           </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0052CC] hover:bg-[#0747A6] text-white text-xs font-semibold transition-colors cursor-pointer"
               title="Print Receipt"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -130,7 +117,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#002850] transition-colors cursor-pointer"
+              className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -151,18 +138,13 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             
             {/* Top Row: Brand Logo & Document Identification */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <BrandLogo variant="horizontal" size="md" />
+              <BrandLogo variant="horizontal" size="md" theme="light" />
 
               <div className="sm:text-right">
                 <div className="flex items-center sm:justify-end gap-2">
                   <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
                     ELECTRONIC TRANSFER ADVICE
                   </span>
-                  {isSample && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
-                      SAMPLE / DEMO
-                    </span>
-                  )}
                 </div>
                 <div className="flex items-center sm:justify-end gap-1.5 mt-0.5">
                   <span className="font-mono text-xs font-bold text-slate-700">

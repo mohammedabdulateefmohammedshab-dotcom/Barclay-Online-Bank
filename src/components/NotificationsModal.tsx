@@ -1,13 +1,10 @@
 import React from 'react';
-import { 
-  X, 
-  Bell, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Info, 
-  ArrowRight, 
-  Check, 
-  Trash2,
+import {
+  X,
+  Bell,
+  CheckCircle2,
+  AlertTriangle,
+  Info,
   Clock
 } from 'lucide-react';
 import { BankNotification, UserProfile } from '../types';
@@ -32,7 +29,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   if (!isOpen) return null;
 
   const handleMarkAllRead = () => {
-    notifications.forEach(n => {
+    notifications.forEach((n) => {
       if (!n.read) store.markNotificationAsRead(n.id);
     });
   };
@@ -44,66 +41,73 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   const getIcon = (type: string) => {
     switch (type) {
       case 'success':
-        return <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />;
+        return <CheckCircle2 className="w-4 h-4 text-[#047857] shrink-0 mt-0.5" />;
       case 'warning':
-        return <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />;
+        return <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />;
       case 'transaction':
-        return <Clock className="w-4 h-4 text-cyan-400 shrink-0" />;
+        return <Clock className="w-4 h-4 text-[#0052CC] shrink-0 mt-0.5" />;
       default:
-        return <Info className="w-4 h-4 text-blue-400 shrink-0" />;
+        return <Info className="w-4 h-4 text-[#0A2540] shrink-0 mt-0.5" />;
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-[#00172e] border border-[#003866] rounded-2xl shadow-2xl overflow-hidden text-white">
-        
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm font-sans">
+      <div className="relative w-full max-w-lg bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B]">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#002b52] flex items-center justify-between">
+        <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
             {currentUser ? (
               currentUser.photoUrl ? (
                 <img
                   src={currentUser.photoUrl}
                   alt={currentUser.fullName}
-                  className="w-9 h-9 rounded-full object-cover border border-cyan-400/50 shrink-0"
+                  className="w-9 h-9 rounded-lg object-cover border border-white/25 shrink-0"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-500 text-slate-950 flex items-center justify-center font-black text-xs shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-[#0052CC] text-white flex items-center justify-center font-bold text-xs shrink-0">
                   {currentUser.fullName.charAt(0)}{currentUser.surname.charAt(0)}
                 </div>
               )
             ) : (
-              <BrandLogo variant="horizontal" size="sm" />
+              <BrandLogo variant="horizontal" size="sm" theme="dark" />
             )}
             <div className="min-w-0">
-              <h3 className="text-sm font-extrabold text-white">Account Notifications</h3>
-              <p className="text-[10px] text-cyan-300 truncate">Real-time alerts, transfer statuses & compliance notices</p>
+              <h3 className="text-sm font-bold text-white">Account Notifications</h3>
+              <p className="text-[11px] text-slate-300 truncate">
+                Security alerts, transfer updates &amp; compliance notices
+              </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#002850] transition-colors"
+            className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Action bar */}
-        <div className="px-6 py-2 bg-[#001224] border-b border-[#00284d] flex items-center justify-between text-xs">
-          <span className="text-slate-400">Total Notifications: <strong className="text-white">{notifications.length}</strong></span>
+        <div className="px-6 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between text-xs">
+          <span className="text-[#64748B]">
+            Total Notifications: <strong className="text-[#0A2540] tabular-nums">{notifications.length}</strong>
+          </span>
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={handleMarkAllRead}
-              className="text-cyan-400 hover:text-cyan-300 font-medium"
+              className="text-[#0052CC] hover:underline font-semibold cursor-pointer"
             >
               Mark all read
             </button>
-            <span className="text-slate-600">|</span>
+            <span className="text-[#CBD5E1]">|</span>
             <button
+              type="button"
               onClick={handleClearAll}
-              className="text-rose-400 hover:text-rose-300 font-medium"
+              className="text-rose-700 hover:underline font-semibold cursor-pointer"
             >
               Clear all
             </button>
@@ -111,33 +115,34 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
         </div>
 
         {/* List */}
-        <div className="p-4 max-h-[60vh] overflow-y-auto space-y-2.5">
+        <div className="p-4 max-h-[60vh] overflow-y-auto space-y-2.5 bg-white">
           {notifications.length === 0 ? (
-            <div className="py-12 text-center text-slate-400 text-xs">
-              <Bell className="w-8 h-8 text-slate-600 mx-auto mb-2" />
-              <p>You have no notifications at this time.</p>
+            <div className="py-12 text-center text-[#64748B] text-xs">
+              <Bell className="w-8 h-8 text-[#CBD5E1] mx-auto mb-2" />
+              <p className="font-semibold text-[#0A2540]">No new notifications</p>
+              <p className="text-[11px] text-[#64748B] mt-0.5">You have no alerts or notices at this time.</p>
             </div>
           ) : (
-            notifications.map(notif => (
+            notifications.map((notif) => (
               <div
                 key={notif.id}
                 onClick={() => store.markNotificationAsRead(notif.id)}
-                className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all ${
+                className={`p-3.5 rounded-xl border text-left cursor-pointer transition-colors ${
                   notif.read
-                    ? 'bg-[#00172e] border-[#002b52] opacity-80'
-                    : 'bg-[#002244] border-cyan-500/40 shadow-sm'
+                    ? 'bg-[#F8FAFC] border-[#E2E8F0] opacity-80'
+                    : 'bg-[#F0F7FF] border-[#BFDBFE]'
                 }`}
               >
                 <div className="flex items-start gap-2.5">
                   {getIcon(notif.type)}
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-bold text-white">{notif.title}</h4>
-                      <span className="text-[10px] text-slate-400 font-mono">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-xs font-bold text-[#0A2540] truncate">{notif.title}</h4>
+                      <span className="text-[10px] text-[#64748B] font-mono shrink-0">
                         {new Date(notif.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
+                    <p className="text-[11px] text-[#475569] mt-1 leading-relaxed">
                       {notif.message}
                     </p>
                   </div>

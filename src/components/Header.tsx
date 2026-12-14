@@ -9,7 +9,8 @@ import {
   LogOut,
   Bell,
   Menu,
-  X
+  X,
+  Lock
 } from 'lucide-react';
 import { UserProfile, AdminRoleRecord } from '../types';
 import { LANGUAGES, SupportedLanguage, TRANSLATIONS } from '../lib/languages';
@@ -71,28 +72,30 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#0d0f17]/95 backdrop-blur-md text-white border-b border-white/[0.07]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Brand Mark & Wordmark (Single Line) */}
+    <header className="sticky top-0 z-40 bg-[#0A2540] text-white border-b border-[#163859]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+        {/* Zone 1: Corporate Brand Mark & Wordmark */}
         <button
           type="button"
           onClick={() => handleNavClick('home')}
-          className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer focus:outline-none"
+          className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50 rounded-md"
           title="Aegis Online Bank"
         >
           <BrandLogo variant="emblem" size="xs" theme="dark" />
-          <span className="text-base sm:text-lg font-extrabold tracking-tight uppercase text-white">
+          <span className="text-base sm:text-lg font-bold tracking-tight uppercase text-white">
             AEGISBANK
           </span>
         </button>
 
-        {/* Zone 2: Clean Desktop Navigation Links */}
-        <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+        {/* Zone 2: Corporate Navigation Links or Encrypted Session Bar */}
+        <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-200">
           <button
             type="button"
             onClick={() => handleNavClick('home')}
-            className={`hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'home' && !isAdminMode ? 'text-white font-semibold' : ''
+            className={`hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-0.5 border-b-2 ${
+              activeTab === 'home' && !isAdminMode
+                ? 'text-white border-white font-semibold'
+                : 'border-transparent'
             }`}
           >
             Home
@@ -102,30 +105,36 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => handleNavClick('dashboard')}
-              className={`hover:text-white transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'dashboard' && !isAdminMode ? 'text-blue-400 font-semibold' : ''
+              className={`hover:text-white transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer pb-0.5 border-b-2 ${
+                activeTab === 'dashboard' && !isAdminMode
+                  ? 'text-white border-white font-semibold'
+                  : 'border-transparent'
               }`}
             >
-              <LayoutDashboard className="w-4 h-4 text-blue-400" />
+              <LayoutDashboard className="w-4 h-4 text-sky-300" />
               <span>Dashboard</span>
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => handleNavClick('home', 'services-section')}
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Services
-          </button>
+          {!currentUser && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleNavClick('home', 'services-section')}
+                className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Services
+              </button>
 
-          <button
-            type="button"
-            onClick={() => handleNavClick('home', 'solutions-section')}
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Solutions
-          </button>
+              <button
+                type="button"
+                onClick={() => handleNavClick('home', 'solutions-section')}
+                className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Solutions
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -144,24 +153,31 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </nav>
 
-        {/* Zone 3: Primary Action / User Account Controls & Mobile Hamburger */}
-        <div className="flex items-center gap-3 shrink-0">
-          {/* Compact Language Selector on Desktop */}
+        {/* Zone 3: Security Indicator, Language, Notifications & Client Profile Controls */}
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          {currentUser && (
+            <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#113255] border border-[#1E466E] text-[11px] font-medium text-slate-200 whitespace-nowrap shrink-0">
+              <Lock className="w-3 h-3 text-emerald-400 shrink-0" />
+              <span>256-Bit Encrypted Session</span>
+            </div>
+          )}
+
+          {/* Language Selector */}
           <div className="relative hidden sm:block">
             <button
               type="button"
               onClick={() => setLangMenuOpen(!langMenuOpen)}
-              className="flex items-center gap-1.5 text-xs text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg bg-[#141824] border border-white/10 transition-colors cursor-pointer whitespace-nowrap"
-              title="Change Language"
+              className="flex items-center gap-1.5 text-xs text-slate-100 hover:bg-[#14395E] px-2.5 py-1.5 rounded-md bg-[#102F4F] border border-[#1E466E] transition-colors cursor-pointer whitespace-nowrap"
+              title="Select Language"
             >
               <span>{currentLangObj.flag}</span>
-              <span className="font-medium hidden lg:inline">{currentLangObj.native}</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
+              <span className="font-medium hidden xl:inline">{currentLangObj.native}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
             </button>
 
             {langMenuOpen && (
               <div
-                className="absolute right-0 mt-1.5 w-44 bg-[#131620] border border-white/10 rounded-xl shadow-2xl py-1 z-50 text-xs"
+                className="absolute right-0 mt-1.5 w-48 bg-white border border-[#E2E8F0] rounded-lg shadow-lg py-1 z-50 text-xs text-[#1E293B]"
                 onMouseLeave={() => setLangMenuOpen(false)}
               >
                 {LANGUAGES.map(lang => (
@@ -172,15 +188,15 @@ export const Header: React.FC<HeaderProps> = ({
                       onChangeLang(lang.code);
                       setLangMenuOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-2 text-left hover:bg-white/[0.06] transition-colors ${
-                      currentLang === lang.code ? 'text-blue-400 font-semibold bg-white/[0.04]' : 'text-slate-200'
+                    className={`w-full flex items-center justify-between px-3 py-2 text-left hover:bg-[#F4F6F9] transition-colors ${
+                      currentLang === lang.code ? 'text-[#0A2540] font-semibold bg-[#F4F6F9]' : 'text-[#1E293B]'
                     }`}
                   >
                     <span className="flex items-center gap-2">
                       <span>{lang.flag}</span>
                       <span>{lang.native}</span>
                     </span>
-                    {currentLang === lang.code && <Check className="w-3.5 h-3.5 text-blue-400" />}
+                    {currentLang === lang.code && <Check className="w-3.5 h-3.5 text-[#0052CC]" />}
                   </button>
                 ))}
               </div>
@@ -188,30 +204,31 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {currentUser ? (
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               {/* Notification Bell */}
               <button
                 type="button"
                 onClick={onOpenNotifications}
-                className="relative p-2 rounded-lg bg-[#141824] text-slate-200 hover:text-white border border-white/10 transition-colors cursor-pointer"
+                className="relative p-2 rounded-md bg-[#102F4F] hover:bg-[#14395E] text-white border border-[#1E466E] transition-colors cursor-pointer"
                 title="Notifications"
+                aria-label="Notifications"
               >
-                <Bell className="w-4 h-4 text-blue-400" />
+                <Bell className="w-4 h-4 text-slate-100" />
                 {unreadNotificationsCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
                     {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
                   </span>
                 )}
               </button>
 
-              {/* User Menu Dropdown */}
+              {/* Client Profile Dropdown */}
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-2 bg-[#141824] hover:bg-[#1a1f2e] border border-white/10 px-3 py-1.5 rounded-lg text-left transition-colors cursor-pointer"
+                  className="flex items-center gap-2 bg-[#102F4F] hover:bg-[#14395E] border border-[#1E466E] px-2.5 py-1.5 rounded-md text-left transition-colors cursor-pointer"
                 >
-                  <div className="w-7 h-7 rounded-full bg-gradient-to-r from-[#2176ff] to-[#7c3aed] text-white font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden">
+                  <div className="w-7 h-7 rounded-full bg-white text-[#0A2540] font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden">
                     {currentUser.photoUrl ? (
                       <img
                         src={currentUser.photoUrl}
@@ -225,27 +242,29 @@ export const Header: React.FC<HeaderProps> = ({
                     )}
                   </div>
                   <div className="hidden sm:block">
-                    <p className="text-xs font-bold leading-tight text-white whitespace-nowrap">{currentUser.fullName}</p>
-                    <p className="text-[10px] text-slate-400 font-mono leading-tight whitespace-nowrap">
-                      {currentUser.accountNumber.slice(0, 4)}••••
+                    <p className="text-xs font-semibold leading-tight text-white whitespace-nowrap">
+                      {currentUser.fullName} {currentUser.surname.charAt(0)}.
+                    </p>
+                    <p className="text-[10px] text-slate-300 font-mono leading-tight whitespace-nowrap">
+                      •••• {currentUser.accountNumber.slice(-4)}
                     </p>
                   </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-300" />
                 </button>
 
                 {userMenuOpen && (
                   <div
-                    className="absolute right-0 mt-2 w-60 bg-[#131620] border border-white/10 rounded-xl shadow-2xl py-2 z-50 text-xs"
+                    className="absolute right-0 mt-2 w-64 bg-white border border-[#E2E8F0] rounded-lg shadow-xl py-2 z-50 text-xs text-[#1E293B]"
                     onMouseLeave={() => setUserMenuOpen(false)}
                   >
-                    <div className="px-4 py-2.5 border-b border-white/[0.08]">
-                      <p className="font-bold text-white text-sm">{currentUser.fullName} {currentUser.surname}</p>
-                      <p className="text-[11px] text-slate-400 font-mono truncate">{currentUser.email}</p>
-                      <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-400">
-                        <span className="text-blue-400 font-semibold">{currentUser.tier}</span>
-                        <span>·</span>
-                        <span>{currentUser.country}</span>
-                      </div>
+                    <div className="px-4 py-2.5 border-b border-[#E2E8F0]">
+                      <p className="font-bold text-[#0A2540] text-sm">
+                        {currentUser.fullName} {currentUser.surname}
+                      </p>
+                      <p className="text-[11px] text-[#64748B] font-mono truncate">{currentUser.email}</p>
+                      <p className="mt-1 text-[11px] text-[#475569]">
+                        {currentUser.tier} · {currentUser.country}
+                      </p>
                     </div>
 
                     <button
@@ -254,10 +273,10 @@ export const Header: React.FC<HeaderProps> = ({
                         handleNavClick('dashboard');
                         setUserMenuOpen(false);
                       }}
-                      className="w-full px-4 py-2.5 text-left hover:bg-white/[0.06] text-slate-200 flex items-center gap-2.5 cursor-pointer"
+                      className="w-full px-4 py-2.5 text-left hover:bg-[#F4F6F9] text-[#1E293B] flex items-center gap-2.5 cursor-pointer"
                     >
-                      <CreditCard className="w-4 h-4 text-blue-400" />
-                      <span>My Accounts & Cards</span>
+                      <CreditCard className="w-4 h-4 text-[#0A2540]" />
+                      <span>Account Summary &amp; Card</span>
                     </button>
 
                     {onOpenCustomerDrawer && (
@@ -267,10 +286,10 @@ export const Header: React.FC<HeaderProps> = ({
                           onOpenCustomerDrawer();
                           setUserMenuOpen(false);
                         }}
-                        className="w-full px-4 py-2.5 text-left hover:bg-white/[0.06] text-cyan-300 flex items-center gap-2.5 cursor-pointer"
+                        className="w-full px-4 py-2.5 text-left hover:bg-[#F4F6F9] text-[#1E293B] flex items-center gap-2.5 cursor-pointer"
                       >
-                        <Menu className="w-4 h-4 text-cyan-400" />
-                        <span>Banking Menu & Profile</span>
+                        <Menu className="w-4 h-4 text-[#0052CC]" />
+                        <span>Banking Menu &amp; Profile</span>
                       </button>
                     )}
 
@@ -280,9 +299,9 @@ export const Header: React.FC<HeaderProps> = ({
                         onOpenNotifications();
                         setUserMenuOpen(false);
                       }}
-                      className="w-full px-4 py-2.5 text-left hover:bg-white/[0.06] text-slate-200 flex items-center gap-2.5 cursor-pointer"
+                      className="w-full px-4 py-2.5 text-left hover:bg-[#F4F6F9] text-[#1E293B] flex items-center gap-2.5 cursor-pointer"
                     >
-                      <Bell className="w-4 h-4 text-blue-400" />
+                      <Bell className="w-4 h-4 text-[#0A2540]" />
                       <span>Notifications ({unreadNotificationsCount})</span>
                     </button>
 
@@ -292,10 +311,10 @@ export const Header: React.FC<HeaderProps> = ({
                         onOpenSupport();
                         setUserMenuOpen(false);
                       }}
-                      className="w-full px-4 py-2.5 text-left hover:bg-white/[0.06] text-slate-200 flex items-center gap-2.5 cursor-pointer"
+                      className="w-full px-4 py-2.5 text-left hover:bg-[#F4F6F9] text-[#1E293B] flex items-center gap-2.5 cursor-pointer"
                     >
-                      <Headphones className="w-4 h-4 text-blue-400" />
-                      <span>24/7 Support</span>
+                      <Headphones className="w-4 h-4 text-[#0A2540]" />
+                      <span>Client Support Desk</span>
                     </button>
 
                     {(currentUser.role === 'admin' || store.isCurrentUserAdmin()) && (
@@ -305,14 +324,14 @@ export const Header: React.FC<HeaderProps> = ({
                           onToggleAdminView();
                           setUserMenuOpen(false);
                         }}
-                        className="w-full px-4 py-2.5 text-left hover:bg-white/[0.06] text-blue-300 flex items-center gap-2.5 border-t border-white/[0.08] cursor-pointer"
+                        className="w-full px-4 py-2.5 text-left hover:bg-[#F4F6F9] text-[#0052CC] flex items-center gap-2.5 border-t border-[#E2E8F0] cursor-pointer"
                       >
-                        <ShieldCheck className="w-4 h-4 text-blue-400" />
+                        <ShieldCheck className="w-4 h-4 text-[#0052CC]" />
                         <span className="font-semibold">Management Portal</span>
                       </button>
                     )}
 
-                    <div className="border-t border-white/[0.08] my-1" />
+                    <div className="border-t border-[#E2E8F0] my-1" />
 
                     <button
                       type="button"
@@ -320,9 +339,9 @@ export const Header: React.FC<HeaderProps> = ({
                         onLogout();
                         setUserMenuOpen(false);
                       }}
-                      className="w-full px-4 py-2.5 text-left hover:bg-rose-950/40 text-rose-300 flex items-center gap-2.5 cursor-pointer"
+                      className="w-full px-4 py-2.5 text-left hover:bg-[#FEF2F2] text-[#DC2626] font-medium flex items-center gap-2.5 cursor-pointer"
                     >
-                      <LogOut className="w-4 h-4 text-rose-400" />
+                      <LogOut className="w-4 h-4 text-[#DC2626]" />
                       <span>{t.logout}</span>
                     </button>
                   </div>
@@ -334,15 +353,15 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={onToggleAdminView}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 text-xs font-bold text-cyan-300 transition-colors cursor-pointer whitespace-nowrap"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-white text-[#0A2540] hover:bg-slate-100 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
-                <ShieldCheck className="w-4 h-4 text-cyan-400" />
+                <ShieldCheck className="w-4 h-4 text-[#0A2540]" />
                 <span>Management Portal</span>
               </button>
               <button
                 type="button"
                 onClick={onLogout}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#141824] hover:bg-rose-950/40 border border-white/10 text-xs font-semibold text-rose-300 transition-colors cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#102F4F] hover:bg-[#163D66] border border-[#1E466E] text-xs font-medium text-white transition-colors cursor-pointer"
                 title="Logout Administrator"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -353,32 +372,39 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => onOpenAuth('login')}
-              className="hidden md:inline-flex items-center px-5 py-2 rounded-full text-xs font-bold text-white bg-gradient-to-r from-[#2176ff] via-[#4f46e5] to-[#7c3aed] hover:opacity-95 shadow-md shadow-blue-600/20 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className="hidden md:inline-flex items-center px-5 py-2 rounded-md text-xs font-semibold text-[#0A2540] bg-white hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {t.login}
             </button>
           )}
 
-          {/* Clean 3-Line Hamburger Menu Button (Matches Video Mobile Header) */}
+          {/* Mobile Menu Toggle */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle Navigation Menu"
-            className="md:hidden p-2 rounded-lg text-slate-200 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="md:hidden p-2 rounded-md text-slate-100 hover:bg-[#14395E] transition-colors cursor-pointer"
           >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </div>
 
-      {/* Responsive Mobile Navigation Drawer */}
+      {/* Responsive Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-[#0e111a] border-t border-white/[0.08] px-5 py-5 space-y-2">
+        <div className="md:hidden bg-white text-[#1E293B] border-t border-[#E2E8F0] px-5 py-4 space-y-2 shadow-lg">
+          {currentUser && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-[#F4F6F9] border border-[#E2E8F0] text-[11px] font-medium text-[#0A2540]">
+              <Lock className="w-3.5 h-3.5 text-[#16A34A] shrink-0" />
+              <span>256-Bit Encrypted Session</span>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => handleNavClick('home')}
-            className={`w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors ${
-              activeTab === 'home' ? 'bg-white/[0.06] text-white' : 'text-slate-300 hover:text-white'
+            className={`w-full text-left py-2.5 px-3 rounded-md text-sm font-semibold transition-colors ${
+              activeTab === 'home' ? 'bg-[#F4F6F9] text-[#0A2540]' : 'text-[#475569] hover:text-[#0A2540]'
             }`}
           >
             Home
@@ -389,11 +415,11 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => handleNavClick('dashboard')}
-                className={`w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors flex items-center gap-2 ${
-                  activeTab === 'dashboard' ? 'bg-white/[0.06] text-blue-400' : 'text-slate-300 hover:text-white'
+                className={`w-full text-left py-2.5 px-3 rounded-md text-sm font-semibold transition-colors flex items-center gap-2 ${
+                  activeTab === 'dashboard' ? 'bg-[#F4F6F9] text-[#0A2540]' : 'text-[#475569] hover:text-[#0A2540]'
                 }`}
               >
-                <LayoutDashboard className="w-4 h-4 text-blue-400" />
+                <LayoutDashboard className="w-4 h-4 text-[#0A2540]" />
                 <span>Dashboard</span>
               </button>
 
@@ -404,10 +430,10 @@ export const Header: React.FC<HeaderProps> = ({
                     onOpenCustomerDrawer();
                     setMobileMenuOpen(false);
                   }}
-                  className="w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold text-cyan-300 hover:bg-white/[0.06] flex items-center gap-2"
+                  className="w-full text-left py-2.5 px-3 rounded-md text-sm font-semibold text-[#0052CC] hover:bg-[#F4F6F9] flex items-center gap-2"
                 >
-                  <CreditCard className="w-4 h-4 text-cyan-400" />
-                  <span>Banking Menu & Profile</span>
+                  <CreditCard className="w-4 h-4 text-[#0052CC]" />
+                  <span>Banking Menu &amp; Profile</span>
                 </button>
               )}
             </>
@@ -420,7 +446,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onToggleAdminView();
                 setMobileMenuOpen(false);
               }}
-              className="w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold text-blue-400 hover:bg-white/[0.06] flex items-center gap-2"
+              className="w-full text-left py-2.5 px-3 rounded-md text-sm font-semibold text-[#0052CC] hover:bg-[#F4F6F9] flex items-center gap-2"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>Management Portal</span>
@@ -430,7 +456,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => handleNavClick('home', 'services-section')}
-            className="w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/[0.06]"
+            className="w-full text-left py-2.5 px-3 rounded-md text-sm font-medium text-[#475569] hover:text-[#0A2540] hover:bg-[#F4F6F9]"
           >
             Services
           </button>
@@ -438,7 +464,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => handleNavClick('home', 'solutions-section')}
-            className="w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/[0.06]"
+            className="w-full text-left py-2.5 px-3 rounded-md text-sm font-medium text-[#475569] hover:text-[#0A2540] hover:bg-[#F4F6F9]"
           >
             Solutions
           </button>
@@ -449,7 +475,7 @@ export const Header: React.FC<HeaderProps> = ({
               onOpenAbout();
               setMobileMenuOpen(false);
             }}
-            className="w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/[0.06]"
+            className="w-full text-left py-2.5 px-3 rounded-md text-sm font-medium text-[#475569] hover:text-[#0A2540] hover:bg-[#F4F6F9]"
           >
             {t.aboutUs}
           </button>
@@ -460,20 +486,36 @@ export const Header: React.FC<HeaderProps> = ({
               onOpenSupport();
               setMobileMenuOpen(false);
             }}
-            className="w-full text-left py-2.5 px-3 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/[0.06]"
+            className="w-full text-left py-2.5 px-3 rounded-md text-sm font-medium text-[#475569] hover:text-[#0A2540] hover:bg-[#F4F6F9]"
           >
             {t.contactSupport}
           </button>
 
+          {/* Mobile Language Selector */}
+          <div className="pt-2 border-t border-[#E2E8F0]">
+            <label className="block text-[11px] font-semibold text-[#64748B] px-3 mb-1">Language</label>
+            <select
+              value={currentLang}
+              onChange={(e) => onChangeLang(e.target.value as SupportedLanguage)}
+              className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-md px-3 py-2 text-xs text-[#1E293B]"
+            >
+              {LANGUAGES.map((lang) => (
+                <option key={lang.code} value={lang.code}>
+                  {lang.flag} {lang.native}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {!currentUser && !activeAdmin && (
-            <div className="pt-3 grid grid-cols-2 gap-3 border-t border-white/[0.08]">
+            <div className="pt-3 grid grid-cols-2 gap-3 border-t border-[#E2E8F0]">
               <button
                 type="button"
                 onClick={() => {
                   onOpenAuth('login');
                   setMobileMenuOpen(false);
                 }}
-                className="py-2.5 px-4 rounded-full bg-[#161a26] border border-white/10 text-xs font-bold text-white text-center"
+                className="py-2.5 px-4 rounded-md bg-white border border-[#CBD5E1] text-xs font-semibold text-[#0A2540] text-center"
               >
                 {t.login}
               </button>
@@ -483,7 +525,7 @@ export const Header: React.FC<HeaderProps> = ({
                   onOpenAuth('register');
                   setMobileMenuOpen(false);
                 }}
-                className="py-2.5 px-4 rounded-full bg-gradient-to-r from-[#2176ff] via-[#4f46e5] to-[#7c3aed] text-xs font-bold text-white text-center"
+                className="py-2.5 px-4 rounded-md bg-[#0A2540] text-xs font-semibold text-white text-center"
               >
                 {t.createAccount}
               </button>
@@ -491,14 +533,14 @@ export const Header: React.FC<HeaderProps> = ({
           )}
 
           {!currentUser && activeAdmin && (
-            <div className="pt-3 border-t border-white/[0.08]">
+            <div className="pt-3 border-t border-[#E2E8F0]">
               <button
                 type="button"
                 onClick={() => {
                   onLogout();
                   setMobileMenuOpen(false);
                 }}
-                className="w-full py-2.5 px-4 rounded-xl bg-rose-950/50 border border-rose-800/50 text-xs font-bold text-rose-300 flex items-center justify-center gap-2"
+                className="w-full py-2.5 px-4 rounded-md bg-[#FEF2F2] border border-[#FECACA] text-xs font-semibold text-[#DC2626] flex items-center justify-center gap-2"
               >
                 <LogOut className="w-4 h-4" />
                 <span>{t.logout} ({activeAdmin.email})</span>

@@ -1,14 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  CreditCard, 
-  ShieldCheck, 
-  Cpu, 
-  Lock, 
-  Sparkles, 
-  CheckCircle2, 
-  Loader2 
-} from 'lucide-react';
+import { X, Loader2 } from 'lucide-react';
 import { store } from '../lib/store';
 import { UserProfile, CardDetails } from '../types';
 import { BrandLogo } from './BrandLogo';
@@ -27,7 +18,7 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
   onCardGenerated
 }) => {
   const [elapsed, setElapsed] = useState(0); // 0 to 30 seconds
-  const totalDuration = 30; // exactly 30 seconds per requirement
+  const totalDuration = 30;
 
   useEffect(() => {
     if (!isOpen) {
@@ -66,104 +57,118 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
   const percentage = Math.min(100, Math.round((elapsed / totalDuration) * 100));
   const remaining = Math.max(0, totalDuration - elapsed);
 
-  // Status message based on elapsed time
   let currentStep = 'Preparing your virtual debit card profile...';
   let stepNumber = 1;
   if (elapsed >= 24) {
-    currentStep = 'Finalizing your Aegis Platinum Virtual Card...';
+    currentStep = 'Finalizing your Aegis Platinum Debit Card...';
     stepNumber = 4;
   } else if (elapsed >= 16) {
-    currentStep = 'Configuring spending controls and digital card preferences...';
+    currentStep = 'Configuring spending controls and cardholder limits...';
     stepNumber = 3;
   } else if (elapsed >= 8) {
-    currentStep = 'Generating protected card credentials and settings...';
+    currentStep = 'Generating encrypted card credentials and settings...';
     stepNumber = 2;
-  } else {
-    currentStep = 'Preparing your virtual debit card profile...';
-    stepNumber = 1;
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-[#001428] border border-blue-500/40 rounded-3xl shadow-2xl overflow-hidden text-white p-6 sm:p-8 text-center space-y-6">
-        
-        {/* Top Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <BrandLogo variant="emblem" size="sm" />
-            <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+      <div className="relative w-full max-w-md bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B]">
+        {/* Header */}
+        <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <BrandLogo variant="emblem" size="sm" theme="dark" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
               Aegis Card Services
             </span>
           </div>
           {elapsed >= totalDuration && (
-            <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-white">
-              <X className="w-5 h-5" />
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1 rounded text-slate-300 hover:text-white cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
-        {/* Shimmering Card Hologram Visual */}
-        <div className="relative mx-auto w-56 h-34 rounded-2xl bg-gradient-to-tr from-[#0a1f3d] via-[#0d2d5a] to-[#124280] border border-cyan-400/50 shadow-2xl shadow-cyan-500/20 p-4 flex flex-col justify-between overflow-hidden group">
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-cyan-400/10 to-transparent -translate-x-full animate-[shimmer_2s_infinite]" />
-          
-          <div className="flex justify-between items-center z-10">
-            <span className="text-[9px] font-mono font-bold text-cyan-300 uppercase tracking-widest">Aegis Platinum</span>
-            <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
+        <div className="p-6 sm:p-7 text-center space-y-6">
+          {/* Realistic Metallic Platinum Card Preview */}
+          <div className="relative mx-auto w-64 aspect-[1.586/1] rounded-xl bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#0A2540] border border-slate-700 shadow-lg p-4 flex flex-col justify-between overflow-hidden text-left text-white">
+            <div className="flex justify-between items-start z-10">
+              <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-200">
+                Aegis Bank
+              </span>
+              <span className="text-[9px] font-bold tracking-widest uppercase text-slate-300">
+                PLATINUM DEBIT
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between z-10">
+              <div className="flex items-center gap-2">
+                {/* EMV Metallic Chip */}
+                <svg viewBox="0 0 40 28" className="w-8 h-6" aria-hidden="true">
+                  <rect x="1" y="1" width="38" height="26" rx="4" fill="#D4AF37" stroke="#FDE68A" strokeWidth="1" />
+                  <path d="M1 10h13M26 10h13M1 18h13M26 18h13M14 1v26M26 1v26" stroke="#78350F" strokeOpacity="0.45" strokeWidth="1" fill="none" />
+                </svg>
+                <span className="font-mono text-xs text-white tracking-widest font-semibold">
+                  4552 •••• •••• ••••
+                </span>
+              </div>
+            </div>
+
+            <div className="flex justify-between items-end text-[9px] font-mono text-slate-300 z-10">
+              <div>
+                <span className="text-[7px] text-slate-400 uppercase block font-sans">Cardholder</span>
+                <span className="uppercase text-white font-semibold">
+                  {currentUser.fullName} {currentUser.surname}
+                </span>
+              </div>
+              <div className="flex items-center">
+                <span className="w-4 h-4 rounded-full bg-[#EB001B]/90 inline-block" />
+                <span className="w-4 h-4 rounded-full bg-[#F79E1B]/90 inline-block -ml-1.5" />
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 z-10">
-            <div className="w-7 h-5 rounded bg-gradient-to-br from-amber-300 via-amber-400 to-amber-600 border border-amber-200/40 shadow-inner" />
-            <span className="font-mono text-xs text-white tracking-widest font-black">
-              4552 •••• •••• ••••
-            </span>
+          <div>
+            <h3 className="text-base font-bold text-[#0A2540]">
+              Issuing Your Platinum Debit Card
+            </h3>
+            <p className="text-xs text-[#64748B] mt-1">
+              Configuring your card credentials and spending safeguards.
+            </p>
           </div>
 
-          <div className="flex justify-between items-center text-[8px] font-mono text-slate-300 z-10">
-            <span className="uppercase">{currentUser.fullName} {currentUser.surname}</span>
-            <span>EXP: ••/••</span>
-          </div>
-        </div>
+          <div className="space-y-2">
+            <div className="flex justify-between text-xs font-mono font-semibold">
+              <span className="text-[#0052CC]">{percentage}% COMPLETE</span>
+              <span className="text-[#64748B]">{remaining}s remaining</span>
+            </div>
 
-        {/* Modal Title & Countdown */}
-        <div>
-          <h3 className="text-base font-black text-white">
-            Processing & Generating Virtual Card...
-          </h3>
-          <p className="text-xs text-slate-400 mt-1">
-            Setting up your virtual card profile and security controls.
+            <div className="w-full h-2 bg-[#E2E8F0] rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[#0A2540] rounded-full transition-all duration-1000"
+                style={{ width: `${percentage}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-left text-xs flex items-center gap-3">
+            <Loader2 className="w-4 h-4 text-[#0052CC] animate-spin shrink-0" />
+            <div className="min-w-0 flex-1">
+              <span className="text-[10px] uppercase font-bold text-[#0052CC] block">
+                Step {stepNumber} of 4
+              </span>
+              <p className="text-[#1E293B] text-xs truncate mt-0.5 font-medium">{currentStep}</p>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-[#64748B]">
+            Aegis Card Services &middot; Protected Account Issuance
           </p>
         </div>
-
-        {/* Progress Bar & Percentage */}
-        <div className="space-y-2">
-          <div className="flex justify-between text-xs font-mono font-bold">
-            <span className="text-cyan-400">{percentage}% COMPLETE</span>
-            <span className="text-slate-400">{remaining}s remaining</span>
-          </div>
-
-          <div className="w-full h-2.5 bg-[#001f3f] rounded-full overflow-hidden p-0.5 border border-[#003866]">
-            <div 
-              className="h-full bg-gradient-to-r from-cyan-500 via-blue-500 to-emerald-400 rounded-full transition-all duration-1000 shadow-md shadow-cyan-500/50"
-              style={{ width: `${percentage}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Step Indicator */}
-        <div className="p-3.5 rounded-xl bg-[#001d38] border border-[#00335c] text-left text-xs flex items-center gap-3">
-          <Loader2 className="w-4 h-4 text-cyan-400 animate-spin shrink-0" />
-          <div className="min-w-0 flex-1">
-            <span className="text-[10px] uppercase font-bold text-cyan-400 block">
-              Phase {stepNumber} of 4
-            </span>
-            <p className="text-white text-xs truncate mt-0.5 font-medium">{currentStep}</p>
-          </div>
-        </div>
-
-        <p className="text-[10px] text-slate-500">
-          Aegis Digital Card Controls • Protected Card Summary
-        </p>
-
       </div>
     </div>
   );

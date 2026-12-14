@@ -48,7 +48,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
         setSaved(false);
         onClose();
       }, 1500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setSaveError(formatFriendlyAppError(err, 'We couldn’t update your preferences. Please try again.'));
     } finally {
       setSaving(false);
@@ -56,23 +56,25 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200 font-sans">
-      <div className="relative w-full max-w-md bg-[#001020] border border-blue-500/40 rounded-3xl shadow-2xl overflow-hidden text-white">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm font-sans">
+      <div className="relative w-full max-w-md bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B]">
         {/* Header */}
-        <div className="p-6 bg-[#000d1a] border-b border-[#002447] flex items-center justify-between">
+        <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-500/20 border border-blue-400/40 flex items-center justify-center text-cyan-300">
-              <Settings className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-lg bg-[#0052CC] flex items-center justify-center text-white">
+              <Settings className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-black text-white">Account Settings</h3>
-              <p className="text-xs text-slate-400">Preferences, Currency & Notification Toggles</p>
+              <h3 className="text-sm sm:text-base font-bold text-white">Account Settings</h3>
+              <p className="text-[11px] text-slate-300">Currency &amp; Notification Preferences</p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#001e3d] transition-colors"
+            className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
@@ -81,27 +83,27 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
         {/* Content */}
         <form onSubmit={handleSave} className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
           {saved && (
-            <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-300 text-xs flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>Account updated successfully.</span>
+            <div className="p-3 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#047857] shrink-0" />
+              <span>Account preferences updated successfully.</span>
             </div>
           )}
 
           {saveError && (
-            <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-700 text-rose-200 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{saveError}</span>
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-300">
+            <label className="block text-xs font-semibold text-[#1E293B]">
               Primary Display Currency
             </label>
             <select
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              className="w-full bg-[#001428] border border-[#002f5e] rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-400"
+              className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3.5 py-2.5 text-xs text-[#1E293B] focus:outline-none focus:border-[#0052CC]"
             >
               <option value="USD">USD ($) — United States Dollar</option>
               <option value="GBP">GBP (£) — British Pound Sterling</option>
@@ -109,55 +111,55 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
             </select>
           </div>
 
-          <div className="space-y-3 pt-2 border-t border-[#002447]">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Communication & Security Alerts
+          <div className="space-y-2.5 pt-2 border-t border-[#E2E8F0]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] block">
+              Communication &amp; Security Alerts
             </span>
 
-            <div className="flex items-center justify-between p-3 rounded-xl bg-[#001428] border border-[#00264d]">
+            <label className="flex items-center justify-between p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer">
               <div>
-                <p className="text-xs font-bold text-white">Deposit & Settlement Notifications</p>
-                <p className="text-[11px] text-slate-400">Instant alerts when funds are cleared</p>
+                <p className="text-xs font-semibold text-[#0A2540]">Deposit &amp; Settlement Notifications</p>
+                <p className="text-[11px] text-[#64748B]">Instant alerts when funds are cleared</p>
               </div>
               <input
                 type="checkbox"
                 checked={emailAlerts}
                 onChange={(e) => setEmailAlerts(e.target.checked)}
-                className="w-4 h-4 rounded text-blue-500 bg-[#000d1a] border-slate-600 focus:ring-0 cursor-pointer"
+                className="w-4 h-4 rounded accent-[#0A2540] cursor-pointer"
               />
-            </div>
+            </label>
 
-            <div className="flex items-center justify-between p-3 rounded-xl bg-[#001428] border border-[#00264d]">
+            <label className="flex items-center justify-between p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer">
               <div>
-                <p className="text-xs font-bold text-white">Outbound Wire Confirmations</p>
-                <p className="text-[11px] text-slate-400">Receive notices on international transfers</p>
+                <p className="text-xs font-semibold text-[#0A2540]">Outbound Wire Confirmations</p>
+                <p className="text-[11px] text-[#64748B]">Receive notices on international transfers</p>
               </div>
               <input
                 type="checkbox"
                 checked={wireAlerts}
                 onChange={(e) => setWireAlerts(e.target.checked)}
-                className="w-4 h-4 rounded text-blue-500 bg-[#000d1a] border-slate-600 focus:ring-0 cursor-pointer"
+                className="w-4 h-4 rounded accent-[#0A2540] cursor-pointer"
               />
-            </div>
+            </label>
 
-            <div className="flex items-center justify-between p-3 rounded-xl bg-[#001428] border border-[#00264d]">
+            <label className="flex items-center justify-between p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer">
               <div>
-                <p className="text-xs font-bold text-white">High-Value Transaction Guards</p>
-                <p className="text-[11px] text-slate-400">Automated fraud prevention threshold</p>
+                <p className="text-xs font-semibold text-[#0A2540]">High-Value Transaction Guards</p>
+                <p className="text-[11px] text-[#64748B]">Automated protection monitoring threshold</p>
               </div>
               <input
                 type="checkbox"
                 checked={security2FA}
                 onChange={(e) => setSecurity2FA(e.target.checked)}
-                className="w-4 h-4 rounded text-blue-500 bg-[#000d1a] border-slate-600 focus:ring-0 cursor-pointer"
+                className="w-4 h-4 rounded accent-[#0A2540] cursor-pointer"
               />
-            </div>
+            </label>
           </div>
 
           <button
             type="submit"
             disabled={saving}
-            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold text-xs shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+            className="w-full py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
             <span>{saving ? 'Saving Preferences...' : 'Save Preferences'}</span>

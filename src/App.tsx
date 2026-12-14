@@ -273,10 +273,10 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#0b0d13] text-white flex flex-col items-center justify-center gap-4">
-        <BrandLogo variant="emblem" size="md" theme="dark" />
-        <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs font-mono text-slate-400 tracking-wider uppercase">
+      <div className="min-h-screen bg-[#F4F6F9] text-[#1E293B] flex flex-col items-center justify-center gap-4">
+        <BrandLogo variant="emblem" size="md" theme="light" />
+        <div className="w-7 h-7 border-2 border-[#0A2540] border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs font-semibold text-[#64748B] tracking-wider uppercase">
           Restoring Secure Session...
         </p>
       </div>
@@ -290,14 +290,14 @@ export default function App() {
   // Access Denied guard if an authenticated normal CUSTOMER attempts to visit /admin (preserves their session)
   if (isAdminRoute && currentUser && !canAccessAdmin) {
     return (
-      <div className="min-h-screen bg-[#050811] text-white flex flex-col items-center justify-center p-6">
-        <div className="max-w-md w-full bg-[#0b1120] border border-rose-500/30 rounded-3xl p-7 text-center space-y-4 shadow-2xl">
-          <div className="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 mx-auto flex items-center justify-center font-black text-lg">
+      <div className="min-h-screen bg-[#F4F6F9] text-[#1E293B] flex flex-col items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-[#E2E8F0] rounded-xl p-7 text-center space-y-4 shadow-sm">
+          <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 mx-auto flex items-center justify-center font-bold text-lg">
             403
           </div>
-          <h1 className="text-xl font-black text-white">Access Restricted</h1>
-          <p className="text-xs text-slate-300 leading-relaxed">
-            Your account (<span className="font-mono text-white">{currentUser.email}</span>) does not have permission to view this page. Your customer banking session has been preserved.
+          <h1 className="text-xl font-bold text-[#0A2540]">Access Restricted</h1>
+          <p className="text-xs text-[#475569] leading-relaxed">
+            Your account (<span className="font-mono text-[#0A2540] font-semibold">{currentUser.email}</span>) does not have permission to view this page. Your customer banking session has been preserved.
           </p>
           <div className="pt-2">
             <button
@@ -309,7 +309,7 @@ export default function App() {
                 setActiveTab('dashboard');
                 sessionStorage.setItem('aegis_active_tab', 'dashboard');
               }}
-              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#2176ff] via-[#4f46e5] to-[#7c3aed] text-white font-bold text-xs tracking-wide cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs tracking-wide cursor-pointer transition-colors"
             >
               Return to My Customer Dashboard
             </button>
@@ -349,7 +349,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0b0d13] font-sans antialiased text-slate-100 flex flex-col selection:bg-blue-600 selection:text-white">
+    <div className="min-h-screen bg-[#F4F6F9] font-sans antialiased text-[#1E293B] flex flex-col selection:bg-[#0052CC] selection:text-white">
       {/* Universal Header */}
       <Header
         currentUser={currentUser}
@@ -446,6 +446,7 @@ export default function App() {
             onOpenAbout={() => setAboutModalOpen(true)}
             onOpenSupport={() => setSupportModalOpen(true)}
             currentLang={currentLang}
+            settings={settings}
           />
         )}
       </main>

@@ -6,7 +6,6 @@ import {
   Mail,
   Globe,
   KeyRound,
-  Sparkles,
   ArrowRight,
   Eye,
   EyeOff,
@@ -66,13 +65,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [password, setPassword] = useState('');
 
   // Login Form State
-  const [loginIdentifier, setLoginIdentifier] = useState(''); // Email, Username, or 10-digit Account Number
-  const [loginSecret, setLoginSecret] = useState(''); // Account Password
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [loginSecret, setLoginSecret] = useState('');
 
   // Forgot Password State
   const [recoveryIdentifier, setRecoveryIdentifier] = useState('');
 
-  // Welcome Modal state upon successful registration (Do NOT auto-login; show permanent 10-digit account number)
+  // Welcome Modal state upon successful registration
   const [registeredUser, setRegisteredUser] = useState<UserProfile | null>(null);
   const [copiedAcc, setCopiedAcc] = useState(false);
 
@@ -128,13 +127,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         );
       } else {
         confetti({
-          particleCount: 80,
-          spread: 70,
+          particleCount: 70,
+          spread: 65,
           origin: { y: 0.6 }
         });
         setRegisteredUser(result.user);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setErrorMessage(
         formatFriendlyAuthError(err, 'An unexpected error occurred during registration. Please try again.')
       );
@@ -169,7 +168,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         onSuccess(result.user, result.adminRecord || null, result.role);
         onClose();
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setErrorMessage(formatFriendlyAuthError(err, 'Unable to sign in. Please verify your credentials and try again.'));
     } finally {
       setLoading(false);
@@ -198,7 +197,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       } else {
         setInfoMessage(res.message || 'Password recovery email dispatched.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setErrorMessage(formatFriendlyAuthError(err, 'Password recovery failed. Please try again later.'));
     } finally {
       setLoading(false);
@@ -227,7 +226,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         onSuccess(result.user, result.adminRecord || null, result.role);
         onClose();
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setErrorMessage(formatFriendlyAuthError(err, 'Unable to complete Google sign-in right now.'));
     } finally {
       setLoading(false);
@@ -236,108 +235,112 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   if (registeredUser) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-        <div className="relative w-full max-w-lg bg-[#131620] border border-white/10 rounded-3xl shadow-2xl p-6 sm:p-8 text-white text-center">
-          <div className="flex justify-center mb-3">
-            <BrandLogo variant="stacked" size="md" showTagline={false} />
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+        <div className="relative w-full max-w-lg bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B] text-center">
+          <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-center">
+            <BrandLogo variant="horizontal" size="md" theme="dark" />
           </div>
 
-          <div className="w-12 h-12 rounded-full bg-blue-500/20 text-blue-400 mx-auto flex items-center justify-center mb-3 border border-blue-400/40">
-            <Sparkles className="w-6 h-6 animate-pulse" />
+          <div className="p-6 sm:p-8">
+            <div className="w-12 h-12 rounded-full bg-[#ECFDF5] text-[#047857] mx-auto flex items-center justify-center mb-3 border border-[#A7F3D0]">
+              <CheckCircle2 className="w-6 h-6" />
+            </div>
+
+            <span className="px-3 py-1 rounded text-[11px] font-semibold uppercase tracking-wider bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]">
+              Account Issued
+            </span>
+
+            <h3 className="text-2xl font-bold text-[#0A2540] mt-3">
+              Welcome to Aegis Online Bank
+            </h3>
+
+            <p className="text-sm text-[#475569] mt-2 leading-relaxed">
+              Thank you, <strong className="text-[#0A2540]">{registeredUser.fullName} {registeredUser.surname}</strong>. Your Premier Checking account is active. Please record your 10-digit account number below for sign-in and settlements.
+            </p>
+
+            <div className="my-6 p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-left">
+              <div className="flex items-center justify-between text-[11px] text-[#64748B] font-semibold uppercase tracking-wider mb-1.5">
+                <span>10-Digit Account Number</span>
+                <span className="text-[#047857]">Active</span>
+              </div>
+
+              <div className="flex items-center justify-between bg-white px-3.5 py-3 rounded-lg border border-[#CBD5E1] gap-2">
+                <span className="font-mono text-xl sm:text-2xl font-bold tracking-widest text-[#0A2540] tabular-nums">
+                  {registeredUser.accountNumber}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => copyAccountNumber(registeredUser.accountNumber)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0A2540] hover:bg-[#13385D] text-white text-xs font-semibold transition-colors shrink-0 cursor-pointer"
+                >
+                  {copiedAcc ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedAcc ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+
+              <div className="mt-3.5 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs text-[#475569]">
+                <div>
+                  <span className="text-[#64748B] block text-[11px]">Account Tier</span>
+                  <span className="font-semibold text-[#0A2540]">{registeredUser.tier}</span>
+                </div>
+                <div>
+                  <span className="text-[#64748B] block text-[11px]">Opening Balance</span>
+                  <span className="font-semibold text-[#0A2540] tabular-nums">$0.00 USD</span>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <span className="text-[#64748B] block text-[11px]">User ID</span>
+                  <span className="font-mono font-medium text-[#0A2540]">
+                    {registeredUser.username || registeredUser.email.split('@')[0]}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                const acc = registeredUser.accountNumber;
+                setRegisteredUser(null);
+                setMode('login');
+                setLoginIdentifier(acc);
+                setInfoMessage(`Account ${acc} is active. Sign in with your account password to continue.`);
+              }}
+              className="w-full py-3 px-6 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <span>Proceed to Sign In</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
           </div>
-
-          <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-950 text-blue-300 border border-blue-800">
-            Permanent Account Created
-          </span>
-
-          <h3 className="text-2xl font-black text-white mt-3">
-            Welcome to Aegis Online Bank!
-          </h3>
-
-          <p className="text-sm text-slate-300 mt-2 leading-relaxed">
-            Welcome, <strong className="text-white">{registeredUser.fullName} {registeredUser.surname}</strong>. Thanks for banking with us! Your account is now active. Please save your unique 10-digit account number below, as you will need it to sign in.
-          </p>
-
-          <div className="my-6 p-4 rounded-2xl bg-[#0F223D] border border-blue-500/30 shadow-inner text-left">
-            <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
-              <span>YOUR UNIQUE 10-DIGIT ACCOUNT NUMBER</span>
-              <span className="text-emerald-400 font-semibold">• Active</span>
-            </div>
-
-            <div className="flex items-center justify-between bg-[#0A192F] px-3.5 sm:px-4 py-3 rounded-xl border border-blue-500/40 gap-2">
-              <span className="font-mono text-xl sm:text-2xl font-black tracking-widest text-blue-400">
-                {registeredUser.accountNumber}
-              </span>
-              <button
-                type="button"
-                onClick={() => copyAccountNumber(registeredUser.accountNumber)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors shrink-0"
-              >
-                {copiedAcc ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedAcc ? 'Copied' : 'Copy'}</span>
-              </button>
-            </div>
-
-            <div className="mt-3.5 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs text-slate-300">
-              <div>
-                <span className="text-slate-400 block text-[11px]">Account Tier</span>
-                <span className="font-semibold text-blue-300">{registeredUser.tier}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[11px]">Opening Balance</span>
-                <span className="font-semibold text-slate-200">$0.00 USD</span>
-              </div>
-              <div className="col-span-2 sm:col-span-1">
-                <span className="text-slate-400 block text-[11px]">Username</span>
-                <span className="font-mono font-medium text-white">@{registeredUser.username || registeredUser.email.split('@')[0]}</span>
-              </div>
-            </div>
-          </div>
-
-          <button
-            onClick={() => {
-              const acc = registeredUser.accountNumber;
-              setRegisteredUser(null);
-              setMode('login');
-              setLoginIdentifier(acc);
-              setInfoMessage(`Account ${acc} is active! Sign in with your account password to continue.`);
-            }}
-            className="w-full py-3.5 px-6 rounded-full bg-gradient-to-r from-[#2176ff] via-[#4f46e5] to-[#7c3aed] hover:opacity-95 text-white font-bold text-sm tracking-wide shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
-          >
-            <span>Proceed to Login Page</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-[#131620] border border-white/15 rounded-3xl shadow-2xl overflow-hidden text-white">
-        {/* Header with Brand Logo */}
-        <div className="px-6 pt-5 pb-4 border-b border-white/[0.08] flex items-center justify-between bg-[#0d0f17]">
-          <div className="flex items-center gap-3">
-            <BrandLogo variant="horizontal" size="md" />
-          </div>
-
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+      <div className="relative w-full max-w-md bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B]">
+        {/* Corporate Navy Header */}
+        <div className="px-6 py-4 flex items-center justify-between bg-[#0A2540] text-white">
+          <BrandLogo variant="horizontal" size="md" theme="dark" />
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Close modal"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Tab switch buttons */}
-        <div className="flex border-b border-white/[0.08] bg-[#0b0d13]">
+        {/* Tab Switch Bar */}
+        <div className="flex border-b border-[#E2E8F0] bg-[#F8FAFC]">
           <button
             type="button"
             onClick={() => { setMode('login'); setErrorMessage(''); setInfoMessage(''); }}
-            className={`flex-1 py-3 text-xs font-bold text-center tracking-wide transition-all border-b-2 cursor-pointer ${
+            className={`flex-1 py-3 text-xs font-semibold text-center tracking-wide transition-all border-b-2 cursor-pointer ${
               mode === 'login'
-                ? 'text-blue-400 border-blue-500 bg-[#131620]'
-                : 'text-slate-400 border-transparent hover:text-slate-200'
+                ? 'text-[#0A2540] border-[#0A2540] bg-white'
+                : 'text-[#64748B] border-transparent hover:text-[#0A2540]'
             }`}
           >
             Sign In
@@ -345,10 +348,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="button"
             onClick={() => { setMode('register'); setErrorMessage(''); setInfoMessage(''); }}
-            className={`flex-1 py-3 text-xs font-bold text-center tracking-wide transition-all border-b-2 cursor-pointer ${
+            className={`flex-1 py-3 text-xs font-semibold text-center tracking-wide transition-all border-b-2 cursor-pointer ${
               mode === 'register'
-                ? 'text-blue-400 border-blue-500 bg-[#131620]'
-                : 'text-slate-400 border-transparent hover:text-slate-200'
+                ? 'text-[#0A2540] border-[#0A2540] bg-white'
+                : 'text-[#64748B] border-transparent hover:text-[#0A2540]'
             }`}
           >
             Create Account
@@ -356,10 +359,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="button"
             onClick={() => { setMode('forgot'); setErrorMessage(''); setInfoMessage(''); }}
-            className={`py-3 px-3 text-xs font-semibold text-center tracking-wide transition-all border-b-2 cursor-pointer ${
+            className={`py-3 px-4 text-xs font-semibold text-center tracking-wide transition-all border-b-2 cursor-pointer ${
               mode === 'forgot'
-                ? 'text-blue-400 border-blue-500 bg-[#131620]'
-                : 'text-slate-400 border-transparent hover:text-slate-200'
+                ? 'text-[#0A2540] border-[#0A2540] bg-white'
+                : 'text-[#64748B] border-transparent hover:text-[#0A2540]'
             }`}
           >
             Recovery
@@ -368,15 +371,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         <div className="p-6 max-h-[80vh] overflow-y-auto">
           {errorMessage && (
-            <div className="mb-4 p-3 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-200 text-xs flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <span>{errorMessage}</span>
             </div>
           )}
 
           {infoMessage && (
-            <div className="mb-4 p-3 rounded-xl bg-blue-950/70 border border-blue-700 text-blue-200 text-xs flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+            <div className="mb-4 p-3 rounded-lg bg-blue-50 border border-blue-200 text-[#0A2540] text-xs flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#0052CC] shrink-0 mt-0.5" />
               <span>{infoMessage}</span>
             </div>
           )}
@@ -384,17 +387,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'login' && (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">
                   Email, Username, or 10-Digit Account Number
                 </label>
                 <div className="relative">
-                  <User className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
+                  <User className="absolute left-3 top-3 w-4 h-4 text-[#64748B]" />
                   <input
                     type="text"
                     value={loginIdentifier}
                     onChange={(e) => setLoginIdentifier(e.target.value)}
                     placeholder="e.g. name@example.com, username, or 4829103847"
-                    className="w-full bg-[#0F223D] border border-[#1E293B] rounded-xl pl-9 pr-3 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 transition-colors"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg pl-9 pr-3 py-2.5 text-sm text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white transition-colors"
                     required
                   />
                 </div>
@@ -402,31 +405,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-300">
+                  <label className="block text-xs font-semibold text-[#1E293B]">
                     Account Password
                   </label>
                   <button
                     type="button"
                     onClick={() => { setMode('forgot'); setErrorMessage(''); setInfoMessage(''); }}
-                    className="text-[11px] text-blue-400 hover:text-blue-300 hover:underline"
+                    className="text-[11px] font-medium text-[#0052CC] hover:underline cursor-pointer"
                   >
                     Forgot Password?
                   </button>
                 </div>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
+                  <Lock className="absolute left-3 top-3 w-4 h-4 text-[#64748B]" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={loginSecret}
                     onChange={(e) => setLoginSecret(e.target.value)}
                     placeholder="Enter your account password"
-                    className="w-full bg-[#0F223D] border border-[#1E293B] rounded-xl pl-9 pr-10 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 transition-colors"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg pl-9 pr-10 py-2.5 text-sm text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white transition-colors"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-3 text-slate-400 hover:text-white"
+                    className="absolute right-3 top-3 text-[#64748B] hover:text-[#0A2540] cursor-pointer"
+                    aria-label="Toggle password visibility"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -436,25 +440,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 py-3 px-4 rounded-full bg-gradient-to-r from-[#2176ff] via-[#4f46e5] to-[#7c3aed] hover:opacity-95 text-white font-bold text-sm shadow-md shadow-blue-600/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
+                className="w-full mt-2 py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
               >
-                {loading ? 'Authenticating...' : 'Sign In to My Account'}
+                <span>{loading ? 'Authenticating...' : 'Sign In to My Account'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
               <div className="relative flex items-center py-1">
-                <div className="flex-grow border-t border-white/10" />
-                <span className="shrink mx-3 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                <div className="flex-grow border-t border-[#E2E8F0]" />
+                <span className="shrink mx-3 text-[10px] uppercase tracking-wider text-[#64748B] font-semibold">
                   Or Single Sign-On
                 </span>
-                <div className="flex-grow border-t border-white/10" />
+                <div className="flex-grow border-t border-[#E2E8F0]" />
               </div>
 
               <button
                 type="button"
                 disabled={loading}
                 onClick={handleGoogleSignIn}
-                className="w-full py-2.5 px-4 rounded-full bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs shadow flex items-center justify-center gap-2.5 transition-all disabled:opacity-50 cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#1E293B] font-semibold text-xs flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
@@ -471,147 +475,148 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <form onSubmit={handleRegister} className="space-y-3.5">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    First Name <span className="text-blue-400">*</span>
+                  <label className="block text-xs font-semibold text-[#1E293B] mb-1">
+                    First Name <span className="text-[#0052CC]">*</span>
                   </label>
                   <input
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="e.g. Robert"
-                    className="w-full bg-[#0F223D] border border-[#1E293B] rounded-xl px-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Surname <span className="text-blue-400">*</span>
+                  <label className="block text-xs font-semibold text-[#1E293B] mb-1">
+                    Surname <span className="text-[#0052CC]">*</span>
                   </label>
                   <input
                     type="text"
                     value={surname}
                     onChange={(e) => setSurname(e.target.value)}
                     placeholder="e.g. Jenkins"
-                    className="w-full bg-[#0F223D] border border-[#1E293B] rounded-xl px-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">
                   Username
                 </label>
                 <div className="relative">
-                  <AtSign className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                  <AtSign className="absolute left-3 top-2.5 w-3.5 h-3.5 text-[#64748B]" />
                   <input
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_.-]/g, ''))}
                     placeholder="e.g. username"
-                    className="w-full bg-[#0F223D] border border-[#1E293B] rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg pl-8 pr-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Email Address <span className="text-blue-400">*</span>
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">
+                  Email Address <span className="text-[#0052CC]">*</span>
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                  <Mail className="absolute left-3 top-2.5 w-4 h-4 text-[#64748B]" />
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@example.com"
-                    className="w-full bg-[#0F223D] border border-[#1E293B] rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg pl-9 pr-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1 flex items-center justify-between">
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-blue-400" />
-                    <span>Country <span className="text-blue-400">*</span></span>
+                    <Globe className="w-3.5 h-3.5 text-[#0052CC]" />
+                    <span>Country <span className="text-[#0052CC]">*</span></span>
                   </span>
-                  <span className="text-[10px] text-slate-400">30+ Countries Supported</span>
+                  <span className="text-[10px] text-[#64748B]">30+ Countries Supported</span>
                 </label>
                 <div className="relative">
                   <select
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
-                    className="w-full bg-[#0F223D] border border-[#1E293B] rounded-xl px-3.5 py-2.5 text-xs text-white appearance-none cursor-pointer focus:outline-none focus:border-blue-500 pr-9"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3.5 py-2.5 text-xs text-[#1E293B] appearance-none cursor-pointer focus:outline-none focus:border-[#0052CC] focus:bg-white pr-9"
                     required
                   >
-                    {SUPPORTED_COUNTRIES.map(c => (
-                      <option key={c.code} value={c.name} className="bg-[#0A192F] text-white">
+                    {SUPPORTED_COUNTRIES.map((c) => (
+                      <option key={c.code} value={c.name} className="bg-white text-[#1E293B]">
                         {c.flag} {c.name} ({c.currency})
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="absolute right-3 top-3 w-4 h-4 text-slate-400 pointer-events-none" />
+                  <ChevronDown className="absolute right-3 top-3 w-4 h-4 text-[#64748B] pointer-events-none" />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Secure Transaction PIN (4 Digits) <span className="text-blue-400">*</span>
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">
+                  Secure Transaction PIN (4 Digits) <span className="text-[#0052CC]">*</span>
                 </label>
                 <div className="relative">
-                  <KeyRound className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                  <KeyRound className="absolute left-3 top-2.5 w-4 h-4 text-[#64748B]" />
                   <input
                     type="password"
                     maxLength={4}
                     value={pin}
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
                     placeholder="e.g. 4819"
-                    className="w-full bg-[#0F223D] border border-[#1E293B] rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-400 font-mono tracking-widest focus:outline-none focus:border-blue-500"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg pl-9 pr-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] font-mono tracking-widest focus:outline-none focus:border-[#0052CC] focus:bg-white"
                     required
                   />
                 </div>
-                <p className="text-[10px] text-slate-400 mt-0.5">Used to authorize withdrawals and card controls.</p>
+                <p className="text-[10px] text-[#64748B] mt-0.5">Used to authorize withdrawals and card controls.</p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Password <span className="text-blue-400">*</span>
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">
+                  Password <span className="text-[#0052CC]">*</span>
                 </label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                  <Lock className="absolute left-3 top-2.5 w-4 h-4 text-[#64748B]" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Letters, numbers, and special character"
-                    className="w-full bg-[#0F223D] border border-[#1E293B] rounded-xl pl-9 pr-10 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg pl-9 pr-10 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-2.5 text-slate-400 hover:text-white"
+                    className="absolute right-3 top-2.5 text-[#64748B] hover:text-[#0A2540] cursor-pointer"
+                    aria-label="Toggle password visibility"
                   >
                     {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
                 </div>
 
-                <div className="mt-2 p-2.5 rounded-xl bg-[#071324] border border-[#1E293B] space-y-1 text-[10px]">
-                  <p className="font-semibold text-slate-400">Password Requirements:</p>
+                <div className="mt-2 p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1 text-[10px]">
+                  <p className="font-semibold text-[#475569]">Password Requirements:</p>
                   <div className="grid grid-cols-2 gap-1">
-                    <span className={`flex items-center gap-1 ${hasLetters ? 'text-emerald-400' : 'text-slate-400'}`}>
+                    <span className={`flex items-center gap-1 ${hasLetters ? 'text-[#047857] font-medium' : 'text-[#64748B]'}`}>
                       <CheckCircle2 className="w-3 h-3" /> Letters (a-z, A-Z)
                     </span>
-                    <span className={`flex items-center gap-1 ${hasNumbers ? 'text-emerald-400' : 'text-slate-400'}`}>
+                    <span className={`flex items-center gap-1 ${hasNumbers ? 'text-[#047857] font-medium' : 'text-[#64748B]'}`}>
                       <CheckCircle2 className="w-3 h-3" /> Numbers (0-9)
                     </span>
-                    <span className={`flex items-center gap-1 ${hasSpecial ? 'text-emerald-400' : 'text-slate-400'}`}>
+                    <span className={`flex items-center gap-1 ${hasSpecial ? 'text-[#047857] font-medium' : 'text-[#64748B]'}`}>
                       <CheckCircle2 className="w-3 h-3" /> Special character
                     </span>
-                    <span className={`flex items-center gap-1 ${password.length >= 8 ? 'text-emerald-400' : 'text-slate-400'}`}>
+                    <span className={`flex items-center gap-1 ${password.length >= 8 ? 'text-[#047857] font-medium' : 'text-[#64748B]'}`}>
                       <CheckCircle2 className="w-3 h-3" /> At least 8 characters
                     </span>
                   </div>
@@ -621,9 +626,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 disabled={loading || !isPasswordValid || pin.length !== 4}
-                className="w-full mt-3 py-3 px-4 rounded-full bg-gradient-to-r from-[#2176ff] via-[#4f46e5] to-[#7c3aed] hover:opacity-95 text-white font-bold text-sm shadow-md shadow-blue-600/25 flex items-center justify-center gap-2 transition-all disabled:opacity-40 cursor-pointer"
+                className="w-full mt-3 py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
               >
-                {loading ? 'Creating Permanent Account...' : 'Complete Registration'}
+                <span>{loading ? 'Creating Permanent Account...' : 'Complete Registration'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
@@ -631,22 +636,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {mode === 'forgot' && (
             <form onSubmit={handleForgotPassword} className="space-y-4">
-              <div className="text-xs text-slate-300">
-                <p>Enter your registered email address, username, or 10-digit account number. We will dispatch a secure password reset link to your registered email.</p>
-              </div>
+              <p className="text-xs text-[#475569] leading-relaxed">
+                Enter your registered email address, username, or 10-digit account number. We will dispatch a password reset link to your registered email.
+              </p>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">
                   Email, Username, or 10-Digit Account Number
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
+                  <Mail className="absolute left-3 top-3 w-4 h-4 text-[#64748B]" />
                   <input
                     type="text"
                     value={recoveryIdentifier}
                     onChange={(e) => setRecoveryIdentifier(e.target.value)}
                     placeholder="e.g. 4829103847 or user@example.com"
-                    className="w-full bg-[#0F223D] border border-[#1E293B] rounded-xl pl-9 pr-3 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 transition-colors"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg pl-9 pr-3 py-2.5 text-sm text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white transition-colors"
                     required
                   />
                 </div>
@@ -655,9 +660,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 text-white font-bold text-sm shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
               >
-                {loading ? 'Sending Reset Link...' : 'Send Password Reset Email'}
+                <span>{loading ? 'Sending Reset Link...' : 'Send Password Reset Email'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
@@ -665,7 +670,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setMode('login')}
-                  className="text-xs text-blue-400 hover:text-blue-300 hover:underline flex items-center justify-center gap-1 mx-auto"
+                  className="text-xs font-medium text-[#0052CC] hover:underline flex items-center justify-center gap-1 mx-auto cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Sign In</span>

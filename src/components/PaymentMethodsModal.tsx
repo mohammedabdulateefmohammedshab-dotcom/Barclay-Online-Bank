@@ -40,7 +40,6 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
   const [activeTab, setActiveTab] = useState<'banking' | 'cards' | 'gateways'>('banking');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  // Saved Banking & Payout Profile
   const [bankAccountName, setBankAccountName] = useState(`${currentUser.fullName} ${currentUser.surname}`);
   const [bankAccountNumber, setBankAccountNumber] = useState(currentUser.accountNumber);
   const [bankName, setBankName] = useState('');
@@ -51,7 +50,6 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
   const [usdtPayoutAddress, setUsdtPayoutAddress] = useState('');
   const [tokenizedCards, setTokenizedCards] = useState<CardTokenSummary[]>([]);
 
-  // Tokenized Card Form (PCI Safe — Last 4 + Expiry + Holder Name ONLY; zero CVV or raw 16-digit PAN)
   const [cardBrand, setCardBrand] = useState<'Visa' | 'Mastercard' | 'Amex' | 'Other'>('Visa');
   const [cardLast4, setCardLast4] = useState('');
   const [expiryMonth, setExpiryMonth] = useState('11');
@@ -108,7 +106,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
         tokenizedCards: cardsOverride ?? tokenizedCards
       });
       if (res.success) {
-        setFeedback({ type: 'success', text: 'Account updated successfully.' });
+        setFeedback({ type: 'success', text: 'Banking details updated successfully.' });
       } else {
         setFeedback({ type: 'error', text: res.error || 'Unable to complete your request.' });
       }
@@ -149,44 +147,46 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200 font-sans">
-      <div className="relative w-full max-w-lg bg-[#001020] border border-blue-500/40 rounded-3xl shadow-2xl overflow-hidden text-white">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm font-sans">
+      <div className="relative w-full max-w-lg bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B]">
         {/* Header */}
-        <div className="p-6 bg-[#000d1a] border-b border-[#002447] flex items-center justify-between">
+        <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
-              <CreditCard className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-lg bg-[#0052CC] flex items-center justify-center text-white">
+              <CreditCard className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-black text-white">Banking & Payment Information</h3>
-              <p className="text-xs text-slate-400">Saved payout banks, wallets & tokenized card summaries</p>
+              <h3 className="text-sm sm:text-base font-bold text-white">Banking &amp; Payment Information</h3>
+              <p className="text-[11px] text-slate-300">Saved payout banks, settlement addresses &amp; linked cards</p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#001e3d] transition-colors"
+            className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Subtabs */}
-        <div className="flex border-b border-[#002447] bg-[#000d1a]">
+        <div className="flex border-b border-[#E2E8F0] bg-[#F8FAFC]">
           <button
             type="button"
             onClick={() => { setActiveTab('banking'); setFeedback(null); }}
-            className={`flex-1 py-2.5 text-xs font-bold border-b-2 transition-colors ${
-              activeTab === 'banking' ? 'border-cyan-400 text-cyan-400 bg-[#001428]' : 'border-transparent text-slate-400 hover:text-white'
+            className={`flex-1 py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'banking' ? 'border-[#0A2540] text-[#0A2540] bg-white' : 'border-transparent text-[#64748B] hover:text-[#0A2540]'
             }`}
           >
-            Bank & Wallets
+            Bank &amp; Wallets
           </button>
           <button
             type="button"
             onClick={() => { setActiveTab('cards'); setFeedback(null); }}
-            className={`flex-1 py-2.5 text-xs font-bold border-b-2 transition-colors ${
-              activeTab === 'cards' ? 'border-cyan-400 text-cyan-400 bg-[#001428]' : 'border-transparent text-slate-400 hover:text-white'
+            className={`flex-1 py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'cards' ? 'border-[#0A2540] text-[#0A2540] bg-white' : 'border-transparent text-[#64748B] hover:text-[#0A2540]'
             }`}
           >
             Saved Cards ({tokenizedCards.length})
@@ -194,28 +194,27 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
           <button
             type="button"
             onClick={() => { setActiveTab('gateways'); setFeedback(null); }}
-            className={`flex-1 py-2.5 text-xs font-bold border-b-2 transition-colors ${
-              activeTab === 'gateways' ? 'border-cyan-400 text-cyan-400 bg-[#001428]' : 'border-transparent text-slate-400 hover:text-white'
+            className={`flex-1 py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'gateways' ? 'border-[#0A2540] text-[#0A2540] bg-white' : 'border-transparent text-[#64748B] hover:text-[#0A2540]'
             }`}
           >
             Deposit Channels
           </button>
         </div>
 
-        {/* Content */}
         <div className="p-6 space-y-4 max-h-[72vh] overflow-y-auto">
           {feedback && (
             <div
-              className={`p-3 rounded-xl text-xs flex items-center gap-2 border ${
+              className={`p-3 rounded-lg text-xs flex items-center gap-2 border ${
                 feedback.type === 'success'
-                  ? 'bg-emerald-950/70 border-emerald-700 text-emerald-200'
-                  : 'bg-rose-950/70 border-rose-700 text-rose-200'
+                  ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
               }`}
             >
               {feedback.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#047857] shrink-0" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               )}
               <span>{feedback.text}</span>
             </div>
@@ -231,23 +230,23 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Bank Account Holder Name</label>
+                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Bank Account Holder Name</label>
                   <input
                     type="text"
                     value={bankAccountName}
                     onChange={(e) => setBankAccountName(e.target.value)}
-                    className="w-full bg-[#001428] border border-[#002f5e] rounded-xl px-3 py-2 text-white"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B]"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Beneficiary Bank Name</label>
+                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Beneficiary Bank Name</label>
                   <input
                     type="text"
                     value={bankName}
                     onChange={(e) => setBankName(e.target.value)}
                     placeholder="e.g. Barclays Bank"
-                    className="w-full bg-[#001428] border border-[#002f5e] rounded-xl px-3 py-2 text-white placeholder-slate-500"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B] placeholder-[#94A3B8]"
                     required
                   />
                 </div>
@@ -255,23 +254,23 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Bank Account Number / IBAN</label>
+                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Bank Account Number / IBAN</label>
                   <input
                     type="text"
                     value={bankAccountNumber}
                     onChange={(e) => setBankAccountNumber(e.target.value)}
-                    className="w-full bg-[#001428] border border-[#002f5e] rounded-xl px-3 py-2 text-white font-mono"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B] font-mono"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">SWIFT / BIC Code</label>
+                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">SWIFT / BIC Code</label>
                   <input
                     type="text"
                     value={swiftBicCode}
                     onChange={(e) => setSwiftBicCode(e.target.value.toUpperCase())}
                     placeholder="e.g. BARCGB22"
-                    className="w-full bg-[#001428] border border-[#002f5e] rounded-xl px-3 py-2 text-white font-mono placeholder-slate-500"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B] font-mono placeholder-[#94A3B8]"
                     required
                   />
                 </div>
@@ -279,56 +278,56 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Bank Country</label>
+                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Bank Country</label>
                   <input
                     type="text"
                     value={bankCountry}
                     onChange={(e) => setBankCountry(e.target.value)}
-                    className="w-full bg-[#001428] border border-[#002f5e] rounded-xl px-3 py-2 text-white"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B]"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">Preferred Method</label>
+                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Preferred Method</label>
                   <select
                     value={preferredMethod}
                     onChange={(e) => setPreferredMethod(e.target.value as PaymentMethod)}
-                    className="w-full bg-[#001428] border border-[#002f5e] rounded-xl px-3 py-2 text-white"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B]"
                   >
                     <option value="Bank_Wire">Bank Wire / ACH</option>
                     <option value="BTC">Bitcoin (BTC)</option>
                     <option value="USDT_ERC20">Tether USDT (ERC-20)</option>
-                    <option value="Card_Token">Tokenized Card</option>
+                    <option value="Card_Token">Saved Card Reference</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-300 mb-1">Personal BTC Payout Wallet (Optional)</label>
+                <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Personal BTC Payout Wallet (Optional)</label>
                 <input
                   type="text"
                   value={btcPayoutAddress}
                   onChange={(e) => setBtcPayoutAddress(e.target.value)}
                   placeholder="bc1q..."
-                  className="w-full bg-[#001428] border border-[#002f5e] rounded-xl px-3 py-2 text-white font-mono"
+                  className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B] font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-300 mb-1">Personal USDT ERC-20 Wallet (Optional)</label>
+                <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Personal USDT ERC-20 Wallet (Optional)</label>
                 <input
                   type="text"
                   value={usdtPayoutAddress}
                   onChange={(e) => setUsdtPayoutAddress(e.target.value)}
                   placeholder="0x..."
-                  className="w-full bg-[#001428] border border-[#002f5e] rounded-xl px-3 py-2 text-white font-mono"
+                  className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B] font-mono"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                className="w-full py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <Save className="w-4 h-4" />
                 <span>{saving ? 'Saving changes...' : 'Save Banking & Payout Details'}</span>
@@ -338,25 +337,25 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
 
           {activeTab === 'cards' && (
             <div className="space-y-4">
-              <div className="p-3 rounded-xl bg-blue-950/50 border border-blue-800/60 text-[11px] text-blue-200 flex items-start gap-2">
-                <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+              <div className="p-3 rounded-lg bg-[#E6F0FA] border border-[#BFDBFE] text-[11px] text-[#0A2540] flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#0052CC] shrink-0 mt-0.5" />
                 <span>
                   Card Summary Storage: Only card brand, masked last 4 digits, and expiration are saved. Full 16-digit card numbers and security codes (CVV) are never collected or stored.
                 </span>
               </div>
 
-              <form onSubmit={handleAddTokenizedCard} className="p-4 rounded-2xl bg-[#001428] border border-[#00284d] space-y-3 text-xs">
-                <h4 className="font-bold text-white flex items-center gap-1.5">
-                  <Plus className="w-4 h-4 text-cyan-400" />
-                  <span>Add Tokenized Card Summary</span>
+              <form onSubmit={handleAddTokenizedCard} className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3 text-xs">
+                <h4 className="font-bold text-[#0A2540] flex items-center gap-1.5">
+                  <Plus className="w-4 h-4 text-[#0052CC]" />
+                  <span>Add Card Summary</span>
                 </h4>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[10px] text-slate-400 mb-1">Card Network</label>
+                    <label className="block text-[11px] text-[#475569] font-medium mb-1">Card Network</label>
                     <select
                       value={cardBrand}
-                      onChange={(e) => setCardBrand(e.target.value as any)}
-                      className="w-full bg-[#000d1a] border border-[#002f5e] rounded-lg px-2.5 py-1.5 text-white"
+                      onChange={(e) => setCardBrand(e.target.value as 'Visa' | 'Mastercard' | 'Amex' | 'Other')}
+                      className="w-full bg-white border border-[#CBD5E1] rounded-lg px-2.5 py-1.5 text-[#1E293B]"
                     >
                       <option value="Visa">Visa</option>
                       <option value="Mastercard">Mastercard</option>
@@ -365,48 +364,48 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400 mb-1">Last 4 Digits Only *</label>
+                    <label className="block text-[11px] text-[#475569] font-medium mb-1">Last 4 Digits Only *</label>
                     <input
                       type="text"
                       maxLength={4}
                       value={cardLast4}
                       onChange={(e) => setCardLast4(e.target.value.replace(/\D/g, ''))}
                       placeholder="4242"
-                      className="w-full bg-[#000d1a] border border-[#002f5e] rounded-lg px-2.5 py-1.5 text-white font-mono"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-lg px-2.5 py-1.5 text-[#1E293B] font-mono"
                       required
                     />
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-2.5">
                   <div>
-                    <label className="block text-[10px] text-slate-400 mb-1">Exp Month</label>
+                    <label className="block text-[11px] text-[#475569] font-medium mb-1">Exp Month</label>
                     <input
                       type="text"
                       maxLength={2}
                       value={expiryMonth}
                       onChange={(e) => setExpiryMonth(e.target.value.replace(/\D/g, ''))}
-                      className="w-full bg-[#000d1a] border border-[#002f5e] rounded-lg px-2.5 py-1.5 text-white font-mono"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-lg px-2.5 py-1.5 text-[#1E293B] font-mono"
                       required
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400 mb-1">Exp Year</label>
+                    <label className="block text-[11px] text-[#475569] font-medium mb-1">Exp Year</label>
                     <input
                       type="text"
                       maxLength={4}
                       value={expiryYear}
                       onChange={(e) => setExpiryYear(e.target.value.replace(/\D/g, ''))}
-                      className="w-full bg-[#000d1a] border border-[#002f5e] rounded-lg px-2.5 py-1.5 text-white font-mono"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-lg px-2.5 py-1.5 text-[#1E293B] font-mono"
                       required
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-400 mb-1">Holder Name</label>
+                    <label className="block text-[11px] text-[#475569] font-medium mb-1">Holder Name</label>
                     <input
                       type="text"
                       value={cardHolderName}
                       onChange={(e) => setCardHolderName(e.target.value)}
-                      className="w-full bg-[#000d1a] border border-[#002f5e] rounded-lg px-2.5 py-1.5 text-white"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-lg px-2.5 py-1.5 text-[#1E293B]"
                       required
                     />
                   </div>
@@ -414,33 +413,33 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs"
+                  className="w-full py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs cursor-pointer"
                 >
-                  Save Tokenized Card Reference
+                  Save Card Summary
                 </button>
               </form>
 
               <div className="space-y-2">
                 {tokenizedCards.length === 0 ? (
-                  <p className="text-center text-xs text-slate-400 py-4">No tokenized payment cards added yet.</p>
+                  <p className="text-center text-xs text-[#64748B] py-4">No saved card summaries yet.</p>
                 ) : (
                   tokenizedCards.map((c) => (
                     <div
                       key={c.id}
-                      className="p-3 rounded-xl bg-[#001428] border border-[#00284d] flex items-center justify-between text-xs"
+                      className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between text-xs"
                     >
                       <div>
-                        <p className="font-bold text-white">
-                          {c.brand} •••• {c.last4}
+                        <p className="font-bold text-[#0A2540]">
+                          {c.brand} &bull;&bull;&bull;&bull; {c.last4}
                         </p>
-                        <p className="text-[11px] text-slate-400 font-mono">
-                          Exp: {c.expiryMonth}/{c.expiryYear} • {c.holderName}
+                        <p className="text-[11px] text-[#64748B] font-mono">
+                          Exp: {c.expiryMonth}/{c.expiryYear} &middot; {c.holderName}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleRemoveCard(c.id)}
-                        className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-950/60"
+                        className="p-1.5 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
                         title="Remove card reference"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -455,45 +454,47 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
           {activeTab === 'gateways' && (
             <div className="space-y-4">
               <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Coins className="w-4 h-4 text-amber-400" />
-                  <span>Deposit Wallet Addresses</span>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#64748B] flex items-center gap-1.5">
+                  <Coins className="w-4 h-4 text-[#0052CC]" />
+                  <span>Settlement Addresses</span>
                 </h4>
 
-                <div className="p-3.5 rounded-xl bg-[#001428] border border-[#00284d] space-y-1.5">
+                <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-amber-400">Bitcoin Network (BTC)</span>
-                    <span className="text-[10px] text-emerald-400 font-mono">Active</span>
+                    <span className="font-bold text-[#0A2540]">Bitcoin Network (BTC)</span>
+                    <span className="text-[10px] text-[#047857] font-semibold">Active</span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono text-xs text-slate-300 truncate bg-[#000d1a] p-2 rounded-lg flex-1 border border-[#001f3d]">
+                    <p className="font-mono text-xs text-[#1E293B] truncate bg-white p-2 rounded flex-1 border border-[#CBD5E1]">
                       {settings.btcAddress}
                     </p>
                     <button
+                      type="button"
                       onClick={() => handleCopy(settings.btcAddress, 'btc')}
-                      className="p-2 rounded-lg bg-[#001f3d] hover:bg-[#002f5c] text-cyan-300"
+                      className="p-2 rounded bg-white hover:bg-[#EEF2F6] border border-[#CBD5E1] text-[#0A2540] cursor-pointer"
                     >
-                      {copiedKey === 'btc' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                      {copiedKey === 'btc' ? <Check className="w-4 h-4 text-[#047857]" /> : <Copy className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-[#001428] border border-[#00284d] space-y-1.5">
+                <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-cyan-400">Tether USDT</span>
-                    <span className="text-[10px] text-emerald-400 font-mono">
+                    <span className="font-bold text-[#0A2540]">Tether USDT</span>
+                    <span className="text-[10px] text-[#047857] font-semibold">
                       {settings.networkLabel || 'Ethereum (ERC-20)'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono text-xs text-slate-300 truncate bg-[#000d1a] p-2 rounded-lg flex-1 border border-[#001f3d]">
+                    <p className="font-mono text-xs text-[#1E293B] truncate bg-white p-2 rounded flex-1 border border-[#CBD5E1]">
                       {settings.usdtAddress}
                     </p>
                     <button
+                      type="button"
                       onClick={() => handleCopy(settings.usdtAddress, 'usdt')}
-                      className="p-2 rounded-lg bg-[#001f3d] hover:bg-[#002f5c] text-cyan-300"
+                      className="p-2 rounded bg-white hover:bg-[#EEF2F6] border border-[#CBD5E1] text-[#0A2540] cursor-pointer"
                     >
-                      {copiedKey === 'usdt' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                      {copiedKey === 'usdt' ? <Check className="w-4 h-4 text-[#047857]" /> : <Copy className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
@@ -503,36 +504,37 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                 settings.clearingSwiftCode &&
                 settings.clearingSwiftCode !== 'AEGSGB2L' &&
                 !settings.clearingBankAccountNumber.startsWith('GB82 AEGS') ? (
-                  <div className="p-3.5 rounded-xl bg-[#001428] border border-[#00284d] space-y-1 text-xs">
-                    <div className="flex items-center gap-1.5 font-bold text-white">
-                      <Building2 className="w-3.5 h-3.5 text-cyan-400" />
+                  <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1 text-xs">
+                    <div className="flex items-center gap-1.5 font-bold text-[#0A2540]">
+                      <Building2 className="w-3.5 h-3.5 text-[#0052CC]" />
                       <span>{settings.clearingBankName}</span>
                     </div>
-                    <p className="text-slate-400 font-mono">IBAN: {settings.clearingBankAccountNumber}</p>
-                    <p className="text-slate-400 font-mono">SWIFT: {settings.clearingSwiftCode}</p>
+                    <p className="text-[#475569] font-mono">IBAN: {settings.clearingBankAccountNumber}</p>
+                    <p className="text-[#475569] font-mono">SWIFT: {settings.clearingSwiftCode}</p>
                   </div>
                 ) : (
-                  <div className="p-3.5 rounded-xl bg-[#001428] border border-[#00284d] space-y-1 text-xs">
-                    <div className="flex items-center gap-1.5 font-bold text-white">
-                      <Building2 className="w-3.5 h-3.5 text-cyan-400" />
+                  <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1 text-xs">
+                    <div className="flex items-center gap-1.5 font-bold text-[#0A2540]">
+                      <Building2 className="w-3.5 h-3.5 text-[#0052CC]" />
                       <span>Bank Wire Deposits</span>
                     </div>
-                    <p className="text-slate-300 text-[11px] leading-relaxed">
-                      Reference: <span className="font-mono text-cyan-300 font-bold">AEG-{currentUser.accountNumber}</span>. Contact Customer Support for wire instructions before submitting your transfer receipt.
+                    <p className="text-[#475569] text-[11px] leading-relaxed">
+                      Reference: <span className="font-mono text-[#0A2540] font-bold">AEG-{currentUser.accountNumber}</span>. Contact Client Support for regional wire coordinates before submitting your receipt.
                     </p>
                   </div>
                 )}
               </div>
 
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onOpenDeposit();
                 }}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="w-full py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <ArrowDownLeft className="w-4 h-4 stroke-[2.5]" />
-                <span>Make a Deposit Now</span>
+                <ArrowDownLeft className="w-4 h-4" />
+                <span>Proceed to Deposit</span>
               </button>
             </div>
           )}
