@@ -161,7 +161,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   const renderTypography = () => (
     <div className="flex flex-col justify-center leading-none">
       {/* Top Line: AEGIS with dynamic cyan crest wing */}
-      <div className="relative flex items-center">
+      <div className={`relative flex items-center ${size === 'xs' || size === 'sm' ? 'pt-2' : 'pt-3'}`}>
         <span
           className={`font-black tracking-tight uppercase select-none ${
             isLight ? 'text-[#0A192F]' : 'text-white'
@@ -177,7 +177,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
         {/* Dynamic bright blue swoosh leaping over 'E' and 'G' */}
         <svg
-          className="absolute left-[30%] -top-2.5 w-[38%] h-3 pointer-events-none"
+          className="absolute left-[29%] top-0 w-[38%] h-2.5 pointer-events-none"
           viewBox="0 0 100 24"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { X, Settings, CheckCircle2, Save } from 'lucide-react';
+import { X, Settings, CheckCircle2, AlertCircle, Save } from 'lucide-react';
 import { UserProfile } from '../types';
-import { store } from '../lib/store';
+import { store, formatFriendlyAppError } from '../lib/store';
 
 interface AccountSettingsModalProps {
   isOpen: boolean;
@@ -20,11 +20,13 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
   const [security2FA, setSecurity2FA] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
     if (isOpen) {
       setCurrency(currentUser.currency || 'USD');
       setSaved(false);
+      setSaveError('');
     }
   }, [isOpen, currentUser.currency]);
 
@@ -33,13 +35,21 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setSaved(false);
+    setSaveError('');
     try {
-      await store.updateUserProfile(currentUser.uid, { currency });
+      const res = await store.updateUserProfile(currentUser.uid, { currency });
+      if (!res.success) {
+        setSaveError(res.error || 'We couldn’t update your preferences. Please try again.');
+        return;
+      }
       setSaved(true);
       setTimeout(() => {
         setSaved(false);
         onClose();
       }, 1500);
+    } catch (err: any) {
+      setSaveError(formatFriendlyAppError(err, 'We couldn’t update your preferences. Please try again.'));
     } finally {
       setSaving(false);
     }
@@ -72,8 +82,15 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
         <form onSubmit={handleSave} className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
           {saved && (
             <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-300 text-xs flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>Account updated successfully.</span>
+            </div>
+          )}
+
+          {saveError && (
+            <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-700 text-rose-200 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>{saveError}</span>
             </div>
           )}
 
@@ -113,7 +130,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
             <div className="flex items-center justify-between p-3 rounded-xl bg-[#001428] border border-[#00264d]">
               <div>
                 <p className="text-xs font-bold text-white">Outbound Wire Confirmations</p>
-                <p className="text-[11px] text-slate-400">Receive receipt on SWIFT dispatches</p>
+                <p className="text-[11px] text-slate-400">Receive notices on international transfers</p>
               </div>
               <input
                 type="checkbox"

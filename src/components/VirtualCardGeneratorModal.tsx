@@ -67,19 +67,19 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
   const remaining = Math.max(0, totalDuration - elapsed);
 
   // Status message based on elapsed time
-  let currentStep = 'Initialising Aegis Card Network...';
+  let currentStep = 'Preparing your virtual debit card profile...';
   let stepNumber = 1;
   if (elapsed >= 24) {
-    currentStep = 'Embossing cardholder credentials & minting Platinum Virtual Debit Card...';
+    currentStep = 'Finalizing your Aegis Platinum Virtual Card...';
     stepNumber = 4;
   } else if (elapsed >= 16) {
-    currentStep = 'Registering digital token with Global Payment Gateway...';
+    currentStep = 'Configuring spending controls and digital card preferences...';
     stepNumber = 3;
   } else if (elapsed >= 8) {
-    currentStep = 'Provisioning 256-bit EMV cryptographic security keys & CVV...';
+    currentStep = 'Generating protected card credentials and settings...';
     stepNumber = 2;
   } else {
-    currentStep = 'Allocating Aegis Global Clearing BIN (4552 1089)...';
+    currentStep = 'Preparing your virtual debit card profile...';
     stepNumber = 1;
   }
 
@@ -130,7 +130,7 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
             Processing & Generating Virtual Card...
           </h3>
           <p className="text-xs text-slate-400 mt-1">
-            Allocating secure credentials on the Aegis Global Clearing Gateway.
+            Setting up your virtual card profile and security controls.
           </p>
         </div>
 
@@ -161,7 +161,7 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
         </div>
 
         <p className="text-[10px] text-slate-500">
-          Aegis 256-bit Hardware Security Module (HSM) • EMV Level 3 Certified
+          Aegis Digital Card Controls • Protected Card Summary
         </p>
 
       </div>

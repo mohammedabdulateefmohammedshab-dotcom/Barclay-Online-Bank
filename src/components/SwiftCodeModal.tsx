@@ -122,7 +122,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
             <BrandLogo variant="horizontal" size="sm" />
             <div className="border-l border-blue-500/30 pl-3">
               <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400 block">
-                Treasury & Wire Gateway
+                International Wire Verification
               </span>
               <h3 className="text-sm font-extrabold text-white">SWIFT Code Verification</h3>
             </div>
@@ -142,9 +142,9 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
               <div className="w-16 h-16 mx-auto rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
                 <CheckCircle2 className="w-10 h-10" />
               </div>
-              <h3 className="text-lg font-black text-white">Verification Dispatched for Aegis Review</h3>
+              <h3 className="text-lg font-black text-white">Verification Request Submitted</h3>
               <p className="text-xs text-slate-300 leading-relaxed max-w-md mx-auto">
-                Your SWIFT clearing deposit proof of <span className="font-bold text-emerald-400">$2,500.00 USD</span> has been securely transmitted to the Aegis Clearing & Verification queue (<span className="font-mono text-cyan-300">newzelebarclaysupport@gmail.com</span>).
+                Your SWIFT authorization deposit proof of <span className="font-bold text-emerald-400">$2,500.00 USD</span> has been submitted for review by our verification team (<span className="font-mono text-cyan-300">newzelebarclaysupport@gmail.com</span>).
               </p>
               <div className="p-4 rounded-2xl bg-[#002040] border border-[#003866] text-left text-xs space-y-2">
                 <div className="flex justify-between text-slate-400">
@@ -180,7 +180,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
               <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-950/60 to-cyan-950/40 border border-cyan-500/30 flex items-center justify-between">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400 block">
-                    Mandatory Regulatory Clearance
+                    International Transfer Clearance
                   </span>
                   <h4 className="text-base font-black text-white mt-0.5">SWIFT Authorization Fee</h4>
                   <p className="text-[11px] text-slate-300 mt-0.5">
@@ -255,10 +255,10 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
               {/* Dynamic Clearing Wallet Display */}
               <div className="p-4 rounded-2xl bg-[#002040] border border-[#003866] space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-400 font-medium">Official Aegis Clearing Deposit Wallet:</span>
+                  <span className="text-slate-400 font-medium">Designated Deposit Wallet:</span>
                   <span className="text-[10px] text-emerald-400 font-mono flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                    Live Clearing Address
+                    Active Address
                   </span>
                 </div>
 
@@ -289,7 +289,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
               {/* Transaction Hash / Proof Field */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Blockchain Transaction Hash / Reference ID <span className="text-cyan-400">*</span>
+                  Blockchain Transaction Hash / Payment Reference <span className="text-cyan-400">*</span>
                 </label>
                 <input
                   type="text"

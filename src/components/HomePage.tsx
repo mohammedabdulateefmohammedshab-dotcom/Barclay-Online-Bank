@@ -79,7 +79,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     skills: {
       headline: 'For us, responsible finance is the clearest path to lasting value for your wealth.',
       paragraphs: [
-        'Aegis Online Bank operates with multi-jurisdictional clearing engineering, real-time database synchronization, and dedicated treasury specialists. Our technology delivers resilient liquidity, instant 10-digit account issuance, and rapid international settlement.',
+        'Aegis Online Bank operates with multi-jurisdictional payment routing, real-time account synchronization, and dedicated support specialists. Our platform delivers responsive liquidity, instant 10-digit account issuance, and clear international transfers.',
         'We partner with individual account holders and institutional businesses alike to provide flexible accounts, virtual card management, and multi-tier verification scaled to your growth.'
       ]
     },
@@ -87,14 +87,14 @@ export const HomePage: React.FC<HomePageProps> = ({
       headline: 'We Put People First.',
       paragraphs: [
         'The mission of Aegis Online Bank is to deliver accessible financial excellence that supports every individual, founder, and corporate enterprise through transparent pricing and strict integrity.',
-        'Every transaction is recorded cleanly in real time with complete audit visibility, responsive client care, and direct support whenever your business crosses borders.'
+        'Every transaction is recorded cleanly in real time with complete history visibility, responsive client care, and direct support whenever your business crosses borders.'
       ]
     },
     profile: {
       headline: 'A Modern Global Financial Platform Built Around Security.',
       paragraphs: [
-        'Founded to simplify international banking, Aegis Online Bank integrates automated account governance, global wire routing, and digital debit card controls under one cohesive platform.',
-        'From day-one $0.00 onboarding accounts to Tier 3 high-volume global treasury limits, every customer manages funds with 256-bit cryptographic protection.'
+        'Founded to simplify international banking, Aegis Online Bank integrates streamlined account governance, global wire routing, and digital debit card controls under one cohesive platform.',
+        'From day-one $0.00 onboarding accounts to Tier 3 high-volume global transfer limits, every customer manages funds with multi-layered account protection.'
       ]
     }
   }[activeExpTab];
@@ -234,7 +234,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <ul className="space-y-4 pt-2 max-w-3xl">
             <BlueCheckItem
               title="Continuous Innovation –"
-              text="We keep investing in modern real-time cloud ledgers and automated settlement rails."
+              text="We keep investing in modern real-time digital account ledgers and streamlined transfer processing."
             />
             <BlueCheckItem
               title="Effective Management –"
@@ -487,7 +487,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
               <h3 className="text-lg font-bold text-white">Secure Custody & Storage</h3>
               <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-                Protected by multi-layered 256-bit TLS cryptography, role-based access gates, and offline cold custody infrastructure to prevent unauthorized access.
+                Protected by encrypted connections, role-based access controls, and continuous security monitoring to help prevent unauthorized access.
               </p>
             </div>
           </div>

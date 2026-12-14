@@ -10,7 +10,7 @@ import {
   Mail
 } from 'lucide-react';
 import { UserProfile, FinancialSettings, BankTransaction } from '../types';
-import { store } from '../lib/store';
+import { store, formatFriendlyAppError } from '../lib/store';
 import { BrandLogo } from './BrandLogo';
 
 interface WithdrawalModalProps {
@@ -48,8 +48,8 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
       if (method === 'bank') {
         if (!beneficiaryName && saved.bankAccountName) setBeneficiaryName(saved.bankAccountName);
         if (!destination && saved.bankAccountNumber) setDestination(saved.bankAccountNumber);
-        if (!bankName && saved.bankName) setBankName(saved.bankName);
-        if (!swiftCode && saved.swiftBicCode) setSwiftCode(saved.swiftBicCode);
+        if (!bankName && saved.bankName && saved.bankName !== 'Aegis Online Bank') setBankName(saved.bankName);
+        if (!swiftCode && saved.swiftBicCode && saved.swiftBicCode !== 'AEGSGB2L') setSwiftCode(saved.swiftBicCode);
       } else {
         const savedWallet = saved.btcPayoutAddress || saved.usdtPayoutAddress || '';
         if (savedWallet) setDestination(savedWallet);
@@ -154,7 +154,7 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
         }, 2000);
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Withdrawal failed.');
+      setErrorMessage(formatFriendlyAppError(err, 'Unable to submit withdrawal request. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -195,9 +195,9 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
             <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-400 mx-auto flex items-center justify-center border border-emerald-400/40">
               <CheckCircle2 className="w-8 h-8 animate-bounce" />
             </div>
-            <h4 className="text-lg font-bold text-white">Withdrawal Request Saved</h4>
+            <h4 className="text-lg font-bold text-white">Withdrawal Request Submitted</h4>
             <p className="text-xs text-slate-300">
-              Your withdrawal has been persisted as <strong>Pending</strong> with reserved balance protection. If cancelled during processing, the exact reserved amount is returned automatically to your balance.
+              Your withdrawal has been submitted as <strong>Pending</strong> with reserved balance protection. If cancelled during processing, the exact reserved amount is returned automatically to your balance.
             </p>
           </div>
         ) : (
@@ -332,7 +332,7 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
               </div>
               <div className="flex items-center justify-between text-slate-300">
                 <span>Disbursement Fee:</span>
-                <span className="font-mono text-emerald-400 font-bold">$0.00 (Standard Clearance)</span>
+                <span className="font-mono text-emerald-400 font-bold">$0.00 (Standard Processing)</span>
               </div>
               <div className="border-t border-[#002447] pt-1.5 flex items-center justify-between text-xs font-bold">
                 <span className="text-white">Net Payout to Beneficiary:</span>
@@ -341,7 +341,7 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
                 </span>
               </div>
               <p className="text-[10px] text-slate-400 pt-0.5">
-                Requested funds are atomically reserved while Pending and automatically refunded if the request is Cancelled.
+                Requested funds are reserved while Pending and automatically refunded if the request is Cancelled.
               </p>
             </div>
 

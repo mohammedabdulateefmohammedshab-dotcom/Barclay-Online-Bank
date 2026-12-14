@@ -101,7 +101,7 @@ export const CustomerNavDrawer: React.FC<CustomerNavDrawerProps> = ({
         {
           id: 'account_info',
           label: 'Account Information',
-          description: 'IBAN, SWIFT code & routing details',
+          description: 'Account number, tier & status summary',
           icon: Building2,
           color: 'text-cyan-400',
           onClick: onOpenAccountInfo
@@ -184,7 +184,7 @@ export const CustomerNavDrawer: React.FC<CustomerNavDrawerProps> = ({
         {
           id: 'tier3',
           label: 'Tier 3 Upgrade',
-          description: 'Uncapped limits & institutional custody',
+          description: 'Higher daily limits & verification',
           icon: Zap,
           color: 'text-amber-400',
           badge: currentUser.tier === 'Tier 3' ? 'Active' : 'High Volume',

@@ -20,7 +20,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
             <BrandLogo variant="horizontal" size="sm" />
             <div>
               <h3 className="text-sm font-extrabold text-white">About Aegis Online Bank</h3>
-              <p className="text-[10px] text-cyan-400">Independent Financial Platform • Established Excellence</p>
+              <p className="text-[10px] text-cyan-400">Digital Banking & Account Services</p>
             </div>
           </div>
 
@@ -36,27 +36,27 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
           <div className="p-4 rounded-xl bg-[#002244] border border-[#003d73] space-y-2">
             <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
               <Landmark className="w-4 h-4 text-cyan-400" />
-              <span>A Legacy of Sovereign Security & Global Liquidity</span>
+              <span>Modern International Digital Banking</span>
             </h4>
             <p>
-              Aegis Online Bank is a premier international private and commercial digital banking platform. We combine institutional-grade high finance standards with next-generation automated cryptographic settlements and secure global treasury management.
+              Aegis Online Bank is an online banking platform built for personal and business account holders. Manage multi-currency balances, submit deposit proofs, track receipts, issue virtual debit cards, and initiate international transfers from one unified dashboard.
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="p-3.5 rounded-xl bg-[#001c38] border border-[#002f5e] space-y-1.5">
               <ShieldCheck className="w-5 h-5 text-cyan-400" />
-              <h5 className="font-bold text-white">256-Bit Cryptography</h5>
+              <h5 className="font-bold text-white">Protected Sessions</h5>
               <p className="text-[11px] text-slate-400">
-                End-to-end multi-layer encryption protects every user session, SWIFT message, and account ledger mutation.
+                Encrypted connections, 4-digit security PIN confirmation, and activity monitoring protect your account access and transfers.
               </p>
             </div>
 
             <div className="p-3.5 rounded-xl bg-[#001c38] border border-[#002f5e] space-y-1.5">
               <Globe className="w-5 h-5 text-emerald-400" />
-              <h5 className="font-bold text-white">Global SWIFT Clearing</h5>
+              <h5 className="font-bold text-white">International Transfers</h5>
               <p className="text-[11px] text-slate-400">
-                Direct integration across 30+ sovereign territories and hundreds of verified commercial clearing banks.
+                Initiate SWIFT wire transfer requests across 30+ supported countries with transparent status tracking.
               </p>
             </div>
 
@@ -64,22 +64,22 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
               <Award className="w-5 h-5 text-amber-400" />
               <h5 className="font-bold text-white">Three-Tier KYC Structure</h5>
               <p className="text-[11px] text-slate-400">
-                From Standard digital accounts to VIP Elite Private Client tiers with multi-million dollar daily allowances.
+                Progress from Tier 1 standard accounts to verified Tier 2 and Tier 3 accounts with expanded daily transfer limits.
               </p>
             </div>
 
             <div className="p-3.5 rounded-xl bg-[#001c38] border border-[#002f5e] space-y-1.5">
               <Lock className="w-5 h-5 text-purple-400" />
-              <h5 className="font-bold text-white">Institutional Crypto Custody</h5>
+              <h5 className="font-bold text-white">Digital Funding Options</h5>
               <p className="text-[11px] text-slate-400">
-                Native Bitcoin and USDT ERC-20 payment gateways for high-velocity international settlements.
+                Submit funding confirmations via supported Bitcoin, USDT, or bank wire payment methods for verification.
               </p>
             </div>
           </div>
 
           <div className="border-t border-[#002b52] pt-3 text-[11px] text-slate-400">
             <p>
-              Aegis Online Bank PLC operates secure digital multi-currency accounts and treasury operations.
+              Aegis Online Bank provides digital account management, transfer tracking, and virtual card tools.
             </p>
           </div>
         </div>

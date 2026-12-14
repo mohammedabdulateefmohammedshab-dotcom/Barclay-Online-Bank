@@ -147,7 +147,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
             <BrandLogo variant="horizontal" size="sm" />
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400">
-                Treasury & Crypto Gateways
+                Funding & Crypto Options
               </span>
               <h3 className="text-base font-extrabold text-white">Deposit & Fund Account</h3>
             </div>
@@ -235,7 +235,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                     {selectedCrypto === 'BTC' ? 'Official Bitcoin Deposit Address' : 'Official Tether (USDT) Address'}
                   </span>
                   <span className="text-[10px] px-2 py-0.5 rounded bg-cyan-950 text-cyan-400 font-mono border border-cyan-800">
-                    Live Treasury Sync
+                    Active Address
                   </span>
                 </div>
 
@@ -295,39 +295,68 @@ export const DepositModal: React.FC<DepositModalProps> = ({
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-[#001f3d] border border-[#003866] space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-cyan-400 uppercase tracking-wide">
-                  <Building2 className="w-4 h-4" />
-                  <span>Official Clearing Bank Coordinates</span>
-                </div>
+              {(() => {
+                const hasCustomWire = Boolean(
+                  settings.clearingBankName &&
+                  settings.clearingBankAccountNumber &&
+                  settings.clearingSwiftCode &&
+                  settings.clearingSwiftCode !== 'AEGSGB2L' &&
+                  !settings.clearingBankAccountNumber.startsWith('GB82 AEGS')
+                );
+                return (
+                  <div className="p-4 rounded-xl bg-[#001f3d] border border-[#003866] space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-bold text-cyan-400 uppercase tracking-wide">
+                      <Building2 className="w-4 h-4" />
+                      <span>Wire Funding Details</span>
+                    </div>
 
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between py-1.5 border-b border-[#002d57]">
-                    <span className="text-slate-400">Beneficiary Bank:</span>
-                    <span className="font-semibold text-white">{settings.clearingBankName || 'Aegis Clearing Bank (UK)'}</span>
+                    {hasCustomWire ? (
+                      <div className="space-y-2 text-xs">
+                        <div className="flex justify-between py-1.5 border-b border-[#002d57]">
+                          <span className="text-slate-400">Beneficiary Bank:</span>
+                          <span className="font-semibold text-white">{settings.clearingBankName}</span>
+                        </div>
+                        {settings.clearingBankAccountName && (
+                          <div className="flex justify-between py-1.5 border-b border-[#002d57]">
+                            <span className="text-slate-400">Beneficiary Name:</span>
+                            <span className="font-semibold text-white">{settings.clearingBankAccountName}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between py-1.5 border-b border-[#002d57]">
+                          <span className="text-slate-400">Bank Account / IBAN:</span>
+                          <span className="font-mono font-semibold text-cyan-300">{settings.clearingBankAccountNumber}</span>
+                        </div>
+                        <div className="flex justify-between py-1.5 border-b border-[#002d57]">
+                          <span className="text-slate-400">SWIFT / BIC Code:</span>
+                          <span className="font-mono font-bold text-cyan-300">{settings.clearingSwiftCode}</span>
+                        </div>
+                        <div className="flex justify-between py-1.5 border-b border-[#002d57]">
+                          <span className="text-slate-400">Your Target Account Number:</span>
+                          <span className="font-mono font-bold text-cyan-400">{currentUser.accountNumber}</span>
+                        </div>
+                        <div className="flex justify-between py-1.5">
+                          <span className="text-slate-400">Mandatory Payment Reference:</span>
+                          <span className="font-mono font-bold text-amber-300">AEG-{currentUser.accountNumber}</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5 text-xs">
+                        <div className="flex justify-between py-1.5 border-b border-[#002d57]">
+                          <span className="text-slate-400">Your Target Account Number:</span>
+                          <span className="font-mono font-bold text-cyan-400">{currentUser.accountNumber}</span>
+                        </div>
+                        <div className="flex justify-between py-1.5 border-b border-[#002d57]">
+                          <span className="text-slate-400">Mandatory Payment Reference:</span>
+                          <span className="font-mono font-bold text-amber-300">AEG-{currentUser.accountNumber}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-300 leading-relaxed pt-1">
+                          Contact Customer Support through Live Chat or the Support page to receive verified wire settlement coordinates for your region before submitting your receipt below.
+                        </p>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex justify-between py-1.5 border-b border-[#002d57]">
-                    <span className="text-slate-400">Beneficiary Name:</span>
-                    <span className="font-semibold text-white">{settings.clearingBankAccountName || 'Aegis Global Clearing Treasury'}</span>
-                  </div>
-                  <div className="flex justify-between py-1.5 border-b border-[#002d57]">
-                    <span className="text-slate-400">Clearing IBAN / Account:</span>
-                    <span className="font-mono font-semibold text-cyan-300">{settings.clearingBankAccountNumber || 'GB82 AEGS 2000 0084 9201 84'}</span>
-                  </div>
-                  <div className="flex justify-between py-1.5 border-b border-[#002d57]">
-                    <span className="text-slate-400">SWIFT / BIC Code:</span>
-                    <span className="font-mono font-bold text-cyan-300">{settings.clearingSwiftCode || 'AEGSGB2L'}</span>
-                  </div>
-                  <div className="flex justify-between py-1.5 border-b border-[#002d57]">
-                    <span className="text-slate-400">Your Target Account Number:</span>
-                    <span className="font-mono font-bold text-cyan-400">{currentUser.accountNumber}</span>
-                  </div>
-                  <div className="flex justify-between py-1.5">
-                    <span className="text-slate-400">Mandatory Payment Reference:</span>
-                    <span className="font-mono font-bold text-amber-300">AEG-{currentUser.accountNumber}</span>
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
 
               <button
                 type="button"
@@ -365,7 +394,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                 <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-400 mx-auto flex items-center justify-center border border-emerald-400/40">
                   <CheckCircle2 className="w-8 h-8 animate-bounce" />
                 </div>
-                <h5 className="text-lg font-bold text-white">Deposit Request Saved!</h5>
+                <h5 className="text-lg font-bold text-white">Deposit Request Submitted</h5>
                 <p className="text-xs text-slate-300">
                   Your deposit is now marked <strong>Pending</strong>. You will be notified as soon as our verification team completes review.
                 </p>

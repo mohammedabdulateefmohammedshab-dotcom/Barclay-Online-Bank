@@ -137,7 +137,12 @@ export function formatFriendlyAuthError(err: any, fallback: string): string {
     case 'auth/requires-recent-login':
       return 'For your security, please sign out and sign back in before updating this setting.';
     default:
-      if (!rawMessage || /firebase:|auth\//i.test(rawMessage)) {
+      if (
+        !rawMessage ||
+        /firebase|firestore|google cloud|vercel|\bdatabase\b|\bapi\b|\bbackend\b|\bserver\b|auth\/|stack|collection|document/i.test(
+          rawMessage
+        )
+      ) {
         return fallback;
       }
       return rawMessage;
@@ -169,12 +174,12 @@ export function formatFriendlyAppError(err: any, fallback: string): string {
   }
 
   if (code === 'resource-exhausted' || /quota|resource-exhausted/i.test(rawMessage)) {
-    return 'Our servers are temporarily busy. Please wait a moment and try again.';
+    return 'Our service is temporarily busy. Please wait a moment and try again.';
   }
 
   if (
     !rawMessage ||
-    /firebase|firestore|cloud storage|storage\/|firestore\.googleapis|googleapis\.com|firebaseerror|^\s*\{/i.test(
+    /firebase|firestore|cloud storage|google cloud|vercel|storage\/|firestore\.googleapis|googleapis\.com|firebaseerror|\bdatabase\b|\bapi\b|\bbackend\b|\bserver\b|collection|document|stack|debug|^\s*\{/i.test(
       rawMessage
     )
   ) {
@@ -1113,8 +1118,8 @@ class AegisStore {
         accountNumber,
         bankAccountName: `${newUser.fullName} ${newUser.surname}`,
         bankAccountNumber: accountNumber,
-        bankName: 'Aegis Online Bank',
-        swiftBicCode: 'AEGSGB2L',
+        bankName: '',
+        swiftBicCode: '',
         bankCountry: payload.country,
         preferredMethod: 'Bank_Wire',
         tokenizedCards: [],
@@ -1752,7 +1757,9 @@ class AegisStore {
         ? this.settings.btcAddress
         : params.method === 'USDT_ERC20'
         ? this.settings.usdtAddress
-        : this.settings.clearingBankAccountNumber || 'GB82 AEGS 2000 0084 9201 84';
+        : this.settings.clearingBankAccountNumber && !this.settings.clearingBankAccountNumber.startsWith('GB82 AEGS')
+        ? this.settings.clearingBankAccountNumber
+        : 'Bank Wire Transfer';
 
     const depositRecord: DepositRecord = {
       id: depId,
@@ -1809,7 +1816,7 @@ class AegisStore {
       await setDoc(doc(db, 'notifications', notif.id), notif);
       return { submission: paymentSub, deposit: depositRecord };
     } catch (e: any) {
-      return { error: formatFriendlyAppError(e, 'Failed to persist deposit submission.') };
+      return { error: formatFriendlyAppError(e, 'We could not submit your deposit request. Please try again.') };
     }
   }
 
@@ -2066,7 +2073,7 @@ class AegisStore {
     }
 
     const now = new Date().toISOString();
-    const sender = params.senderName.trim() || 'Aegis Treasury Services';
+    const sender = params.senderName.trim() || 'Aegis Online Bank';
     const actor = this.getActorMetadata();
 
     try {
@@ -3941,7 +3948,7 @@ class AegisStore {
       atmWithdrawals: true,
       contactless: true,
       activationCode: user.pin,
-      issuerName: 'Aegis Card Services & Global Clearing Gateway',
+      issuerName: 'Aegis Card Services',
       issuedAt: now,
       limits: {
         onlinePayments: true,

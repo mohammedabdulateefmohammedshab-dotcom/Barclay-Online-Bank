@@ -43,8 +43,8 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
   // Saved Banking & Payout Profile
   const [bankAccountName, setBankAccountName] = useState(`${currentUser.fullName} ${currentUser.surname}`);
   const [bankAccountNumber, setBankAccountNumber] = useState(currentUser.accountNumber);
-  const [bankName, setBankName] = useState('Aegis Online Bank');
-  const [swiftBicCode, setSwiftBicCode] = useState('AEGSGB2L');
+  const [bankName, setBankName] = useState('');
+  const [swiftBicCode, setSwiftBicCode] = useState('');
   const [bankCountry, setBankCountry] = useState(currentUser.country);
   const [preferredMethod, setPreferredMethod] = useState<PaymentMethod>('Bank_Wire');
   const [btcPayoutAddress, setBtcPayoutAddress] = useState('');
@@ -67,8 +67,8 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
     if (saved) {
       setBankAccountName(saved.bankAccountName || `${currentUser.fullName} ${currentUser.surname}`);
       setBankAccountNumber(saved.bankAccountNumber || currentUser.accountNumber);
-      setBankName(saved.bankName || 'Aegis Online Bank');
-      setSwiftBicCode(saved.swiftBicCode || 'AEGSGB2L');
+      setBankName(saved.bankName && saved.bankName !== 'Aegis Online Bank' ? saved.bankName : '');
+      setSwiftBicCode(saved.swiftBicCode && saved.swiftBicCode !== 'AEGSGB2L' ? saved.swiftBicCode : '');
       setBankCountry(saved.bankCountry || currentUser.country);
       setPreferredMethod(saved.preferredMethod || 'Bank_Wire');
       setBtcPayoutAddress(saved.btcPayoutAddress || '');
@@ -198,7 +198,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
               activeTab === 'gateways' ? 'border-cyan-400 text-cyan-400 bg-[#001428]' : 'border-transparent text-slate-400 hover:text-white'
             }`}
           >
-            Deposit Treasury
+            Deposit Channels
           </button>
         </div>
 
@@ -246,7 +246,8 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                     type="text"
                     value={bankName}
                     onChange={(e) => setBankName(e.target.value)}
-                    className="w-full bg-[#001428] border border-[#002f5e] rounded-xl px-3 py-2 text-white"
+                    placeholder="e.g. Barclays Bank"
+                    className="w-full bg-[#001428] border border-[#002f5e] rounded-xl px-3 py-2 text-white placeholder-slate-500"
                     required
                   />
                 </div>
@@ -269,7 +270,8 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                     type="text"
                     value={swiftBicCode}
                     onChange={(e) => setSwiftBicCode(e.target.value.toUpperCase())}
-                    className="w-full bg-[#001428] border border-[#002f5e] rounded-xl px-3 py-2 text-white font-mono"
+                    placeholder="e.g. BARCGB22"
+                    className="w-full bg-[#001428] border border-[#002f5e] rounded-xl px-3 py-2 text-white font-mono placeholder-slate-500"
                     required
                   />
                 </div>
@@ -339,7 +341,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
               <div className="p-3 rounded-xl bg-blue-950/50 border border-blue-800/60 text-[11px] text-blue-200 flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
                 <span>
-                  PCI-DSS Compliant Vault: Only tokenized references, card brand, masked last 4 digits, and expiration are stored. Full 16-digit PANs and CVV codes are never collected or stored.
+                  Card Summary Storage: Only card brand, masked last 4 digits, and expiration are saved. Full 16-digit card numbers and security codes (CVV) are never collected or stored.
                 </span>
               </div>
 
@@ -455,13 +457,13 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
               <div className="space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                   <Coins className="w-4 h-4 text-amber-400" />
-                  <span>Treasury Deposit Gateways</span>
+                  <span>Deposit Wallet Addresses</span>
                 </h4>
 
                 <div className="p-3.5 rounded-xl bg-[#001428] border border-[#00284d] space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-amber-400">Bitcoin Network (BTC)</span>
-                    <span className="text-[10px] text-emerald-400 font-mono">Live Treasury</span>
+                    <span className="text-[10px] text-emerald-400 font-mono">Active</span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-mono text-xs text-slate-300 truncate bg-[#000d1a] p-2 rounded-lg flex-1 border border-[#001f3d]">
@@ -496,14 +498,30 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-[#001428] border border-[#00284d] space-y-1 text-xs">
-                  <div className="flex items-center gap-1.5 font-bold text-white">
-                    <Building2 className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>{settings.clearingBankName || 'Aegis Clearing Bank (UK)'}</span>
+                {settings.clearingBankName &&
+                settings.clearingBankAccountNumber &&
+                settings.clearingSwiftCode &&
+                settings.clearingSwiftCode !== 'AEGSGB2L' &&
+                !settings.clearingBankAccountNumber.startsWith('GB82 AEGS') ? (
+                  <div className="p-3.5 rounded-xl bg-[#001428] border border-[#00284d] space-y-1 text-xs">
+                    <div className="flex items-center gap-1.5 font-bold text-white">
+                      <Building2 className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>{settings.clearingBankName}</span>
+                    </div>
+                    <p className="text-slate-400 font-mono">IBAN: {settings.clearingBankAccountNumber}</p>
+                    <p className="text-slate-400 font-mono">SWIFT: {settings.clearingSwiftCode}</p>
                   </div>
-                  <p className="text-slate-400 font-mono">IBAN: {settings.clearingBankAccountNumber || 'GB82 AEGS 2000 0084 9201 84'}</p>
-                  <p className="text-slate-400 font-mono">SWIFT: {settings.clearingSwiftCode || 'AEGSGB2L'}</p>
-                </div>
+                ) : (
+                  <div className="p-3.5 rounded-xl bg-[#001428] border border-[#00284d] space-y-1 text-xs">
+                    <div className="flex items-center gap-1.5 font-bold text-white">
+                      <Building2 className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>Bank Wire Deposits</span>
+                    </div>
+                    <p className="text-slate-300 text-[11px] leading-relaxed">
+                      Reference: <span className="font-mono text-cyan-300 font-bold">AEG-{currentUser.accountNumber}</span>. Contact Customer Support for wire instructions before submitting your transfer receipt.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <button

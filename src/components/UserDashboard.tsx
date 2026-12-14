@@ -134,7 +134,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
     brand: 'aegis',
     status: 'inactive',
     activationCode: currentUser.pin || '1234',
-    issuerName: 'Aegis Card Services & Global Clearing Gateway',
+    issuerName: 'Aegis Card Services',
     dailyLimit: 2500,
     monthlyLimit: 25000,
     issuedAt: currentUser.createdAt,
@@ -182,7 +182,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
       if (!res.success) {
         setCardActionMsg({ type: 'error', text: res.error || 'Failed to activate card.' });
       } else {
-        setCardActionMsg({ type: 'success', text: 'Card activated successfully with Aegis Issuer clearance!' });
+        setCardActionMsg({ type: 'success', text: 'Card activated successfully!' });
         setActivationModalOpen(false);
         setActivationCodeInput('');
       }
@@ -551,7 +551,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-blue-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
                 >
                   <Zap className="w-4 h-4 fill-white" />
-                  <span>{cardActionLoading ? 'Issuing Virtual Card...' : 'Request Genuine Virtual Card'}</span>
+                  <span>{cardActionLoading ? 'Issuing Virtual Card...' : 'Request Virtual Card'}</span>
                 </button>
               </div>
             ) : (
@@ -685,7 +685,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                 <Clock className="w-4 h-4 text-cyan-400" />
                 <h3 className="text-base font-extrabold text-white">Recent Transactions</h3>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">Real-time synchronized custody ledger</p>
+              <p className="text-xs text-slate-400 mt-0.5">Up-to-date account activity and receipts</p>
             </div>
 
             <div className="flex items-center gap-2">

@@ -13,7 +13,7 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
   isOpen,
   onClose,
   currentUser,
-  settings
+  settings: _settings
 }) => {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -25,25 +25,14 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const swiftBic = settings.clearingSwiftCode || 'AEGSGB2L';
-  const clearingBankName = settings.clearingBankName || 'Aegis Clearing Bank (UK)';
-  const clearingAccountName = settings.clearingBankAccountName || 'Aegis Global Clearing Treasury';
-  const clearingIban = settings.clearingBankAccountNumber || `GB82 AEGS 2000 00${currentUser.accountNumber}`;
-  const clearingCountry = settings.clearingCountry || 'United Kingdom';
-  const sortCode = '20-00-00';
-
   const bankingDetails = [
     { label: 'Account Holder Legal Name', value: `${currentUser.fullName} ${currentUser.surname}`, key: 'name' },
     { label: 'Your 10-Digit Account Number', value: currentUser.accountNumber, key: 'acc' },
     { label: 'Inbound Payment Reference', value: `AEG-${currentUser.accountNumber}`, key: 'ref' },
-    { label: 'Clearing Bank Institution', value: clearingBankName, key: 'bank' },
-    { label: 'Clearing Beneficiary Account', value: clearingAccountName, key: 'ben' },
-    { label: 'Official Clearing IBAN / Account', value: clearingIban, key: 'iban' },
-    { label: 'SWIFT / BIC Clearing Code', value: swiftBic, key: 'swift' },
-    { label: 'Sort Code / Branch Identifier', value: sortCode, key: 'sort' },
-    { label: 'Domiciled Clearing Jurisdiction', value: clearingCountry, key: 'branch' },
-    { label: 'Primary Currency', value: `${currentUser.currency || 'USD'} (United States Dollar)`, key: 'curr' },
-    { label: 'Account Custody Tier', value: currentUser.tier, key: 'tier' }
+    { label: 'Primary Currency', value: `${currentUser.currency || 'USD'}`, key: 'curr' },
+    { label: 'Account Tier', value: currentUser.tier, key: 'tier' },
+    { label: 'Account Status', value: currentUser.status === 'suspended' ? 'Restricted' : 'Active', key: 'status' },
+    { label: 'Registered Country', value: currentUser.country || 'International', key: 'country' }
   ];
 
   return (
@@ -57,8 +46,8 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
               <Landmark className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-black text-white">Official Account Information</h3>
-              <p className="text-xs text-slate-400">International Wire & Routing Coordinates</p>
+              <h3 className="text-base font-black text-white">Account Information</h3>
+              <p className="text-xs text-slate-400">Verified Account Summary & Reference Details</p>
             </div>
           </div>
 
@@ -95,7 +84,7 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
           </div>
 
           <p className="text-xs text-slate-300 leading-relaxed">
-            Provide these credentials to remitters and employers for direct inbound deposits, wires, and SEPA/SWIFT clearing.
+            Use your 10-digit account number and payment reference when submitting deposits or receiving account transfers. For wire funding instructions, open the Deposit page or contact Support.
           </p>
 
           <div className="space-y-2.5">
@@ -111,7 +100,7 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
                   </span>
                 </div>
 
-                {item.key !== 'branch' && (
+                {(item.key === 'acc' || item.key === 'ref' || item.key === 'name') && (
                   <button
                     onClick={() => handleCopy(item.value, item.key)}
                     className="p-2 rounded-lg bg-[#001f3d] hover:bg-[#002d59] text-cyan-300 transition-colors shrink-0"

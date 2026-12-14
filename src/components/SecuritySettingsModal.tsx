@@ -312,7 +312,7 @@ export const SecuritySettingsModal: React.FC<SecuritySettingsModalProps> = ({
           <div className="pt-2 text-[11px] text-slate-400 flex items-center justify-between border-t border-[#002447]">
             <span className="flex items-center gap-1.5 text-emerald-400">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>256-Bit Encrypted Authentication</span>
+              <span>Protected Account Security</span>
             </span>
             <span className="font-mono text-[10px]">Active Session</span>
           </div>

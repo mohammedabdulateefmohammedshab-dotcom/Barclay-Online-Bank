@@ -162,7 +162,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const result = await store.loginUser(loginIdentifier, loginSecret);
       if (result.error || (!result.user && !result.adminRecord)) {
-        setErrorMessage(result.error || 'Authentication failed');
+        setErrorMessage(
+          result.error || 'We couldn’t verify your sign-in details. Please check your credentials and try again.'
+        );
       } else {
         onSuccess(result.user, result.adminRecord || null, result.role);
         onClose();

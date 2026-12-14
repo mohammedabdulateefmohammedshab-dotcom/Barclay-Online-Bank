@@ -301,7 +301,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               <ChevronDown className="absolute right-3 top-3 w-4 h-4 text-slate-400 pointer-events-none" />
             </div>
             <p className="text-[10px] text-slate-400 mt-1">
-              Supported commercial banks for instant automated clearing.
+              Select the recipient financial institution.
             </p>
           </div>
 
@@ -431,7 +431,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
 
             {showCodeHelp && (
               <p className="text-[10px] text-slate-300 bg-[#001830] p-2 rounded border border-[#00284d] leading-relaxed">
-                As required by international SWIFT compliance regulations, high-value transfers require active SWIFT clearance and confirmation with your 4-digit security PIN before dispatch.
+                International transfers require active SWIFT clearance and confirmation with your 4-digit security PIN before dispatch.
               </p>
             )}
           </div>
@@ -456,8 +456,8 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               <span className="font-mono font-bold text-white">${(parseFloat(amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} USD</span>
             </div>
             <div className="flex items-center justify-between text-slate-300">
-              <span>Network / Clearing Fee:</span>
-              <span className="font-mono text-emerald-400 font-bold">$0.00 (Free Standard Clearance)</span>
+              <span>Transfer Fee:</span>
+              <span className="font-mono text-emerald-400 font-bold">$0.00 (No Platform Fee)</span>
             </div>
             <div className="border-t border-[#002447] pt-1.5 flex items-center justify-between text-xs font-bold">
               <span className="text-white">Total Amount to Debit:</span>
@@ -475,7 +475,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
             disabled={isSubmitting}
             className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-extrabold text-xs tracking-wider uppercase shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
           >
-            {isSubmitting ? 'Transmitting to SWIFT Clearing...' : 'Dispatch Transfer (Generate Receipt)'}
+            {isSubmitting ? 'Submitting Transfer Request...' : 'Dispatch Transfer (Generate Receipt)'}
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
