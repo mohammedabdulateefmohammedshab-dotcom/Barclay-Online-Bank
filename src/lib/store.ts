@@ -29,6 +29,11 @@ import {
 } from 'firebase/auth';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import {
+  dispatchTransactionalEmail,
+  requestRecoveryCodeApi,
+  verifyRecoveryCodeApi,
+} from './emailClient';
+import {
   UserProfile,
   BankTransaction,
   DepositRecord,
@@ -1173,6 +1178,14 @@ class AegisStore {
         await this.recordReferralSignup(newUser, payload.referralCode.trim());
       }
 
+      // Dispatch permanent account registration confirmation email via Brevo while user token is active
+      await dispatchTransactionalEmail({
+        type: 'registration',
+        toEmail: newUser.email,
+        fullName: `${newUser.fullName} ${newUser.surname}`,
+        accountNumber: newUser.accountNumber,
+      }).catch(() => {});
+
       // Sign out immediately after registration so user logs in intentionally via Sign In
       await signOut(auth);
       this.currentUserId = null;
@@ -1564,28 +1577,59 @@ class AegisStore {
     }
   }
 
-  public async recoverPassword(
-    identifier: string
-  ): Promise<{ success: boolean; message?: string; error?: string }> {
+  public async requestRecoveryCode(identifier: string): Promise<{
+    success: boolean;
+    challengeToken?: string;
+    maskedEmail?: string;
+    expiresInSeconds?: number;
+    message?: string;
+    error?: string;
+  }> {
     try {
       const email = await this.resolveEmailForIdentifier(identifier);
       if (!email) {
         return {
           success: false,
-          error: 'No registered account found matching this email, username, or account number.',
+          error: 'No registered account found matching this email, username, or 10-digit account number.',
         };
       }
-      await sendPasswordResetEmail(auth, email);
+      return await requestRecoveryCodeApi(email);
+    } catch (err: any) {
+      return {
+        success: false,
+        error: formatFriendlyAuthError(err, 'Unable to send verification code.'),
+      };
+    }
+  }
+
+  public async verifyRecoveryCode(
+    challengeToken: string,
+    code: string
+  ): Promise<{ success: boolean; verifiedEmail?: string; message?: string; error?: string }> {
+    return verifyRecoveryCodeApi(challengeToken, code);
+  }
+
+  public async completePasswordResetWithVerifiedEmail(
+    verifiedEmail: string
+  ): Promise<{ success: boolean; message?: string; error?: string }> {
+    try {
+      await sendPasswordResetEmail(auth, verifiedEmail);
       return {
         success: true,
-        message: `A secure password reset email has been dispatched to ${email}. Check your inbox and spam folder to reset your password.`,
+        message: `Verification confirmed. A password reset link has been dispatched to ${verifiedEmail} so you can set your new password.`,
       };
     } catch (err: any) {
       return {
         success: false,
-        error: formatFriendlyAuthError(err, 'Unable to send password reset email.'),
+        error: formatFriendlyAuthError(err, 'Unable to complete password reset right now.'),
       };
     }
+  }
+
+  public async recoverPassword(
+    identifier: string
+  ): Promise<{ success: boolean; message?: string; error?: string }> {
+    return this.requestRecoveryCode(identifier);
   }
 
   public async syncFromFirestoreNow(): Promise<{ count: number }> {
@@ -1666,6 +1710,16 @@ class AegisStore {
           ...(updates.photoUrl && updates.photoUrl.startsWith('http') ? { photoURL: updates.photoUrl } : {}),
         }).catch(() => {});
       }
+      if (updates.pin !== undefined && updates.pin !== user.pin) {
+        await dispatchTransactionalEmail({
+          type: 'security_alert',
+          toEmail: user.email,
+          fullName: `${user.fullName} ${user.surname}`,
+          accountNumber: user.accountNumber,
+          title: 'Security PIN Updated',
+          message: 'Your 4-digit transaction authorization PIN has been updated on your Aegis Online Bank account.',
+        }).catch(() => {});
+      }
       return { success: true };
     } catch (e: any) {
       return { success: false, error: formatFriendlyAppError(e, 'Failed to update profile.') };
@@ -1686,6 +1740,14 @@ class AegisStore {
           message: 'Your account login password has been updated.',
           type: 'security',
         });
+        await dispatchTransactionalEmail({
+          type: 'security_alert',
+          toEmail: user.email,
+          fullName: `${user.fullName} ${user.surname}`,
+          accountNumber: user.accountNumber,
+          title: 'Account Login Password Updated',
+          message: 'Your Aegis Online Bank login password was successfully updated. If you did not authorize this change, contact Client Support immediately.',
+        }).catch(() => {});
       }
       return { success: true };
     } catch (err: any) {
@@ -1930,7 +1992,7 @@ class AegisStore {
         tx.set(doc(db, 'transactions', txId), bankTx);
         tx.set(doc(db, 'notifications', notifId), notif);
 
-        return { userData, amount, previousBalance, newBalance, txId };
+        return { userData, amount, previousBalance, newBalance, txId, bankTx, sourceData };
       });
 
       await this.addAuditLog({
@@ -1944,6 +2006,20 @@ class AegisStore {
         reason: reason || 'Deposit verified and approved',
         details: `Approved deposit #${depositId} (+$${result.amount.toFixed(2)}). Balance: $${result.previousBalance.toFixed(2)} -> $${result.newBalance.toFixed(2)}.`,
       });
+
+      await dispatchTransactionalEmail({
+        type: 'deposit_confirmed',
+        toEmail: result.userData.email,
+        fullName: `${result.userData.fullName} ${result.userData.surname}`,
+        accountNumber: result.userData.accountNumber,
+        amount: result.amount,
+        currency: result.bankTx.currency || 'USD',
+        reference: result.bankTx.reference,
+        method: result.sourceData.method,
+        balanceAfter: result.newBalance,
+        status: 'Approved',
+        depositId,
+      }).catch(() => {});
 
       return { success: true };
     } catch (err: any) {
@@ -2148,7 +2224,7 @@ class AegisStore {
           createdAt: now,
         });
 
-        return { uData, previousBalance, newBalance, txId };
+        return { uData, previousBalance, newBalance, txId, newTx, depositDoc };
       });
 
       await this.addAuditLog({
@@ -2162,6 +2238,20 @@ class AegisStore {
         reason: params.note?.trim() || `Direct custody credit from ${sender}`,
         details: `Direct deposit of $${amount.toFixed(2)} credited to ${result.uData.accountNumber}. Balance: $${result.previousBalance.toFixed(2)} -> $${result.newBalance.toFixed(2)}.`,
       });
+
+      await dispatchTransactionalEmail({
+        type: 'deposit_confirmed',
+        toEmail: result.uData.email,
+        fullName: `${result.uData.fullName} ${result.uData.surname}`,
+        accountNumber: result.uData.accountNumber,
+        amount,
+        currency: result.newTx.currency || 'USD',
+        reference: result.newTx.reference,
+        method: 'Bank_Wire',
+        balanceAfter: result.newBalance,
+        status: 'Approved',
+        depositId: result.depositDoc.id,
+      }).catch(() => {});
 
       return { success: true };
     } catch (err: any) {
@@ -2681,6 +2771,22 @@ class AegisStore {
         reason: reason || 'Cleared by administration',
         details: `Approved ${result.txData.type} ${result.txData.reference} ($${result.amount.toFixed(2)}). Balance: $${result.previousBalance.toFixed(2)} -> $${result.newBalance.toFixed(2)}.`,
       });
+
+      if (result.txData.type === 'deposit' || result.txData.type === 'crypto_payment') {
+        await dispatchTransactionalEmail({
+          type: 'deposit_confirmed',
+          toEmail: result.userData.email,
+          fullName: `${result.userData.fullName} ${result.userData.surname}`,
+          accountNumber: result.userData.accountNumber,
+          amount: result.amount,
+          currency: result.txData.currency || 'USD',
+          reference: result.txData.reference,
+          method: result.txData.type === 'deposit' ? 'Bank_Wire' : 'Crypto',
+          balanceAfter: result.newBalance,
+          status: 'Completed',
+          depositId: result.txData.linkedRecordId,
+        }).catch(() => {});
+      }
 
       return { success: true };
     } catch (err: any) {
@@ -3298,6 +3404,18 @@ class AegisStore {
         reason: actionReason,
         details: `Account ${user.accountNumber} (${user.email}) status changed from ${prevStatus} to ${newStatus}.`,
       });
+
+      await dispatchTransactionalEmail({
+        type: 'security_alert',
+        toEmail: user.email,
+        fullName: `${user.fullName} ${user.surname}`,
+        accountNumber: user.accountNumber,
+        title: newStatus === 'suspended' ? 'Account Security Restriction Placed' : 'Account Access Restored',
+        message:
+          newStatus === 'suspended'
+            ? `Your account has been placed under a temporary security restriction (${actionReason}). Please contact Client Support for review.`
+            : 'Security clearance has been completed and full transaction access has been restored on your Aegis Online Bank account.',
+      }).catch(() => {});
 
       return { success: true, user: { ...user, status: newStatus, updatedAt: now } };
     } catch (err: any) {

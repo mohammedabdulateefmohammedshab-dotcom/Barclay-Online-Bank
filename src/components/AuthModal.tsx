@@ -47,6 +47,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setMode(initialMode);
       setErrorMessage('');
       setInfoMessage('');
+      setRecoveryStep('request');
+      setRecoveryChallengeToken('');
+      setRecoveryMaskedEmail('');
+      setRecoveryCode('');
     }
   }, [isOpen, initialMode]);
 
@@ -68,8 +72,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginSecret, setLoginSecret] = useState('');
 
-  // Forgot Password State
+  // Forgot Password State (Verified 6-digit Brevo OTP)
   const [recoveryIdentifier, setRecoveryIdentifier] = useState('');
+  const [recoveryStep, setRecoveryStep] = useState<'request' | 'verify' | 'completed'>('request');
+  const [recoveryChallengeToken, setRecoveryChallengeToken] = useState('');
+  const [recoveryMaskedEmail, setRecoveryMaskedEmail] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
 
   // Welcome Modal state upon successful registration
   const [registeredUser, setRegisteredUser] = useState<UserProfile | null>(null);
@@ -187,18 +195,61 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setLoading(true);
     try {
-      const res = await store.recoverPassword(recoveryIdentifier);
-      if (res.error || !res.success) {
+      const res = await store.requestRecoveryCode(recoveryIdentifier);
+      if (res.error || !res.success || !res.challengeToken) {
         setErrorMessage(
           res.error
-            ? formatFriendlyAuthError({ message: res.error }, 'Unable to locate account for recovery.')
-            : 'Unable to locate account for recovery.'
+            ? formatFriendlyAuthError({ message: res.error }, 'Unable to send verification code.')
+            : 'Unable to send verification code.'
         );
       } else {
-        setInfoMessage(res.message || 'Password recovery email dispatched.');
+        setRecoveryChallengeToken(res.challengeToken);
+        setRecoveryMaskedEmail(res.maskedEmail || '');
+        setRecoveryCode('');
+        setRecoveryStep('verify');
+        setInfoMessage(
+          res.message || 'A 6-digit verification code has been sent to your registered email (expires in 10 minutes).'
+        );
       }
     } catch (err: unknown) {
-      setErrorMessage(formatFriendlyAuthError(err, 'Password recovery failed. Please try again later.'));
+      setErrorMessage(formatFriendlyAuthError(err, 'Unable to dispatch verification code. Please try again later.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyRecoveryCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setInfoMessage('');
+
+    const cleanCode = recoveryCode.replace(/\D/g, '').trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+      setErrorMessage('Please enter the 6-digit verification code sent to your email.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const verifyRes = await store.verifyRecoveryCode(recoveryChallengeToken, cleanCode);
+      if (!verifyRes.success || !verifyRes.verifiedEmail) {
+        setErrorMessage(verifyRes.error || 'Invalid or expired verification code.');
+        return;
+      }
+
+      const resetRes = await store.completePasswordResetWithVerifiedEmail(verifyRes.verifiedEmail);
+      if (!resetRes.success) {
+        setErrorMessage(resetRes.error || 'Code verified, but password reset could not be initiated.');
+        return;
+      }
+
+      setRecoveryStep('completed');
+      setInfoMessage(
+        resetRes.message ||
+          `6-digit code verified. Check ${verifyRes.verifiedEmail} for your secure password reset confirmation link.`
+      );
+    } catch (err: unknown) {
+      setErrorMessage(formatFriendlyAuthError(err, 'Verification failed. Please request a new code.'));
     } finally {
       setLoading(false);
     }
@@ -634,10 +685,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </form>
           )}
 
-          {mode === 'forgot' && (
+          {mode === 'forgot' && recoveryStep === 'request' && (
             <form onSubmit={handleForgotPassword} className="space-y-4">
               <p className="text-xs text-[#475569] leading-relaxed">
-                Enter your registered email address, username, or 10-digit account number. We will dispatch a password reset link to your registered email.
+                Enter your registered email address, username, or 10-digit account number. We will send a genuine 6-digit verification code valid for 10 minutes.
               </p>
 
               <div>
@@ -662,7 +713,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 disabled={loading}
                 className="w-full py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
               >
-                <span>{loading ? 'Sending Reset Link...' : 'Send Password Reset Email'}</span>
+                <span>{loading ? 'Sending Verification Code...' : 'Send 6-Digit Verification Code'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
@@ -677,6 +728,89 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </button>
               </div>
             </form>
+          )}
+
+          {mode === 'forgot' && recoveryStep === 'verify' && (
+            <form onSubmit={handleVerifyRecoveryCode} className="space-y-4">
+              <p className="text-xs text-[#475569] leading-relaxed">
+                Enter the 6-digit verification code sent to{' '}
+                <strong className="text-[#0A2540]">{recoveryMaskedEmail || 'your registered email'}</strong>. Codes expire after 10 minutes.
+              </p>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">
+                  6-Digit Verification Code
+                </label>
+                <div className="relative">
+                  <KeyRound className="absolute left-3 top-3 w-4 h-4 text-[#64748B]" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={recoveryCode}
+                    onChange={(e) => setRecoveryCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="••••••"
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg pl-9 pr-3 py-2.5 font-mono text-base tracking-[0.35em] text-[#0A2540] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white transition-colors"
+                    required
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || recoveryCode.length !== 6}
+                className="w-full py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <span>{loading ? 'Verifying Code...' : 'Verify Code & Reset Password'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+
+              <div className="flex items-center justify-between pt-2 text-xs">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleForgotPassword}
+                  className="font-medium text-[#0052CC] hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  Resend Code
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRecoveryStep('request');
+                    setErrorMessage('');
+                    setInfoMessage('');
+                  }}
+                  className="font-medium text-[#64748B] hover:text-[#0A2540] flex items-center gap-1 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Change Account</span>
+                </button>
+              </div>
+            </form>
+          )}
+
+          {mode === 'forgot' && recoveryStep === 'completed' && (
+            <div className="space-y-4 text-center py-2">
+              <div className="w-11 h-11 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] mx-auto flex items-center justify-center">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-sm font-bold text-[#0A2540]">Verification Confirmed</h4>
+                <p className="text-xs text-[#475569] leading-relaxed">
+                  Your 6-digit security code was verified. Please follow the secure link sent to{' '}
+                  <strong className="text-[#0A2540]">{recoveryMaskedEmail || 'your email'}</strong> to set your new password.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMode('login')}
+                className="w-full py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <span>Return to Sign In</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
           )}
         </div>
       </div>
