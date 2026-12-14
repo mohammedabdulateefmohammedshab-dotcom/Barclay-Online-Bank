@@ -54,6 +54,7 @@ import {
   ReferralRecord,
   BankingPaymentInfo,
   CardTokenSummary,
+  PaymentConfig,
 } from '../types';
 
 export const PRIMARY_SUPER_ADMIN_EMAILS = [
@@ -73,6 +74,7 @@ export const DEFAULT_FINANCIAL_SETTINGS: FinancialSettings = {
   tier3MonthlyLimit: 50000000,
   btcAddress: 'bc1qrc3ldwp9jrrtmlcua4czjnnkz49m6uahetuqgx',
   usdtAddress: '0x71C8705a3B344100B4180F494E662b2C8eF46C6E',
+  networkLabel: 'Bitcoin Native (SegWit) / Ethereum (ERC-20)',
   clearingBankName: 'Aegis Clearing Bank (UK)',
   clearingBankAccountName: 'Aegis Global Clearing Treasury',
   clearingBankAccountNumber: 'GB82 AEGS 2000 0084 9201 84',
@@ -140,6 +142,117 @@ export function formatFriendlyAuthError(err: any, fallback: string): string {
       }
       return rawMessage;
   }
+}
+
+export function formatFriendlyAppError(err: any, fallback: string): string {
+  const code = String(err?.code || '').toLowerCase();
+  const rawMessage = String(err?.message || '').trim();
+
+  if (code.startsWith('auth/') || /\(auth\/[a-z0-9-]+\)/i.test(rawMessage)) {
+    return formatFriendlyAuthError(err, fallback);
+  }
+
+  if (
+    code === 'permission-denied' ||
+    code === 'permission_denied' ||
+    /missing or insufficient permissions|permission-denied/i.test(rawMessage)
+  ) {
+    return 'You do not have permission to perform this action.';
+  }
+
+  if (
+    code === 'unavailable' ||
+    code === 'deadline-exceeded' ||
+    /network|offline|timeout|unavailable/i.test(rawMessage)
+  ) {
+    return 'Service connection is temporarily unavailable. Please check your internet connection and try again.';
+  }
+
+  if (code === 'resource-exhausted' || /quota|resource-exhausted/i.test(rawMessage)) {
+    return 'Our servers are temporarily busy. Please wait a moment and try again.';
+  }
+
+  if (
+    !rawMessage ||
+    /firebase|firestore|cloud storage|storage\/|firestore\.googleapis|googleapis\.com|firebaseerror|^\s*\{/i.test(
+      rawMessage
+    )
+  ) {
+    return fallback;
+  }
+
+  return rawMessage;
+}
+
+export function validateCryptoWalletConfig(params: {
+  btcAddress: string;
+  usdtAddress: string;
+  networkLabel: string;
+}): { valid: boolean; error?: string } {
+  const btc = params.btcAddress.trim();
+  const usdt = params.usdtAddress.trim();
+  const network = params.networkLabel.trim();
+
+  if (!btc) {
+    return { valid: false, error: 'Bitcoin (BTC) receiving address is required.' };
+  }
+  if (!usdt) {
+    return { valid: false, error: 'USDT receiving address is required.' };
+  }
+  if (!network || network.length < 2) {
+    return { valid: false, error: 'Please specify a valid network label.' };
+  }
+
+  const looksLikeSecret = (val: string): boolean => {
+    const words = val.split(/\s+/).filter(Boolean);
+    if (words.length >= 6) return true;
+    if (/^[0-9a-fA-F]{64}$/.test(val)) return true;
+    if (/^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(val)) return true;
+    return false;
+  };
+
+  if (looksLikeSecret(btc) || looksLikeSecret(usdt)) {
+    return {
+      valid: false,
+      error: 'Security check failed: Never enter a private key or recovery phrase as a deposit address.',
+    };
+  }
+
+  const isBtcBech32 = /^bc1[a-zA-HJ-NP-Z0-9]{25,87}$/.test(btc);
+  const isBtcLegacyOrP2sh = /^[13][a-km-zA-HJ-NP-Z1-9]{25,39}$/.test(btc);
+  if (!isBtcBech32 && !isBtcLegacyOrP2sh) {
+    return {
+      valid: false,
+      error: 'Invalid Bitcoin (BTC) address format. Enter a valid SegWit (bc1...) or Legacy (1.../3...) public address.',
+    };
+  }
+
+  const isErc20 = /^0x[0-9a-fA-F]{40}$/.test(usdt);
+  const isTrc20 = /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(usdt);
+  const lowerNet = network.toLowerCase();
+
+  if ((lowerNet.includes('trc') || lowerNet.includes('tron')) && !lowerNet.includes('erc')) {
+    if (!isTrc20) {
+      return {
+        valid: false,
+        error: 'The selected network expects a valid TRON (TRC-20) USDT address starting with "T".',
+      };
+    }
+  } else if (lowerNet.includes('erc') || lowerNet.includes('ethereum')) {
+    if (!isErc20) {
+      return {
+        valid: false,
+        error: 'The selected network expects a valid Ethereum (ERC-20) USDT address starting with "0x".',
+      };
+    }
+  } else if (!isErc20 && !isTrc20) {
+    return {
+      valid: false,
+      error: 'Invalid USDT address format. Enter a valid ERC-20 (0x...) or TRC-20 (T...) public address.',
+    };
+  }
+
+  return { valid: true };
 }
 
 class AegisStore {
@@ -556,10 +669,50 @@ class AegisStore {
     watch<AdminAuditLog>('audit_logs', (items) => (this.auditLogs = items), 'timestamp');
     watch<SwiftRequest>('swift_requests', (items) => (this.swiftRequests = items));
     watch<SupportConversation>('chat_conversations', (items) => (this.chatConversations = items), 'lastMessageTime');
+
+    const paymentConfigUnsub = onSnapshot(
+      doc(db, 'settings', 'paymentConfig'),
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data() as Partial<PaymentConfig>;
+          this.settings = {
+            ...this.settings,
+            btcAddress: data.btcAddress || this.settings.btcAddress,
+            usdtAddress: data.usdtAddress || this.settings.usdtAddress,
+            networkLabel: data.networkLabel || this.settings.networkLabel,
+            updatedAt: data.updatedAt || this.settings.updatedAt,
+          };
+          this.notify();
+        }
+      },
+      (err) => console.warn('Payment config subscription:', err.message)
+    );
+    this.activeUnsubscribes.push(paymentConfigUnsub);
   }
 
   private subscribeCustomerCollections(profile: UserProfile) {
     const uid = profile.uid;
+
+    // Authenticated payment wallet configuration
+    this.activeUnsubscribes.push(
+      onSnapshot(
+        doc(db, 'settings', 'paymentConfig'),
+        (snapshot) => {
+          if (snapshot.exists()) {
+            const data = snapshot.data() as Partial<PaymentConfig>;
+            this.settings = {
+              ...this.settings,
+              btcAddress: data.btcAddress || this.settings.btcAddress,
+              usdtAddress: data.usdtAddress || this.settings.usdtAddress,
+              networkLabel: data.networkLabel || this.settings.networkLabel,
+              updatedAt: data.updatedAt || this.settings.updatedAt,
+            };
+            this.notify();
+          }
+        },
+        (err) => console.warn('Payment config snapshot:', err.message)
+      )
+    );
 
     // Customer's own user document
     this.activeUnsubscribes.push(
@@ -1458,6 +1611,7 @@ class AegisStore {
       username?: string;
       fullName?: string;
       surname?: string;
+      phoneNumber?: string;
       country?: string;
       photoUrl?: string;
       pin?: string;
@@ -1492,6 +1646,7 @@ class AegisStore {
 
     if (updates.fullName !== undefined) cleanUpdates.fullName = updates.fullName.trim();
     if (updates.surname !== undefined) cleanUpdates.surname = updates.surname.trim();
+    if (updates.phoneNumber !== undefined) cleanUpdates.phoneNumber = updates.phoneNumber.trim();
     if (updates.country !== undefined) cleanUpdates.country = updates.country;
     if (updates.photoUrl !== undefined) cleanUpdates.photoUrl = updates.photoUrl;
     if (updates.pin !== undefined) cleanUpdates.pin = updates.pin;
@@ -1507,7 +1662,7 @@ class AegisStore {
       }
       return { success: true };
     } catch (e: any) {
-      return { success: false, error: e?.message || 'Failed to update profile.' };
+      return { success: false, error: formatFriendlyAppError(e, 'Failed to update profile.') };
     }
   }
 
@@ -1522,7 +1677,7 @@ class AegisStore {
         await this.sendDirectNotification({
           accountNumber: user.accountNumber,
           title: 'Security Password Updated',
-          message: 'Your Firebase Authentication login password has been updated.',
+          message: 'Your account login password has been updated.',
           type: 'security',
         });
       }
@@ -1571,7 +1726,7 @@ class AegisStore {
       await setDoc(doc(db, 'banking_info', info.uid), payload, { merge: true });
       return { success: true };
     } catch (e: any) {
-      return { success: false, error: e?.message || 'Failed to save banking details.' };
+      return { success: false, error: formatFriendlyAppError(e, 'Failed to save banking details.') };
     }
   }
 
@@ -1654,7 +1809,7 @@ class AegisStore {
       await setDoc(doc(db, 'notifications', notif.id), notif);
       return { submission: paymentSub, deposit: depositRecord };
     } catch (e: any) {
-      return { error: e?.message || 'Failed to persist deposit submission.' };
+      return { error: formatFriendlyAppError(e, 'Failed to persist deposit submission.') };
     }
   }
 
@@ -1703,7 +1858,7 @@ class AegisStore {
         const userRef = doc(db, 'users', sourceData.userId);
         const userSnap = await tx.get(userRef);
         if (!userSnap.exists()) {
-          throw new Error('Target customer profile not found in Firestore.');
+          throw new Error('Target customer profile not found.');
         }
 
         const userData = userSnap.data() as UserProfile;
@@ -1784,7 +1939,7 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to approve deposit.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to approve deposit.') };
     }
   }
 
@@ -1874,7 +2029,7 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to cancel deposit.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to cancel deposit.') };
     }
   }
 
@@ -2002,7 +2157,7 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Administrative deposit failed.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Administrative deposit failed.') };
     }
   }
 
@@ -2131,7 +2286,7 @@ class AegisStore {
 
       return { withdrawal: result.withdrawalDoc, transaction: result.txDoc };
     } catch (err: any) {
-      return { error: err?.message || 'Withdrawal submission failed.' };
+      return { error: formatFriendlyAppError(err, 'Withdrawal submission failed.') };
     }
   }
 
@@ -2226,7 +2381,7 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to approve withdrawal.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to approve withdrawal.') };
     }
   }
 
@@ -2325,7 +2480,7 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to cancel withdrawal.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to cancel withdrawal.') };
     }
   }
 
@@ -2377,8 +2532,15 @@ class AegisStore {
     }
 
     if (this.settings.requireSwiftCode) {
-      if (!user.swiftVerificationCode || params.verificationCode.trim() !== user.swiftVerificationCode) {
-        return { error: 'Invalid credentials. Kindly request for your Swift Code.' };
+      const enteredCode = params.verificationCode.trim();
+      const matchesPin = Boolean(user.swiftVerified && enteredCode === user.pin);
+      const matchesLegacy = Boolean(
+        user.swiftVerificationCode && enteredCode === user.swiftVerificationCode
+      );
+      if (!matchesPin && !matchesLegacy) {
+        return {
+          error: 'Invalid credentials. Kindly request SWIFT clearance or verify your 4-digit PIN.',
+        };
       }
     }
 
@@ -2426,7 +2588,7 @@ class AegisStore {
       await setDoc(doc(db, 'notifications', notif.id), notif);
       return { transaction: newTx };
     } catch (e: any) {
-      return { error: e?.message || 'Failed to submit transfer.' };
+      return { error: formatFriendlyAppError(e, 'Failed to submit transfer.') };
     }
   }
 
@@ -2514,7 +2676,7 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to approve transaction.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to approve transaction.') };
     }
   }
 
@@ -2604,7 +2766,7 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to reverse transaction.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to reverse transaction.') };
     }
   }
 
@@ -2638,7 +2800,7 @@ class AegisStore {
       });
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to create investment plan.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to create investment plan.') };
     }
   }
 
@@ -2664,7 +2826,7 @@ class AegisStore {
       });
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to update investment plan.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to update investment plan.') };
     }
   }
 
@@ -2782,7 +2944,7 @@ class AegisStore {
 
       return { investment: res };
     } catch (err: any) {
-      return { error: err?.message || 'Failed to subscribe to investment plan.' };
+      return { error: formatFriendlyAppError(err, 'Failed to subscribe to investment plan.') };
     }
   }
 
@@ -2881,7 +3043,7 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to settle investment.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to settle investment.') };
     }
   }
 
@@ -2967,7 +3129,7 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to credit referral.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to credit referral.') };
     }
   }
 
@@ -3033,7 +3195,7 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to create Tier 2 administrator.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to create Tier 2 administrator.') };
     }
   }
 
@@ -3079,7 +3241,7 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to update admin status.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to update admin status.') };
     }
   }
 
@@ -3131,7 +3293,7 @@ class AegisStore {
 
       return { success: true, user: { ...user, status: newStatus, updatedAt: now } };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to update account status.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to update account status.') };
     }
   }
 
@@ -3199,7 +3361,7 @@ class AegisStore {
       });
       return { request: newReq };
     } catch (e: any) {
-      return { error: e?.message || 'Verification submission failed.' };
+      return { error: formatFriendlyAppError(e, 'Verification submission failed.') };
     }
   }
 
@@ -3257,7 +3419,7 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to approve verification.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to approve verification.') };
     }
   }
 
@@ -3306,7 +3468,7 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to reject verification.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to reject verification.') };
     }
   }
 
@@ -3347,11 +3509,11 @@ class AegisStore {
 
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to update tier.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to update tier.') };
     }
   }
 
-  // ==================== CRITICAL FINANCIAL SETTINGS (TIER 1 ONLY) ====================
+  // ==================== CRITICAL FINANCIAL & PAYMENT WALLET SETTINGS ====================
   public async updateFinancialSettings(
     updated: Partial<FinancialSettings>
   ): Promise<{ success: boolean; error?: string }> {
@@ -3362,14 +3524,55 @@ class AegisStore {
       };
     }
 
+    const now = new Date().toISOString();
     const nextSettings: FinancialSettings = {
       ...this.settings,
       ...updated,
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     };
 
+    const hasWalletUpdates =
+      updated.btcAddress !== undefined ||
+      updated.usdtAddress !== undefined ||
+      updated.networkLabel !== undefined;
+
+    if (hasWalletUpdates) {
+      const validation = validateCryptoWalletConfig({
+        btcAddress: nextSettings.btcAddress,
+        usdtAddress: nextSettings.usdtAddress,
+        networkLabel:
+          nextSettings.networkLabel || 'Bitcoin Native (SegWit) / Ethereum (ERC-20)',
+      });
+      if (!validation.valid) {
+        return { success: false, error: validation.error };
+      }
+      nextSettings.btcAddress = nextSettings.btcAddress.trim();
+      nextSettings.usdtAddress = nextSettings.usdtAddress.trim();
+      nextSettings.networkLabel = (
+        nextSettings.networkLabel || 'Bitcoin Native (SegWit) / Ethereum (ERC-20)'
+      ).trim();
+    }
+
     try {
-      await setDoc(doc(db, 'settings', 'financial'), nextSettings, { merge: true });
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'settings', 'financial'), nextSettings, { merge: true });
+      if (hasWalletUpdates) {
+        const actor = this.getActorMetadata();
+        const paymentConfig: PaymentConfig = {
+          btcAddress: nextSettings.btcAddress,
+          usdtAddress: nextSettings.usdtAddress,
+          networkLabel:
+            nextSettings.networkLabel || 'Bitcoin Native (SegWit) / Ethereum (ERC-20)',
+          updatedAt: now,
+          updatedBy: actor.adminEmail,
+        };
+        batch.set(doc(db, 'settings', 'paymentConfig'), paymentConfig, { merge: true });
+      }
+      await batch.commit();
+
+      this.settings = nextSettings;
+      this.notify();
+
       await this.addAuditLog({
         action: 'SETTINGS_UPDATED',
         reason: 'Tier 1 updated global financial & banking parameters',
@@ -3377,17 +3580,91 @@ class AegisStore {
       });
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to save financial settings.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to save financial settings.') };
+    }
+  }
+
+  public async updatePaymentConfig(params: {
+    btcAddress: string;
+    usdtAddress: string;
+    networkLabel: string;
+  }): Promise<{ success: boolean; error?: string }> {
+    if (!this.isCurrentUserAdmin()) {
+      return { success: false, error: 'Administrator clearance required.' };
+    }
+
+    const validation = validateCryptoWalletConfig(params);
+    if (!validation.valid) {
+      return { success: false, error: validation.error };
+    }
+
+    const now = new Date().toISOString();
+    const actor = this.getActorMetadata();
+    const cleanBtc = params.btcAddress.trim();
+    const cleanUsdt = params.usdtAddress.trim();
+    const cleanNet = params.networkLabel.trim();
+
+    const paymentConfig: PaymentConfig = {
+      btcAddress: cleanBtc,
+      usdtAddress: cleanUsdt,
+      networkLabel: cleanNet,
+      updatedAt: now,
+      updatedBy: actor.adminEmail,
+    };
+
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'settings', 'paymentConfig'), paymentConfig, { merge: true });
+      if (this.isTier1Admin()) {
+        batch.set(
+          doc(db, 'settings', 'financial'),
+          {
+            btcAddress: cleanBtc,
+            usdtAddress: cleanUsdt,
+            networkLabel: cleanNet,
+            updatedAt: now,
+          },
+          { merge: true }
+        );
+      }
+      await batch.commit();
+
+      this.settings = {
+        ...this.settings,
+        btcAddress: cleanBtc,
+        usdtAddress: cleanUsdt,
+        networkLabel: cleanNet,
+        updatedAt: now,
+      };
+      this.notify();
+
+      await this.addAuditLog({
+        action: 'CRYPTO_WALLET_UPDATED',
+        reason: 'Deposit & payment wallet coordinates updated',
+        details: `Updated BTC (${cleanBtc.slice(0, 10)}...) and USDT (${cleanUsdt.slice(0, 10)}...) on ${cleanNet}.`,
+      });
+
+      return { success: true };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: formatFriendlyAppError(err, 'Failed to save deposit wallet configuration.'),
+      };
     }
   }
 
   public async updateCryptoSettings(params: {
     btcAddress: string;
     usdtAddress: string;
+    networkLabel?: string;
   }): Promise<{ success: boolean; error?: string }> {
-    return this.updateFinancialSettings({
-      btcAddress: params.btcAddress.trim(),
-      usdtAddress: params.usdtAddress.trim(),
+    return this.updatePaymentConfig({
+      btcAddress: params.btcAddress,
+      usdtAddress: params.usdtAddress,
+      networkLabel:
+        params.networkLabel ||
+        this.settings.networkLabel ||
+        'Bitcoin Native (SegWit) / Ethereum (ERC-20)',
     });
   }
 
@@ -3424,7 +3701,7 @@ class AegisStore {
       }
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to dispatch notification.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to dispatch notification.') };
     }
   }
 
@@ -3452,7 +3729,7 @@ class AegisStore {
     adminNotes?: string;
   }): Promise<SwiftRequest> {
     const user = this.getUserById(params.userId);
-    if (!user) throw new Error('User not found');
+    if (!user) throw new Error('User profile not found.');
 
     const now = new Date().toISOString();
     const req: SwiftRequest = {
@@ -3462,66 +3739,167 @@ class AegisStore {
       fullName: `${user.fullName} ${user.surname}`,
       email: user.email,
       amount: 2500.0,
+      currency: user.currency || 'USD',
       paymentMethod: params.paymentMethod,
-      txHashOrRef: params.txHashOrRef,
+      txHashOrRef: params.txHashOrRef.trim(),
       proofImageUrl: params.proofImageUrl || '',
       status: 'Pending',
       createdAt: now,
       updatedAt: now,
-      adminNotes: params.adminNotes || '',
+      adminNotes: params.adminNotes?.trim() || '',
     };
 
-    await setDoc(doc(db, 'swift_requests', req.id), req);
-    return req;
+    try {
+      await setDoc(doc(db, 'swift_requests', req.id), req);
+      return req;
+    } catch (err: any) {
+      throw new Error(formatFriendlyAppError(err, 'Unable to submit SWIFT verification request.'));
+    }
   }
 
   public async approveSwiftRequest(
-    requestId: string
-  ): Promise<{ success: boolean; code?: string; error?: string }> {
+    requestId: string,
+    notes?: string
+  ): Promise<{ success: boolean; error?: string }> {
     if (!this.isCurrentUserAdmin()) {
       return { success: false, error: 'Administrator clearance required.' };
     }
-    const req = this.swiftRequests.find((r) => r.id === requestId);
-    if (!req) return { success: false, error: 'Request not found' };
 
-    const code = generate4DigitCode();
+    const actor = this.getActorMetadata();
     const now = new Date().toISOString();
+    const approvalNotes = notes?.trim() || 'SWIFT clearance fee verified and approved.';
 
     try {
-      await updateDoc(doc(db, 'users', req.userId), {
-        swiftVerificationCode: code,
-        swiftVerified: true,
-        updatedAt: now,
-      });
-      await updateDoc(doc(db, 'swift_requests', req.id), {
-        status: 'Approved',
-        assignedCode: code,
-        updatedAt: now,
-      });
-      const notifSwiftId = genId('notif_swift');
-      await setDoc(doc(db, 'notifications', notifSwiftId), {
-        id: notifSwiftId,
-        userId: req.userId,
-        title: 'SWIFT Authorization Code Issued',
-        message: `Your 4-digit transfer authorization code is ${code}.`,
-        type: 'verification',
-        read: false,
-        createdAt: now,
+      const result = await runTransaction(db, async (tx) => {
+        const reqRef = doc(db, 'swift_requests', requestId);
+        const reqSnap = await tx.get(reqRef);
+        if (!reqSnap.exists()) {
+          throw new Error('SWIFT verification request not found.');
+        }
+
+        const reqData = reqSnap.data() as SwiftRequest;
+        if (reqData.status !== 'Pending') {
+          throw new Error(`SWIFT request is already marked as ${reqData.status}.`);
+        }
+
+        const userRef = doc(db, 'users', reqData.userId);
+        const userSnap = await tx.get(userRef);
+        if (!userSnap.exists()) {
+          throw new Error('Customer account not found.');
+        }
+
+        tx.update(userRef, {
+          swiftVerified: true,
+          updatedAt: now,
+        });
+
+        tx.update(reqRef, {
+          status: 'Approved',
+          processedBy: actor.adminEmail,
+          processedById: actor.adminId,
+          processedAt: now,
+          adminNotes: approvalNotes,
+          updatedAt: now,
+        });
+
+        const notifSwiftId = genId('notif_swift');
+        tx.set(doc(db, 'notifications', notifSwiftId), {
+          id: notifSwiftId,
+          userId: reqData.userId,
+          title: 'SWIFT Clearance Approved',
+          message:
+            'Your international SWIFT clearance request has been approved. You may now authorize outgoing international transfers using your registered 4-digit Secure PIN.',
+          type: 'verification',
+          read: false,
+          relatedId: requestId,
+          createdAt: now,
+        });
+
+        return { reqData };
       });
 
       await this.addAuditLog({
         action: 'SWIFT_CODE_APPROVED',
-        affectedUserId: req.userId,
-        targetAccount: req.accountNumber,
+        affectedUserId: result.reqData.userId,
+        targetAccount: result.reqData.accountNumber,
         transactionId: requestId,
-        previousStatus: req.status,
+        previousStatus: 'Pending',
         newStatus: 'Approved',
-        reason: 'SWIFT clearance approved',
-        details: `Issued 4-digit SWIFT authorization code to ${req.accountNumber}.`,
+        amount: Number(result.reqData.amount || 2500),
+        reason: approvalNotes,
+        details: `Approved SWIFT clearance request #${requestId} for account ${result.reqData.accountNumber}.`,
       });
-      return { success: true, code };
+
+      return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to approve SWIFT request.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to approve SWIFT request.') };
+    }
+  }
+
+  public async cancelSwiftRequest(
+    requestId: string,
+    reason?: string
+  ): Promise<{ success: boolean; error?: string }> {
+    if (!this.isCurrentUserAdmin()) {
+      return { success: false, error: 'Administrator clearance required.' };
+    }
+
+    const actor = this.getActorMetadata();
+    const now = new Date().toISOString();
+    const cancelReason = reason?.trim() || 'SWIFT clearance verification could not be confirmed.';
+
+    try {
+      const result = await runTransaction(db, async (tx) => {
+        const reqRef = doc(db, 'swift_requests', requestId);
+        const reqSnap = await tx.get(reqRef);
+        if (!reqSnap.exists()) {
+          throw new Error('SWIFT verification request not found.');
+        }
+
+        const reqData = reqSnap.data() as SwiftRequest;
+        if (reqData.status !== 'Pending') {
+          throw new Error(`SWIFT request is already marked as ${reqData.status}.`);
+        }
+
+        tx.update(reqRef, {
+          status: 'Cancelled',
+          processedBy: actor.adminEmail,
+          processedById: actor.adminId,
+          processedAt: now,
+          adminNotes: cancelReason,
+          updatedAt: now,
+        });
+
+        const notifId = genId('notif_swift_can');
+        tx.set(doc(db, 'notifications', notifId), {
+          id: notifId,
+          userId: reqData.userId,
+          title: 'SWIFT Clearance Request Cancelled',
+          message: `Your SWIFT clearance request was cancelled. Reason: ${cancelReason}`,
+          type: 'warning',
+          read: false,
+          relatedId: requestId,
+          createdAt: now,
+        });
+
+        return { reqData };
+      });
+
+      await this.addAuditLog({
+        action: 'SWIFT_CODE_CANCELLED',
+        affectedUserId: result.reqData.userId,
+        targetAccount: result.reqData.accountNumber,
+        transactionId: requestId,
+        previousStatus: 'Pending',
+        newStatus: 'Cancelled',
+        amount: Number(result.reqData.amount || 2500),
+        reason: cancelReason,
+        details: `Cancelled SWIFT clearance request #${requestId} for account ${result.reqData.accountNumber}.`,
+      });
+
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: formatFriendlyAppError(err, 'Failed to cancel SWIFT request.') };
     }
   }
 
@@ -3529,34 +3907,7 @@ class AegisStore {
     requestId: string,
     reason?: string
   ): Promise<{ success: boolean; error?: string }> {
-    if (!this.isCurrentUserAdmin()) {
-      return { success: false, error: 'Administrator clearance required.' };
-    }
-    const req = this.swiftRequests.find((r) => r.id === requestId);
-    if (!req) return { success: false, error: 'Request not found' };
-
-    const now = new Date().toISOString();
-    const rejectReason = reason || 'Verification declined.';
-    try {
-      await updateDoc(doc(db, 'swift_requests', req.id), {
-        status: 'Rejected',
-        adminNotes: rejectReason,
-        updatedAt: now,
-      });
-      await this.addAuditLog({
-        action: 'SWIFT_CODE_REJECTED',
-        affectedUserId: req.userId,
-        targetAccount: req.accountNumber,
-        transactionId: requestId,
-        previousStatus: req.status,
-        newStatus: 'Rejected',
-        reason: rejectReason,
-        details: `Rejected SWIFT request for ${req.accountNumber}.`,
-      });
-      return { success: true };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to reject SWIFT request.' };
-    }
+    return this.cancelSwiftRequest(requestId, reason);
   }
 
   // ==================== VIRTUAL CARD MANAGEMENT ====================
@@ -3614,7 +3965,7 @@ class AegisStore {
       });
       return { success: true, card: newCard };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Card issuance failed.' };
+      return { success: false, error: formatFriendlyAppError(err, 'Card issuance failed.') };
     }
   }
 
@@ -3834,8 +4185,10 @@ class AegisStore {
         tx.set(convRef, nextConv);
       });
     } catch (e: any) {
-      console.error('Firestore chat message write failed:', e);
-      throw new Error(e?.message || 'Unable to deliver message to Cloud Firestore.');
+      console.warn('Support message write failed:', e);
+      throw new Error(
+        formatFriendlyAppError(e, 'Unable to deliver message. Please check your connection and try again.')
+      );
     }
 
     if (params.senderRole === 'admin' && this.isCurrentUserAdmin()) {
@@ -3921,15 +4274,15 @@ class AegisStore {
 
       await this.addAuditLog({
         action: 'DATABASE_BACKUP_EXPORTED',
-        reason: 'Pre-reset full Firestore database backup exported',
-        details: `Tier 1 admin exported ${Object.values(counts).reduce((a, b) => a + b, 0)} total Firestore documents across ${collectionNames.length} collections.`,
+        reason: 'Pre-reset full database backup exported',
+        details: `Tier 1 admin exported ${Object.values(counts).reduce((a, b) => a + b, 0)} total records across ${collectionNames.length} collections.`,
       });
 
       return { success: true, jsonString, filename, exportedAt, counts };
     } catch (err: any) {
       return {
         success: false,
-        error: err?.message || 'Failed to export Firestore database backup.',
+        error: formatFriendlyAppError(err, 'Failed to export database backup.'),
       };
     }
   }
@@ -4102,7 +4455,7 @@ class AegisStore {
     } catch (err: any) {
       return {
         success: false,
-        error: err?.message || 'Failed to reset customer database.',
+        error: formatFriendlyAppError(err, 'Failed to reset customer database.'),
       };
     }
   }
