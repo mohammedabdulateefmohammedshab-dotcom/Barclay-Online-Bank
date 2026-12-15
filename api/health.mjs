@@ -1,6 +1,6 @@
-import { isBrevoConfigured, verifyBrevoConfiguration } from '../server/brevoService.js';
+import { isBrevoConfigured, verifyBrevoConfiguration } from '../server/brevoService.mjs';
 
-export default async function handler(req: any, res: any) {
+export default async function handler(req, res) {
   if (req.method !== 'GET') {
     res.status(405).json({ ok: false, error: 'Method not allowed' });
     return;

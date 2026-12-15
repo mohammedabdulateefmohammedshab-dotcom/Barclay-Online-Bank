@@ -7,7 +7,7 @@ import {
   handleVerifyRecoveryCode,
   isBrevoConfigured,
   verifyBrevoConfiguration,
-} from './server/brevoService.ts';
+} from './server/brevoService.mjs';
 
 async function startServer() {
   const app = express();

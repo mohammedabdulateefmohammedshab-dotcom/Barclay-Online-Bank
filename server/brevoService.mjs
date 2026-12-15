@@ -1,12 +1,12 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 
 export const DEFAULT_SENDER_EMAIL = 'barclaysbanking47@gmail.com';
 export const DEFAULT_SENDER_NAME = 'Aegis Online Bank';
 const BREVO_ENDPOINT = 'https://api.brevo.com/v3/smtp/email';
+const GOOGLE_SECURETOKEN_CERTS_URL =
+  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const MAX_VERIFY_ATTEMPTS = 5;
 const REQUEST_WINDOW_MS = 15 * 60 * 1000;
@@ -17,23 +17,18 @@ const PRIMARY_ADMIN_EMAILS = new Set([
   'mohammedabdulateefmohammedshab@gmail.com',
 ]);
 
-interface FirebaseClientConfig {
-  projectId: string;
-  firestoreDatabaseId?: string;
-}
+let cachedFirebaseConfig = null;
 
-let cachedFirebaseConfig: FirebaseClientConfig | null = null;
-
-const FALLBACK_FIREBASE_CONFIG: FirebaseClientConfig = {
+const FALLBACK_FIREBASE_CONFIG = {
   projectId: 'gen-lang-client-0959078764',
   firestoreDatabaseId: 'ai-studio-16c911ef-cd43-454a-ab00-7ca47856ae6b',
 };
 
-function getFirebaseConfig(): FirebaseClientConfig {
+function getFirebaseConfig() {
   if (cachedFirebaseConfig) return cachedFirebaseConfig;
   try {
     const raw = fs.readFileSync(path.resolve(process.cwd(), 'firebase-applet-config.json'), 'utf8');
-    const parsed = JSON.parse(raw) as Partial<FirebaseClientConfig>;
+    const parsed = JSON.parse(raw);
     cachedFirebaseConfig = {
       projectId: process.env.FIREBASE_PROJECT_ID || parsed.projectId || FALLBACK_FIREBASE_CONFIG.projectId,
       firestoreDatabaseId:
@@ -51,20 +46,96 @@ function getFirebaseConfig(): FirebaseClientConfig {
   return cachedFirebaseConfig;
 }
 
-function getFirebaseAdminAuth() {
+let cachedGoogleCerts = null;
+let cachedGoogleCertsExpiresAt = 0;
+
+async function fetchGooglePublicCerts(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && cachedGoogleCerts && now < cachedGoogleCertsExpiresAt) {
+    return cachedGoogleCerts;
+  }
+
+  const res = await fetch(GOOGLE_SECURETOKEN_CERTS_URL);
+  if (!res.ok) {
+    throw new Error(`Unable to fetch Firebase public keys (HTTP ${res.status}).`);
+  }
+  const certs = await res.json();
+  const cacheControl = res.headers.get('cache-control') || '';
+  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+  const maxAgeMs = maxAgeMatch ? Number(maxAgeMatch[1]) * 1000 : 60 * 60 * 1000;
+  cachedGoogleCerts = certs;
+  cachedGoogleCertsExpiresAt = now + Math.max(60_000, maxAgeMs);
+  return certs;
+}
+
+export async function verifyFirebaseIdToken(idToken) {
+  const parts = String(idToken || '').split('.');
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
+    throw new Error('Malformed Firebase ID token.');
+  }
+
+  const [headerB64, payloadB64, sigB64] = parts;
+  const header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8'));
+  const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+
+  if (header?.alg !== 'RS256' || typeof header?.kid !== 'string' || !header.kid) {
+    throw new Error('Invalid Firebase ID token header.');
+  }
+
   const { projectId } = getFirebaseConfig();
   if (!projectId) {
     throw new Error('Firebase project configuration is unavailable.');
   }
-  const app = getApps().length ? getApp() : initializeApp({ projectId });
-  return getAuth(app);
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (typeof payload?.exp !== 'number' || payload.exp <= nowSec) {
+    throw new Error('Firebase ID token has expired.');
+  }
+  if (typeof payload?.iat !== 'number' || payload.iat > nowSec + 300) {
+    throw new Error('Firebase ID token issued-at claim is invalid.');
+  }
+  if (typeof payload?.auth_time === 'number' && payload.auth_time > nowSec + 300) {
+    throw new Error('Firebase ID token auth_time claim is invalid.');
+  }
+  if (payload?.aud !== projectId) {
+    throw new Error('Firebase ID token audience mismatch.');
+  }
+  if (payload?.iss !== `https://securetoken.google.com/${projectId}`) {
+    throw new Error('Firebase ID token issuer mismatch.');
+  }
+  if (typeof payload?.sub !== 'string' || !payload.sub || payload.sub.length > 128) {
+    throw new Error('Firebase ID token subject is invalid.');
+  }
+
+  let certs = await fetchGooglePublicCerts(false);
+  let certPem = certs?.[header.kid];
+  if (!certPem) {
+    certs = await fetchGooglePublicCerts(true);
+    certPem = certs?.[header.kid];
+  }
+  if (typeof certPem !== 'string' || !certPem.includes('BEGIN CERTIFICATE')) {
+    throw new Error('Matching Firebase signing certificate not found.');
+  }
+
+  const verifier = crypto.createVerify('RSA-SHA256');
+  verifier.update(`${headerB64}.${payloadB64}`);
+  verifier.end();
+  const sigBuf = Buffer.from(sigB64, 'base64url');
+  if (!verifier.verify(certPem, sigBuf)) {
+    throw new Error('Firebase ID token signature verification failed.');
+  }
+
+  return {
+    uid: payload.sub,
+    email: typeof payload.email === 'string' ? payload.email : undefined,
+  };
 }
 
 // Ephemeral fallback ensures HMAC works within a process if OTP_SIGNING_SECRET is omitted,
 // while deriving from BREVO_API_KEY + projectId keeps serverless cold instances aligned when configured.
 const EPHEMERAL_HMAC_SEED = crypto.randomBytes(32).toString('hex');
 
-function getHmacSecret(): string {
+function getHmacSecret() {
   if (process.env.OTP_SIGNING_SECRET?.trim()) {
     return process.env.OTP_SIGNING_SECRET.trim();
   }
@@ -76,11 +147,11 @@ function getHmacSecret(): string {
   return EPHEMERAL_HMAC_SEED;
 }
 
-const consumedNonces = new Map<string, number>();
-const attemptTracker = new Map<string, { count: number; expiresAt: number }>();
-const requestRateTracker = new Map<string, { count: number; windowEnd: number }>();
+const consumedNonces = new Map();
+const attemptTracker = new Map();
+const requestRateTracker = new Map();
 
-function pruneMaps(now: number) {
+function pruneMaps(now) {
   for (const [k, exp] of consumedNonces.entries()) {
     if (exp <= now) consumedNonces.delete(k);
   }
@@ -92,7 +163,7 @@ function pruneMaps(now: number) {
   }
 }
 
-export function escapeHtml(value: unknown): string {
+export function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -101,16 +172,16 @@ export function escapeHtml(value: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-export function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) && email.length <= 254;
+export function isValidEmail(email) {
+  return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) && email.length <= 254;
 }
 
-export function isBrevoConfigured(): boolean {
+export function isBrevoConfigured() {
   const key = (process.env.BREVO_API_KEY || '').trim();
   return Boolean(key && key !== 'MY_BREVO_API_KEY');
 }
 
-function getConfiguredSenderEmail(): string {
+function getConfiguredSenderEmail() {
   const rawEmail = (
     process.env.BREVO_SENDER_EMAIL ||
     process.env.SENDER_EMAIL ||
@@ -120,40 +191,16 @@ function getConfiguredSenderEmail(): string {
   return isValidEmail(rawEmail) ? rawEmail : DEFAULT_SENDER_EMAIL;
 }
 
-function getSenderConfig(): { email: string; name: string } {
+let cachedVerifiedSenderEmail = null;
+let cachedBrevoStatus = null;
+
+function getSenderConfig() {
   const senderEmail = cachedVerifiedSenderEmail || getConfiguredSenderEmail();
   const senderName = (process.env.BREVO_SENDER_NAME || DEFAULT_SENDER_NAME).trim() || DEFAULT_SENDER_NAME;
   return { email: senderEmail, name: senderName };
 }
 
-export interface BrevoDeliverySummary {
-  smtpLogsStatus: number;
-  eventsStatus: number;
-  recentEmailsCount: number;
-  eventCounts: Record<string, number>;
-  lastEvent?: string;
-  lastEventDate?: string;
-  lastBounceOrBlockReason?: string;
-  senderDomainsSeen: string[];
-}
-
-let cachedVerifiedSenderEmail: string | null = null;
-let cachedBrevoStatus: {
-  checkedAt: number;
-  brevoAuthenticated: boolean;
-  senderAuthorized: boolean;
-  keyScope: 'full_or_senders' | 'restricted_transactional' | 'unauthorized' | 'error';
-  activeSenders: string[];
-  deliverySummary?: BrevoDeliverySummary;
-  error?: string;
-} | null = null;
-
-async function fetchBrevoDeliverySummary(apiKey: string): Promise<{
-  smtpOk: boolean;
-  smtpStatus: number;
-  errorMsg?: string;
-  summary: BrevoDeliverySummary;
-}> {
+async function fetchBrevoDeliverySummary(apiKey) {
   const endDate = new Date().toISOString().slice(0, 10);
   const startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const emailsUrl = `https://api.brevo.com/v3/smtp/emails?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}&limit=20`;
@@ -168,12 +215,12 @@ async function fetchBrevoDeliverySummary(apiKey: string): Promise<{
   ]);
 
   let recentEmailsCount = 0;
-  let errorMsg: string | undefined;
+  let errorMsg;
 
   const emailsText = await emailsRes.text();
   if (emailsRes.ok) {
     try {
-      const parsed = emailsText ? (JSON.parse(emailsText) as { count?: number; transactionalEmails?: unknown[] }) : {};
+      const parsed = emailsText ? JSON.parse(emailsText) : {};
       recentEmailsCount = Array.isArray(parsed.transactionalEmails)
         ? parsed.transactionalEmails.length
         : Number(parsed.count || 0);
@@ -182,30 +229,23 @@ async function fetchBrevoDeliverySummary(apiKey: string): Promise<{
     }
   } else {
     try {
-      const parsedErr = emailsText ? (JSON.parse(emailsText) as { message?: string; code?: string }) : {};
+      const parsedErr = emailsText ? JSON.parse(emailsText) : {};
       errorMsg = parsedErr.message || parsedErr.code || `HTTP ${emailsRes.status}`;
     } catch {
       errorMsg = `HTTP ${emailsRes.status}`;
     }
   }
 
-  const eventCounts: Record<string, number> = {};
-  const senderDomainsSet = new Set<string>();
-  let lastEvent: string | undefined;
-  let lastEventDate: string | undefined;
-  let lastBounceOrBlockReason: string | undefined;
+  const eventCounts = {};
+  const senderDomainsSet = new Set();
+  let lastEvent;
+  let lastEventDate;
+  let lastBounceOrBlockReason;
 
   const eventsText = await eventsRes.text();
   if (eventsRes.ok) {
     try {
-      const parsedEvents = (eventsText ? JSON.parse(eventsText) : {}) as {
-        events?: Array<{
-          event?: string;
-          date?: string;
-          reason?: string;
-          from?: string;
-        }>;
-      };
+      const parsedEvents = eventsText ? JSON.parse(eventsText) : {};
       const events = Array.isArray(parsedEvents.events) ? parsedEvents.events : [];
       for (const ev of events) {
         const evName = String(ev.event || 'unknown').trim().toLowerCase();
@@ -231,7 +271,7 @@ async function fetchBrevoDeliverySummary(apiKey: string): Promise<{
     }
   } else if (!errorMsg) {
     try {
-      const parsedErr = eventsText ? (JSON.parse(eventsText) as { message?: string; code?: string }) : {};
+      const parsedErr = eventsText ? JSON.parse(eventsText) : {};
       errorMsg = parsedErr.message || parsedErr.code || `HTTP ${eventsRes.status}`;
     } catch {
       errorMsg = `HTTP ${eventsRes.status}`;
@@ -258,16 +298,7 @@ async function fetchBrevoDeliverySummary(apiKey: string): Promise<{
   };
 }
 
-export async function verifyBrevoConfiguration(forceRefresh = false): Promise<{
-  emailConfigured: boolean;
-  brevoAuthenticated: boolean;
-  senderAuthorized: boolean;
-  keyScope: 'full_or_senders' | 'restricted_transactional' | 'unauthorized' | 'error';
-  activeSenderDomain: string;
-  activeSendersCount: number;
-  deliverySummary?: BrevoDeliverySummary;
-  error?: string;
-}> {
+export async function verifyBrevoConfiguration(forceRefresh = false) {
   const apiKey = (process.env.BREVO_API_KEY || '').trim();
   const configuredEmail = getConfiguredSenderEmail();
   const configuredDomain = configuredEmail.split('@')[1] || '';
@@ -310,18 +341,14 @@ export async function verifyBrevoConfiguration(forceRefresh = false): Promise<{
       fetchBrevoDeliverySummary(apiKey),
     ]);
 
-    let activeSenders: string[] = [];
+    let activeSenders = [];
     if (sendersRes.ok) {
-      const sendersJson = (await sendersRes.json()) as {
-        senders?: Array<{ email?: string; active?: boolean }>;
-      };
+      const sendersJson = await sendersRes.json();
       activeSenders = (sendersJson.senders || [])
         .filter((s) => s.active && typeof s.email === 'string')
         .map((s) => String(s.email).trim().toLowerCase());
     }
 
-    // Restricted Access key with Transactional Email = All returns 403 on /v3/account & /v3/senders,
-    // and returns 200 on /v3/smtp/emails & /v3/smtp/statistics/events.
     if (!accountRes.ok && !sendersRes.ok) {
       if (accountRes.status === 401 || smtpCheck.smtpStatus === 401) {
         cachedBrevoStatus = {
@@ -419,7 +446,7 @@ export async function verifyBrevoConfiguration(forceRefresh = false): Promise<{
       activeSendersCount: activeSenders.length,
       deliverySummary: smtpCheck.summary,
     };
-  } catch (err: unknown) {
+  } catch (err) {
     const errMsg = err instanceof Error ? err.message : 'Unable to verify Brevo configuration.';
     cachedBrevoStatus = {
       checkedAt: now,
@@ -441,13 +468,7 @@ export async function verifyBrevoConfiguration(forceRefresh = false): Promise<{
   }
 }
 
-export async function sendBrevoEmail(params: {
-  toEmail: string;
-  toName?: string;
-  subject: string;
-  htmlContent: string;
-  textContent: string;
-}): Promise<{ ok: boolean; messageId?: string; statusCode?: number; error?: string }> {
+export async function sendBrevoEmail(params) {
   const apiKey = (process.env.BREVO_API_KEY || '').trim();
   if (!apiKey || apiKey === 'MY_BREVO_API_KEY') {
     return {
@@ -457,7 +478,7 @@ export async function sendBrevoEmail(params: {
     };
   }
 
-  const toEmail = params.toEmail.trim().toLowerCase();
+  const toEmail = String(params.toEmail || '').trim().toLowerCase();
   if (!isValidEmail(toEmail)) {
     return { ok: false, statusCode: 400, error: 'Recipient email address is invalid.' };
   }
@@ -487,9 +508,9 @@ export async function sendBrevoEmail(params: {
     });
 
     const bodyText = await response.text();
-    let parsed: Record<string, unknown> = {};
+    let parsed = {};
     try {
-      parsed = bodyText ? (JSON.parse(bodyText) as Record<string, unknown>) : {};
+      parsed = bodyText ? JSON.parse(bodyText) : {};
     } catch {
       parsed = {};
     }
@@ -507,7 +528,7 @@ export async function sendBrevoEmail(params: {
       ok: true,
       messageId: typeof parsed.messageId === 'string' ? parsed.messageId : undefined,
     };
-  } catch (err: unknown) {
+  } catch (err) {
     return {
       ok: false,
       statusCode: 502,
@@ -516,12 +537,7 @@ export async function sendBrevoEmail(params: {
   }
 }
 
-function buildInstitutionalEmailHtml(options: {
-  eyebrow: string;
-  heading: string;
-  bodyHtml: string;
-  footerNote?: string;
-}): string {
+function buildInstitutionalEmailHtml(options) {
   const sender = getSenderConfig();
   const footerLine =
     options.footerNote ||
@@ -555,22 +571,18 @@ function buildInstitutionalEmailHtml(options: {
 }
 
 // ==================== FIRESTORE REST LOOKUP (NO IAM REQUIRED) ====================
-function extractFirestoreStringField(docData: Record<string, any> | null, field: string): string {
+function extractFirestoreStringField(docData, field) {
   const val = docData?.fields?.[field]?.stringValue;
   return typeof val === 'string' ? val.trim() : '';
 }
 
-async function fetchFirestoreDocumentWithCallerToken(
-  collectionName: string,
-  docId: string,
-  bearerToken?: string
-): Promise<Record<string, any> | null> {
+async function fetchFirestoreDocumentWithCallerToken(collectionName, docId, bearerToken) {
   const { projectId, firestoreDatabaseId } = getFirebaseConfig();
   if (!projectId || !/^[a-zA-Z0-9_.-]+$/.test(docId)) return null;
   const dbId = firestoreDatabaseId || '(default)';
   const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(dbId)}/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`;
 
-  const headers: Record<string, string> = {};
+  const headers = {};
   if (bearerToken) {
     headers.Authorization = `Bearer ${bearerToken}`;
   }
@@ -578,14 +590,14 @@ async function fetchFirestoreDocumentWithCallerToken(
   try {
     const res = await fetch(url, { headers });
     if (!res.ok) return null;
-    return (await res.json()) as Record<string, any>;
+    return await res.json();
   } catch {
     return null;
   }
 }
 
-export async function resolveEmailFromIdentifier(identifier: string): Promise<string | null> {
-  const clean = identifier.trim();
+export async function resolveEmailFromIdentifier(identifier) {
+  const clean = String(identifier || '').trim();
   if (!clean) return null;
 
   if (clean.includes('@')) {
@@ -607,51 +619,32 @@ export async function resolveEmailFromIdentifier(identifier: string): Promise<st
 }
 
 // ==================== PASSWORD RECOVERY (6-DIGIT BREVO OTP) ====================
-interface OtpChallengePayload {
-  email: string;
-  nonce: string;
-  codeHash: string;
-  exp: number;
-}
-
-function signChallengePayload(payloadB64: string): string {
+function signChallengePayload(payloadB64) {
   return crypto.createHmac('sha256', getHmacSecret()).update(payloadB64).digest('hex');
 }
 
-function hashVerificationCode(email: string, nonce: string, code: string): string {
+function hashVerificationCode(email, nonce, code) {
   return crypto
     .createHmac('sha256', getHmacSecret())
     .update(`${email.toLowerCase()}:${nonce}:${code}`)
     .digest('hex');
 }
 
-function safeEqualHex(a: string, b: string): boolean {
+function safeEqualHex(a, b) {
   const bufA = Buffer.from(a, 'utf8');
   const bufB = Buffer.from(b, 'utf8');
   if (bufA.length !== bufB.length) return false;
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-export function maskEmailAddress(email: string): string {
+export function maskEmailAddress(email) {
   const [local, domain] = email.split('@');
   if (!local || !domain) return email;
   if (local.length <= 2) return `${local[0] || '*'}***@${domain}`;
   return `${local.slice(0, 2)}${'*'.repeat(Math.min(6, Math.max(2, local.length - 2)))}@${domain}`;
 }
 
-export async function handleSendRecoveryCode(body: {
-  identifier?: string;
-}): Promise<{
-  status: number;
-  data: {
-    success: boolean;
-    challengeToken?: string;
-    maskedEmail?: string;
-    expiresInSeconds?: number;
-    message?: string;
-    error?: string;
-  };
-}> {
+export async function handleSendRecoveryCode(body) {
   const identifier = typeof body?.identifier === 'string' ? body.identifier.trim() : '';
   if (!identifier) {
     return {
@@ -690,7 +683,7 @@ export async function handleSendRecoveryCode(body: {
   const exp = now + OTP_TTL_MS;
   const codeHash = hashVerificationCode(resolvedEmail, nonce, code);
 
-  const payload: OtpChallengePayload = {
+  const payload = {
     email: resolvedEmail,
     nonce,
     codeHash,
@@ -753,18 +746,7 @@ export async function handleSendRecoveryCode(body: {
   };
 }
 
-export async function handleVerifyRecoveryCode(body: {
-  challengeToken?: string;
-  code?: string;
-}): Promise<{
-  status: number;
-  data: {
-    success: boolean;
-    verifiedEmail?: string;
-    message?: string;
-    error?: string;
-  };
-}> {
+export async function handleVerifyRecoveryCode(body) {
   const challengeToken = typeof body?.challengeToken === 'string' ? body.challengeToken.trim() : '';
   const code = typeof body?.code === 'string' ? body.code.replace(/\D/g, '').trim() : '';
 
@@ -789,14 +771,14 @@ export async function handleVerifyRecoveryCode(body: {
     return { status: 400, data: { success: false, error: 'Verification session could not be validated. Please request a new code.' } };
   }
 
-  let payload: OtpChallengePayload;
+  let payload;
   try {
-    payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as OtpChallengePayload;
+    payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
   } catch {
     return { status: 400, data: { success: false, error: 'Invalid verification session.' } };
   }
 
-  if (!payload.email || !payload.nonce || !payload.codeHash || !payload.exp) {
+  if (!payload?.email || !payload?.nonce || !payload?.codeHash || !payload?.exp) {
     return { status: 400, data: { success: false, error: 'Malformed verification session.' } };
   }
 
@@ -848,105 +830,17 @@ export async function handleVerifyRecoveryCode(body: {
 }
 
 // ==================== AUTHENTICATED TRANSACTIONAL EMAILS ====================
-export type TransactionalEmailRequest =
-  | {
-      type: 'registration';
-      toEmail: string;
-      fullName: string;
-      accountNumber: string;
-      idempotencyKey?: string;
-    }
-  | {
-      type: 'deposit_confirmed';
-      toEmail: string;
-      fullName: string;
-      accountNumber: string;
-      amount: number;
-      currency?: string;
-      reference: string;
-      method?: string;
-      balanceAfter?: number;
-      status: string;
-      transactionDate?: string;
-      depositId?: string;
-      txId?: string;
-      idempotencyKey?: string;
-    }
-  | {
-      type: 'deposit_cancelled';
-      toEmail: string;
-      fullName: string;
-      accountNumber: string;
-      amount: number;
-      currency?: string;
-      reference: string;
-      method?: string;
-      reason?: string;
-      status: string;
-      transactionDate?: string;
-      depositId?: string;
-      txId?: string;
-      idempotencyKey?: string;
-    }
-  | {
-      type: 'withdrawal_confirmed';
-      toEmail: string;
-      fullName: string;
-      accountNumber: string;
-      amount: number;
-      currency?: string;
-      reference: string;
-      destination?: string;
-      method?: string;
-      reason?: string;
-      status: string;
-      transactionDate?: string;
-      withdrawalId?: string;
-      txId?: string;
-      idempotencyKey?: string;
-    }
-  | {
-      type: 'withdrawal_cancelled';
-      toEmail: string;
-      fullName: string;
-      accountNumber: string;
-      amount: number;
-      currency?: string;
-      reference: string;
-      destination?: string;
-      method?: string;
-      balanceAfter?: number;
-      reason?: string;
-      status: string;
-      transactionDate?: string;
-      withdrawalId?: string;
-      txId?: string;
-      idempotencyKey?: string;
-    }
-  | {
-      type: 'security_alert';
-      toEmail: string;
-      fullName?: string;
-      accountNumber?: string;
-      title: string;
-      message: string;
-      idempotencyKey?: string;
-    };
-
 const DEDUP_TTL_MS = 30 * 60 * 1000; // 30 minutes
-const sentNotificationCache = new Map<string, { messageId?: string; expiresAt: number }>();
-const inFlightNotificationMap = new Map<
-  string,
-  Promise<{ status: number; data: { success: boolean; messageId?: string; deduplicated?: boolean; error?: string } }>
->();
+const sentNotificationCache = new Map();
+const inFlightNotificationMap = new Map();
 
-function pruneSentNotifications(now: number) {
+function pruneSentNotifications(now) {
   for (const [k, v] of sentNotificationCache.entries()) {
     if (v.expiresAt <= now) sentNotificationCache.delete(k);
   }
 }
 
-function buildCanonicalDedupKey(body: TransactionalEmailRequest, uid: string, toEmail: string): string | null {
+function buildCanonicalDedupKey(body, uid, toEmail) {
   if (typeof body.idempotencyKey === 'string' && body.idempotencyKey.trim()) {
     return body.idempotencyKey.trim().slice(0, 140);
   }
@@ -964,7 +858,7 @@ function buildCanonicalDedupKey(body: TransactionalEmailRequest, uid: string, to
   return null;
 }
 
-async function verifyIsActiveAdmin(uid: string, email: string | undefined, bearerToken: string): Promise<boolean> {
+async function verifyIsActiveAdmin(uid, email, bearerToken) {
   if (email && PRIMARY_ADMIN_EMAILS.has(email.trim().toLowerCase())) {
     return true;
   }
@@ -975,7 +869,7 @@ async function verifyIsActiveAdmin(uid: string, email: string | undefined, beare
   return status === 'active' && (tier === 'tier1' || tier === 'tier2');
 }
 
-function formatEmailTransactionDate(rawDate?: string): string {
+function formatEmailTransactionDate(rawDate) {
   if (rawDate) {
     const parsed = new Date(rawDate);
     if (!Number.isNaN(parsed.getTime())) {
@@ -985,13 +879,7 @@ function formatEmailTransactionDate(rawDate?: string): string {
   return new Date().toUTCString();
 }
 
-async function verifyStoredRecordStatus(
-  collections: string[],
-  recordId: string | undefined,
-  bearerToken: string,
-  allowedStatuses: string[],
-  expectedEmail?: string
-): Promise<{ ok: boolean; error?: string }> {
+async function verifyStoredRecordStatus(collections, recordId, bearerToken, allowedStatuses, expectedEmail) {
   if (!recordId || !/^[a-zA-Z0-9_.-]+$/.test(recordId)) {
     return { ok: true };
   }
@@ -1027,22 +915,15 @@ async function verifyStoredRecordStatus(
   return { ok: true };
 }
 
-export async function handleAuthenticatedEmailSend(
-  authHeader: string | undefined,
-  body: TransactionalEmailRequest
-): Promise<{
-  status: number;
-  data: { success: boolean; messageId?: string; deduplicated?: boolean; error?: string };
-}> {
+export async function handleAuthenticatedEmailSend(authHeader, body) {
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!token) {
     return { status: 401, data: { success: false, error: 'Authentication required to send transactional notifications.' } };
   }
 
-  let decoded: { uid: string; email?: string };
+  let decoded;
   try {
-    const authService = getFirebaseAdminAuth();
-    decoded = await authService.verifyIdToken(token);
+    decoded = await verifyFirebaseIdToken(token);
   } catch {
     return { status: 401, data: { success: false, error: 'Invalid or expired authentication token.' } };
   }
@@ -1074,10 +955,7 @@ export async function handleAuthenticatedEmailSend(
     }
   }
 
-  const executeSend = async (): Promise<{
-    status: number;
-    data: { success: boolean; messageId?: string; deduplicated?: boolean; error?: string };
-  }> => {
+  const executeSend = async () => {
     if (body.type === 'registration') {
       const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
       if (callerEmail !== toEmail && !isAdmin) {

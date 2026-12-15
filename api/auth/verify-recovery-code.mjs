@@ -1,6 +1,6 @@
-import { handleVerifyRecoveryCode } from '../../server/brevoService.js';
+import { handleVerifyRecoveryCode } from '../../server/brevoService.mjs';
 
-export default async function handler(req: any, res: any) {
+export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ success: false, error: 'Method not allowed' });
     return;
