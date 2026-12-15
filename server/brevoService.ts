@@ -867,6 +867,7 @@ export type TransactionalEmailRequest =
       method?: string;
       balanceAfter?: number;
       status: string;
+      transactionDate?: string;
       depositId?: string;
       txId?: string;
       idempotencyKey?: string;
@@ -882,6 +883,7 @@ export type TransactionalEmailRequest =
       method?: string;
       reason?: string;
       status: string;
+      transactionDate?: string;
       depositId?: string;
       txId?: string;
       idempotencyKey?: string;
@@ -898,6 +900,7 @@ export type TransactionalEmailRequest =
       method?: string;
       reason?: string;
       status: string;
+      transactionDate?: string;
       withdrawalId?: string;
       txId?: string;
       idempotencyKey?: string;
@@ -915,6 +918,7 @@ export type TransactionalEmailRequest =
       balanceAfter?: number;
       reason?: string;
       status: string;
+      transactionDate?: string;
       withdrawalId?: string;
       txId?: string;
       idempotencyKey?: string;
@@ -971,11 +975,22 @@ async function verifyIsActiveAdmin(uid: string, email: string | undefined, beare
   return status === 'active' && (tier === 'tier1' || tier === 'tier2');
 }
 
+function formatEmailTransactionDate(rawDate?: string): string {
+  if (rawDate) {
+    const parsed = new Date(rawDate);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toUTCString();
+    }
+  }
+  return new Date().toUTCString();
+}
+
 async function verifyStoredRecordStatus(
   collections: string[],
   recordId: string | undefined,
   bearerToken: string,
-  allowedStatuses: string[]
+  allowedStatuses: string[],
+  expectedEmail?: string
 ): Promise<{ ok: boolean; error?: string }> {
   if (!recordId || !/^[a-zA-Z0-9_.-]+$/.test(recordId)) {
     return { ok: true };
@@ -989,6 +1004,22 @@ async function verifyStoredRecordStatus(
           ok: false,
           error: `Transaction status mismatch: stored record is "${storedStatus}".`,
         };
+      }
+      if (expectedEmail) {
+        let registeredEmail = extractFirestoreStringField(docData, 'userEmail').toLowerCase();
+        if (!registeredEmail) {
+          const userId = extractFirestoreStringField(docData, 'userId');
+          if (userId) {
+            const userDoc = await fetchFirestoreDocumentWithCallerToken('users', userId, bearerToken);
+            registeredEmail = extractFirestoreStringField(userDoc, 'email').toLowerCase();
+          }
+        }
+        if (registeredEmail && registeredEmail !== expectedEmail.toLowerCase()) {
+          return {
+            ok: false,
+            error: 'Recipient email does not match the user’s registered account email.',
+          };
+        }
       }
       return { ok: true };
     }
@@ -1124,17 +1155,25 @@ export async function handleAuthenticatedEmailSend(
         ['deposits', 'payment_submissions'],
         body.depositId,
         token,
-        ['Approved', 'Completed']
+        ['Approved', 'Completed'],
+        toEmail
       );
       if (!depCheck.ok) {
         return { status: 400, data: { success: false, error: depCheck.error } };
       }
-      const txCheck = await verifyStoredRecordStatus(['transactions'], body.txId, token, ['Approved', 'Completed']);
+      const txCheck = await verifyStoredRecordStatus(
+        ['transactions'],
+        body.txId,
+        token,
+        ['Approved', 'Completed'],
+        toEmail
+      );
       if (!txCheck.ok) {
         return { status: 400, data: { success: false, error: txCheck.error } };
       }
 
       const formattedAmount = amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const formattedDate = formatEmailTransactionDate(body.transactionDate);
       const balanceRow =
         typeof body.balanceAfter === 'number' && Number.isFinite(body.balanceAfter)
           ? `<tr>
@@ -1160,6 +1199,10 @@ export async function handleAuthenticatedEmailSend(
               <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(reference)}</td>
             </tr>
             <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Date</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(formattedDate)}</td>
+            </tr>
+            <tr>
               <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Account Number</td>
               <td style="padding:12px 16px;font-size:13px;font-weight:600;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(accountNumber || 'Primary Account')}</td>
             </tr>
@@ -1175,7 +1218,7 @@ export async function handleAuthenticatedEmailSend(
         `,
       });
 
-      const textContent = `Aegis Online Bank — Deposit Confirmed\n\nDear ${fullName},\nYour deposit of $${formattedAmount} ${currency} has been confirmed and credited.\nTransaction Reference: ${reference}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
+      const textContent = `Aegis Online Bank — Deposit Confirmed\n\nDear ${fullName},\nYour deposit of $${formattedAmount} ${currency} has been confirmed and credited.\nTransaction Reference: ${reference}\nDate: ${formattedDate}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
 
       const res = await sendBrevoEmail({
         toEmail,
@@ -1218,7 +1261,8 @@ export async function handleAuthenticatedEmailSend(
         ['deposits', 'payment_submissions'],
         body.depositId,
         token,
-        ['Cancelled', 'Rejected', 'Reversed']
+        ['Cancelled', 'Rejected', 'Reversed'],
+        toEmail
       );
       if (!depCheck.ok) {
         return { status: 400, data: { success: false, error: depCheck.error } };
@@ -1227,13 +1271,15 @@ export async function handleAuthenticatedEmailSend(
         ['transactions'],
         body.txId,
         token,
-        ['Cancelled', 'Rejected', 'Reversed']
+        ['Cancelled', 'Rejected', 'Reversed'],
+        toEmail
       );
       if (!txCheck.ok) {
         return { status: 400, data: { success: false, error: txCheck.error } };
       }
 
       const formattedAmount = amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const formattedDate = formatEmailTransactionDate(body.transactionDate);
       const htmlContent = buildInstitutionalEmailHtml({
         eyebrow: 'Deposit Status Notice',
         heading: `Deposit Request ${normalizedStatus}`,
@@ -1255,6 +1301,10 @@ export async function handleAuthenticatedEmailSend(
               <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(reference)}</td>
             </tr>
             <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Date</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(formattedDate)}</td>
+            </tr>
+            <tr>
               <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Account Number</td>
               <td style="padding:12px 16px;font-size:13px;font-weight:600;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(accountNumber || 'Primary Account')}</td>
             </tr>
@@ -1269,7 +1319,7 @@ export async function handleAuthenticatedEmailSend(
         `,
       });
 
-      const textContent = `Aegis Online Bank — Deposit ${normalizedStatus}\n\nDear ${fullName},\nYour deposit of $${formattedAmount} ${currency} (Ref: ${reference}) has been marked as ${normalizedStatus}.\nReason: ${reason}\nAccount Number: ${accountNumber}`;
+      const textContent = `Aegis Online Bank — Deposit ${normalizedStatus}\n\nDear ${fullName},\nYour deposit of $${formattedAmount} ${currency} (Ref: ${reference}) on ${formattedDate} has been marked as ${normalizedStatus}.\nReason: ${reason}\nAccount Number: ${accountNumber}`;
 
       const res = await sendBrevoEmail({
         toEmail,
@@ -1308,16 +1358,29 @@ export async function handleAuthenticatedEmailSend(
         return { status: 400, data: { success: false, error: 'Valid withdrawal amount and reference are required.' } };
       }
 
-      const wdCheck = await verifyStoredRecordStatus(['withdrawals'], body.withdrawalId, token, ['Approved', 'Completed']);
+      const wdCheck = await verifyStoredRecordStatus(
+        ['withdrawals'],
+        body.withdrawalId,
+        token,
+        ['Approved', 'Completed'],
+        toEmail
+      );
       if (!wdCheck.ok) {
         return { status: 400, data: { success: false, error: wdCheck.error } };
       }
-      const txCheck = await verifyStoredRecordStatus(['transactions'], body.txId, token, ['Approved', 'Completed']);
+      const txCheck = await verifyStoredRecordStatus(
+        ['transactions'],
+        body.txId,
+        token,
+        ['Approved', 'Completed'],
+        toEmail
+      );
       if (!txCheck.ok) {
         return { status: 400, data: { success: false, error: txCheck.error } };
       }
 
       const formattedAmount = amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const formattedDate = formatEmailTransactionDate(body.transactionDate);
       const htmlContent = buildInstitutionalEmailHtml({
         eyebrow: 'Withdrawal Confirmation',
         heading: 'Withdrawal Approved & Processed',
@@ -1339,6 +1402,10 @@ export async function handleAuthenticatedEmailSend(
               <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(reference)}</td>
             </tr>
             <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Date</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(formattedDate)}</td>
+            </tr>
+            <tr>
               <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Destination</td>
               <td style="padding:12px 16px;font-size:13px;color:#1E293B;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(destination)}</td>
             </tr>
@@ -1353,7 +1420,7 @@ export async function handleAuthenticatedEmailSend(
         `,
       });
 
-      const textContent = `Aegis Online Bank — Withdrawal Approved\n\nDear ${fullName},\nYour withdrawal of $${formattedAmount} ${currency} to ${destination} has been approved and processed.\nReference: ${reference}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
+      const textContent = `Aegis Online Bank — Withdrawal Approved\n\nDear ${fullName},\nYour withdrawal of $${formattedAmount} ${currency} to ${destination} on ${formattedDate} has been approved and processed.\nReference: ${reference}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
 
       const res = await sendBrevoEmail({
         toEmail,
@@ -1397,7 +1464,8 @@ export async function handleAuthenticatedEmailSend(
         ['withdrawals'],
         body.withdrawalId,
         token,
-        ['Cancelled', 'Rejected', 'Reversed']
+        ['Cancelled', 'Rejected', 'Reversed'],
+        toEmail
       );
       if (!wdCheck.ok) {
         return { status: 400, data: { success: false, error: wdCheck.error } };
@@ -1406,13 +1474,15 @@ export async function handleAuthenticatedEmailSend(
         ['transactions'],
         body.txId,
         token,
-        ['Cancelled', 'Rejected', 'Reversed']
+        ['Cancelled', 'Rejected', 'Reversed'],
+        toEmail
       );
       if (!txCheck.ok) {
         return { status: 400, data: { success: false, error: txCheck.error } };
       }
 
       const formattedAmount = amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const formattedDate = formatEmailTransactionDate(body.transactionDate);
       const balanceRow =
         typeof body.balanceAfter === 'number' && Number.isFinite(body.balanceAfter)
           ? `<tr>
@@ -1442,6 +1512,10 @@ export async function handleAuthenticatedEmailSend(
               <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(reference)}</td>
             </tr>
             <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Date</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(formattedDate)}</td>
+            </tr>
+            <tr>
               <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Destination</td>
               <td style="padding:12px 16px;font-size:13px;color:#1E293B;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(destination)} (${escapeHtml(methodLabel)})</td>
             </tr>
@@ -1457,7 +1531,7 @@ export async function handleAuthenticatedEmailSend(
         `,
       });
 
-      const textContent = `Aegis Online Bank — Withdrawal ${normalizedStatus}\n\nDear ${fullName},\nYour withdrawal of $${formattedAmount} ${currency} (Ref: ${reference}) was marked as ${normalizedStatus}.\nReason: ${reason}\nAccount Number: ${accountNumber}`;
+      const textContent = `Aegis Online Bank — Withdrawal ${normalizedStatus}\n\nDear ${fullName},\nYour withdrawal of $${formattedAmount} ${currency} (Ref: ${reference}) on ${formattedDate} was marked as ${normalizedStatus}.\nReason: ${reason}\nAccount Number: ${accountNumber}`;
 
       const res = await sendBrevoEmail({
         toEmail,

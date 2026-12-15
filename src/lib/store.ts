@@ -1725,16 +1725,6 @@ class AegisStore {
           ...(updates.photoUrl && updates.photoUrl.startsWith('http') ? { photoURL: updates.photoUrl } : {}),
         }).catch(() => {});
       }
-      if (updates.pin !== undefined && updates.pin !== user.pin) {
-        await dispatchTransactionalEmail({
-          type: 'security_alert',
-          toEmail: user.email,
-          fullName: `${user.fullName} ${user.surname}`,
-          accountNumber: user.accountNumber,
-          title: 'Security PIN Updated',
-          message: 'Your 4-digit transaction authorization PIN has been updated on your Aegis Online Bank account.',
-        }).catch(() => {});
-      }
       return { success: true };
     } catch (e: any) {
       return { success: false, error: formatFriendlyAppError(e, 'Failed to update profile.') };
@@ -1755,14 +1745,6 @@ class AegisStore {
           message: 'Your account login password has been updated.',
           type: 'security',
         });
-        await dispatchTransactionalEmail({
-          type: 'security_alert',
-          toEmail: user.email,
-          fullName: `${user.fullName} ${user.surname}`,
-          accountNumber: user.accountNumber,
-          title: 'Account Login Password Updated',
-          message: 'Your Aegis Online Bank login password was successfully updated. If you did not authorize this change, contact Client Support immediately.',
-        }).catch(() => {});
       }
       return { success: true };
     } catch (err: any) {
@@ -2033,6 +2015,7 @@ class AegisStore {
         method: result.sourceData.method,
         balanceAfter: result.newBalance,
         status: 'Approved',
+        transactionDate: result.bankTx.createdAt || now,
         depositId,
         idempotencyKey: `deposit_confirmed:${depositId}`,
       });
@@ -2148,6 +2131,7 @@ class AegisStore {
           method: res.sourceData.method,
           reason: cancelReason,
           status: 'Cancelled',
+          transactionDate: now,
           depositId,
           idempotencyKey: `deposit_cancelled:${depositId}`,
         });
@@ -2295,6 +2279,7 @@ class AegisStore {
         method: 'Bank_Wire',
         balanceAfter: result.newBalance,
         status: 'Approved',
+        transactionDate: result.newTx.createdAt || now,
         depositId: result.depositDoc.id,
         idempotencyKey: `deposit_confirmed:${result.depositDoc.id}`,
       });
@@ -2538,6 +2523,7 @@ class AegisStore {
         method: result.wd.method,
         reason: reason?.trim() || 'Withdrawal authorized and disbursed.',
         status: 'Approved',
+        transactionDate: now,
         withdrawalId: result.wd.id,
         idempotencyKey: `withdrawal_confirmed:${result.wd.id}`,
       });
@@ -2657,6 +2643,7 @@ class AegisStore {
         balanceAfter: result.restoredBalance,
         reason: cancelReason,
         status: 'Cancelled',
+        transactionDate: now,
         withdrawalId: result.wd.id,
         idempotencyKey: `withdrawal_cancelled:${result.wd.id}`,
       });
@@ -2872,6 +2859,7 @@ class AegisStore {
           method: result.txData.type === 'deposit' ? 'Bank_Wire' : 'Crypto',
           balanceAfter: result.newBalance,
           status: 'Completed',
+          transactionDate: result.txData.createdAt || now,
           depositId: result.txData.linkedRecordId,
           txId,
           idempotencyKey: `deposit_confirmed:${result.txData.linkedRecordId || txId}`,
@@ -2892,6 +2880,7 @@ class AegisStore {
           method: 'Bank_Wire',
           reason: reason || 'Approved by clearing desk',
           status: 'Completed',
+          transactionDate: result.txData.createdAt || now,
           txId,
           idempotencyKey: `withdrawal_confirmed:${txId}`,
         });
@@ -3002,6 +2991,7 @@ class AegisStore {
           method: result.txData.type === 'deposit' ? 'Bank_Wire' : 'Crypto',
           reason: cancelReason,
           status: 'Reversed',
+          transactionDate: result.txData.createdAt || now,
           txId,
           idempotencyKey: `deposit_cancelled:${result.txData.linkedRecordId || txId}`,
         });
@@ -3022,6 +3012,7 @@ class AegisStore {
           balanceAfter: result.restoredBalance,
           reason: cancelReason,
           status: 'Reversed',
+          transactionDate: result.txData.createdAt || now,
           txId,
           idempotencyKey: `withdrawal_cancelled:${txId}`,
         });
@@ -3556,18 +3547,6 @@ class AegisStore {
         reason: actionReason,
         details: `Account ${user.accountNumber} (${user.email}) status changed from ${prevStatus} to ${newStatus}.`,
       });
-
-      await dispatchTransactionalEmail({
-        type: 'security_alert',
-        toEmail: user.email,
-        fullName: `${user.fullName} ${user.surname}`,
-        accountNumber: user.accountNumber,
-        title: newStatus === 'suspended' ? 'Account Security Restriction Placed' : 'Account Access Restored',
-        message:
-          newStatus === 'suspended'
-            ? `Your account has been placed under a temporary security restriction (${actionReason}). Please contact Client Support for review.`
-            : 'Security clearance has been completed and full transaction access has been restored on your Aegis Online Bank account.',
-      }).catch(() => {});
 
       return { success: true, user: { ...user, status: newStatus, updatedAt: now } };
     } catch (err: any) {

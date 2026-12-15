@@ -19,6 +19,7 @@ export type TransactionalEmailPayload =
       method?: string;
       balanceAfter?: number;
       status: string;
+      transactionDate?: string;
       depositId?: string;
       txId?: string;
       idempotencyKey?: string;
@@ -34,6 +35,7 @@ export type TransactionalEmailPayload =
       method?: string;
       reason?: string;
       status: string;
+      transactionDate?: string;
       depositId?: string;
       txId?: string;
       idempotencyKey?: string;
@@ -50,6 +52,7 @@ export type TransactionalEmailPayload =
       method?: string;
       reason?: string;
       status: string;
+      transactionDate?: string;
       withdrawalId?: string;
       txId?: string;
       idempotencyKey?: string;
@@ -67,6 +70,7 @@ export type TransactionalEmailPayload =
       balanceAfter?: number;
       reason?: string;
       status: string;
+      transactionDate?: string;
       withdrawalId?: string;
       txId?: string;
       idempotencyKey?: string;
