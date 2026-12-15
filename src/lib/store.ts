@@ -4719,3 +4719,18 @@ class AegisStore {
 }
 
 export const store = new AegisStore();
+export function formatFriendlyAppError(err: unknown): string {
+  if (!err) return "Something went wrong. Please try again.";
+  if (typeof err === "string") return err;
+  if (err instanceof Error && err.message) return err.message;
+  if (typeof err === "object" && "message" in err && typeof (err as { message?: unknown }).message === "string") {
+    return (err as { message: string }).message;
+  }
+  return "An unexpected error occurred. Please try again.";
+}
+
+export function validateCryptoWalletConfig(config: unknown): boolean {
+  if (!config || typeof config !== "object") return false;
+  const record = config as Record<string, unknown>;
+  return Object.values(record).some((val) => typeof val === "string" && val.trim().length > 0);
+}
