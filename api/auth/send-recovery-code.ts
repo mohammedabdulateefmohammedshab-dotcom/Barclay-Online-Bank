@@ -1,4 +1,4 @@
-import { handleSendRecoveryCode } from '../../server/brevoService.ts';
+import { handleSendRecoveryCode } from '../../server/brevoService.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {

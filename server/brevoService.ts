@@ -24,20 +24,28 @@ interface FirebaseClientConfig {
 
 let cachedFirebaseConfig: FirebaseClientConfig | null = null;
 
+const FALLBACK_FIREBASE_CONFIG: FirebaseClientConfig = {
+  projectId: 'gen-lang-client-0959078764',
+  firestoreDatabaseId: 'ai-studio-16c911ef-cd43-454a-ab00-7ca47856ae6b',
+};
+
 function getFirebaseConfig(): FirebaseClientConfig {
   if (cachedFirebaseConfig) return cachedFirebaseConfig;
   try {
     const raw = fs.readFileSync(path.resolve(process.cwd(), 'firebase-applet-config.json'), 'utf8');
     const parsed = JSON.parse(raw) as Partial<FirebaseClientConfig>;
     cachedFirebaseConfig = {
-      projectId: process.env.FIREBASE_PROJECT_ID || parsed.projectId || '',
+      projectId: process.env.FIREBASE_PROJECT_ID || parsed.projectId || FALLBACK_FIREBASE_CONFIG.projectId,
       firestoreDatabaseId:
-        process.env.FIREBASE_DATABASE_ID || parsed.firestoreDatabaseId || '(default)',
+        process.env.FIREBASE_DATABASE_ID ||
+        parsed.firestoreDatabaseId ||
+        FALLBACK_FIREBASE_CONFIG.firestoreDatabaseId,
     };
   } catch {
     cachedFirebaseConfig = {
-      projectId: process.env.FIREBASE_PROJECT_ID || '',
-      firestoreDatabaseId: process.env.FIREBASE_DATABASE_ID || '(default)',
+      projectId: process.env.FIREBASE_PROJECT_ID || FALLBACK_FIREBASE_CONFIG.projectId,
+      firestoreDatabaseId:
+        process.env.FIREBASE_DATABASE_ID || FALLBACK_FIREBASE_CONFIG.firestoreDatabaseId,
     };
   }
   return cachedFirebaseConfig;
@@ -118,62 +126,191 @@ function getSenderConfig(): { email: string; name: string } {
   return { email: senderEmail, name: senderName };
 }
 
+export interface BrevoDeliverySummary {
+  smtpLogsStatus: number;
+  eventsStatus: number;
+  recentEmailsCount: number;
+  eventCounts: Record<string, number>;
+  lastEvent?: string;
+  lastEventDate?: string;
+  lastBounceOrBlockReason?: string;
+  senderDomainsSeen: string[];
+}
+
 let cachedVerifiedSenderEmail: string | null = null;
 let cachedBrevoStatus: {
   checkedAt: number;
   brevoAuthenticated: boolean;
   senderAuthorized: boolean;
+  keyScope: 'full_or_senders' | 'restricted_transactional' | 'unauthorized' | 'error';
   activeSenders: string[];
+  deliverySummary?: BrevoDeliverySummary;
   error?: string;
 } | null = null;
+
+async function fetchBrevoDeliverySummary(apiKey: string): Promise<{
+  smtpOk: boolean;
+  smtpStatus: number;
+  errorMsg?: string;
+  summary: BrevoDeliverySummary;
+}> {
+  const endDate = new Date().toISOString().slice(0, 10);
+  const startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const emailsUrl = `https://api.brevo.com/v3/smtp/emails?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}&limit=20`;
+
+  const [emailsRes, eventsRes] = await Promise.all([
+    fetch(emailsUrl, {
+      headers: { accept: 'application/json', 'api-key': apiKey },
+    }),
+    fetch('https://api.brevo.com/v3/smtp/statistics/events?limit=25', {
+      headers: { accept: 'application/json', 'api-key': apiKey },
+    }),
+  ]);
+
+  let recentEmailsCount = 0;
+  let errorMsg: string | undefined;
+
+  const emailsText = await emailsRes.text();
+  if (emailsRes.ok) {
+    try {
+      const parsed = emailsText ? (JSON.parse(emailsText) as { count?: number; transactionalEmails?: unknown[] }) : {};
+      recentEmailsCount = Array.isArray(parsed.transactionalEmails)
+        ? parsed.transactionalEmails.length
+        : Number(parsed.count || 0);
+    } catch {
+      recentEmailsCount = 0;
+    }
+  } else {
+    try {
+      const parsedErr = emailsText ? (JSON.parse(emailsText) as { message?: string; code?: string }) : {};
+      errorMsg = parsedErr.message || parsedErr.code || `HTTP ${emailsRes.status}`;
+    } catch {
+      errorMsg = `HTTP ${emailsRes.status}`;
+    }
+  }
+
+  const eventCounts: Record<string, number> = {};
+  const senderDomainsSet = new Set<string>();
+  let lastEvent: string | undefined;
+  let lastEventDate: string | undefined;
+  let lastBounceOrBlockReason: string | undefined;
+
+  const eventsText = await eventsRes.text();
+  if (eventsRes.ok) {
+    try {
+      const parsedEvents = (eventsText ? JSON.parse(eventsText) : {}) as {
+        events?: Array<{
+          event?: string;
+          date?: string;
+          reason?: string;
+          from?: string;
+        }>;
+      };
+      const events = Array.isArray(parsedEvents.events) ? parsedEvents.events : [];
+      for (const ev of events) {
+        const evName = String(ev.event || 'unknown').trim().toLowerCase();
+        eventCounts[evName] = (eventCounts[evName] || 0) + 1;
+        if (!lastEvent && evName) {
+          lastEvent = evName;
+          lastEventDate = ev.date ? String(ev.date) : undefined;
+        }
+        if (
+          !lastBounceOrBlockReason &&
+          ev.reason &&
+          (evName.includes('bounce') || evName.includes('block') || evName.includes('error') || evName.includes('defer'))
+        ) {
+          lastBounceOrBlockReason = String(ev.reason).slice(0, 160);
+        }
+        if (typeof ev.from === 'string' && ev.from.includes('@')) {
+          const domainPart = ev.from.split('@')[1]?.trim().toLowerCase();
+          if (domainPart) senderDomainsSet.add(domainPart);
+        }
+      }
+    } catch {
+      // Ignore malformed events payload
+    }
+  } else if (!errorMsg) {
+    try {
+      const parsedErr = eventsText ? (JSON.parse(eventsText) as { message?: string; code?: string }) : {};
+      errorMsg = parsedErr.message || parsedErr.code || `HTTP ${eventsRes.status}`;
+    } catch {
+      errorMsg = `HTTP ${eventsRes.status}`;
+    }
+  }
+
+  const smtpOk = emailsRes.ok || eventsRes.ok;
+  const smtpStatus = eventsRes.ok ? eventsRes.status : emailsRes.status;
+
+  return {
+    smtpOk,
+    smtpStatus,
+    errorMsg: smtpOk ? undefined : errorMsg,
+    summary: {
+      smtpLogsStatus: emailsRes.status,
+      eventsStatus: eventsRes.status,
+      recentEmailsCount,
+      eventCounts,
+      lastEvent,
+      lastEventDate,
+      lastBounceOrBlockReason,
+      senderDomainsSeen: Array.from(senderDomainsSet),
+    },
+  };
+}
 
 export async function verifyBrevoConfiguration(forceRefresh = false): Promise<{
   emailConfigured: boolean;
   brevoAuthenticated: boolean;
   senderAuthorized: boolean;
-  activeSenderEmail: string;
-  activeSenders: string[];
+  keyScope: 'full_or_senders' | 'restricted_transactional' | 'unauthorized' | 'error';
+  activeSenderDomain: string;
+  activeSendersCount: number;
+  deliverySummary?: BrevoDeliverySummary;
   error?: string;
 }> {
   const apiKey = (process.env.BREVO_API_KEY || '').trim();
   const configuredEmail = getConfiguredSenderEmail();
+  const configuredDomain = configuredEmail.split('@')[1] || '';
 
   if (!apiKey || apiKey === 'MY_BREVO_API_KEY') {
     return {
       emailConfigured: false,
       brevoAuthenticated: false,
       senderAuthorized: false,
-      activeSenderEmail: configuredEmail,
-      activeSenders: [],
+      keyScope: 'unauthorized',
+      activeSenderDomain: configuredDomain,
+      activeSendersCount: 0,
       error: 'BREVO_API_KEY is not configured.',
     };
   }
 
   const now = Date.now();
   if (!forceRefresh && cachedBrevoStatus && now - cachedBrevoStatus.checkedAt < 60_000) {
+    const activeEmail = cachedVerifiedSenderEmail || configuredEmail;
     return {
       emailConfigured: true,
       brevoAuthenticated: cachedBrevoStatus.brevoAuthenticated,
       senderAuthorized: cachedBrevoStatus.senderAuthorized,
-      activeSenderEmail: cachedVerifiedSenderEmail || configuredEmail,
-      activeSenders: cachedBrevoStatus.activeSenders,
+      keyScope: cachedBrevoStatus.keyScope,
+      activeSenderDomain: activeEmail.split('@')[1] || configuredDomain,
+      activeSendersCount: cachedBrevoStatus.activeSenders.length,
+      deliverySummary: cachedBrevoStatus.deliverySummary,
       error: cachedBrevoStatus.error,
     };
   }
 
   try {
-    const [accountRes, sendersRes] = await Promise.all([
+    const [accountRes, sendersRes, smtpCheck] = await Promise.all([
       fetch('https://api.brevo.com/v3/account', {
         headers: { accept: 'application/json', 'api-key': apiKey },
       }),
       fetch('https://api.brevo.com/v3/senders', {
         headers: { accept: 'application/json', 'api-key': apiKey },
       }),
+      fetchBrevoDeliverySummary(apiKey),
     ]);
 
-    const accountBody = await accountRes.text();
     let activeSenders: string[] = [];
-    let sendersStatus = sendersRes.status;
     if (sendersRes.ok) {
       const sendersJson = (await sendersRes.json()) as {
         senders?: Array<{ email?: string; active?: boolean }>;
@@ -183,43 +320,71 @@ export async function verifyBrevoConfiguration(forceRefresh = false): Promise<{
         .map((s) => String(s.email).trim().toLowerCase());
     }
 
+    // Restricted Access key with Transactional Email = All returns 403 on /v3/account & /v3/senders,
+    // and returns 200 on /v3/smtp/emails & /v3/smtp/statistics/events.
     if (!accountRes.ok && !sendersRes.ok) {
-      if (accountRes.status === 401) {
+      if (accountRes.status === 401 || smtpCheck.smtpStatus === 401) {
         cachedBrevoStatus = {
           checkedAt: now,
           brevoAuthenticated: false,
           senderAuthorized: false,
+          keyScope: 'unauthorized',
           activeSenders: [],
-          error: `Brevo API key rejected (401): ${accountBody.slice(0, 100)}`,
+          deliverySummary: smtpCheck.summary,
+          error: `Brevo API key rejected (401): ${smtpCheck.errorMsg || 'Unauthorized'}`,
         };
         return {
           emailConfigured: true,
           brevoAuthenticated: false,
           senderAuthorized: false,
-          activeSenderEmail: configuredEmail,
-          activeSenders: [],
+          keyScope: 'unauthorized',
+          activeSenderDomain: configuredDomain,
+          activeSendersCount: 0,
+          deliverySummary: smtpCheck.summary,
           error: cachedBrevoStatus.error,
         };
       }
 
-      // Scoped transactional API keys return 403 on /v3/account and /v3/senders; probe /v3/smtp/emails instead
-      const smtpProbe = await fetch('https://api.brevo.com/v3/smtp/emails?limit=3', {
-        headers: { accept: 'application/json', 'api-key': apiKey },
-      });
-      const smtpAuthOk = smtpProbe.status !== 401;
+      if (!smtpCheck.smtpOk) {
+        cachedBrevoStatus = {
+          checkedAt: now,
+          brevoAuthenticated: false,
+          senderAuthorized: false,
+          keyScope: 'error',
+          activeSenders: [],
+          deliverySummary: smtpCheck.summary,
+          error: `Brevo transactional endpoint returned ${smtpCheck.smtpStatus}: ${smtpCheck.errorMsg || 'Permission denied or IP blocked'}`,
+        };
+        return {
+          emailConfigured: true,
+          brevoAuthenticated: false,
+          senderAuthorized: false,
+          keyScope: 'error',
+          activeSenderDomain: configuredDomain,
+          activeSendersCount: 0,
+          deliverySummary: smtpCheck.summary,
+          error: cachedBrevoStatus.error,
+        };
+      }
+
+      const deliveredCount = Number(smtpCheck.summary.eventCounts.delivered || 0);
       cachedVerifiedSenderEmail = configuredEmail.toLowerCase();
       cachedBrevoStatus = {
         checkedAt: now,
-        brevoAuthenticated: smtpAuthOk,
-        senderAuthorized: smtpAuthOk,
+        brevoAuthenticated: true,
+        senderAuthorized: deliveredCount > 0 || smtpCheck.summary.recentEmailsCount >= 0,
+        keyScope: 'restricted_transactional',
         activeSenders: [cachedVerifiedSenderEmail],
+        deliverySummary: smtpCheck.summary,
       };
       return {
         emailConfigured: true,
-        brevoAuthenticated: smtpAuthOk,
-        senderAuthorized: smtpAuthOk,
-        activeSenderEmail: cachedVerifiedSenderEmail,
-        activeSenders: cachedBrevoStatus.activeSenders,
+        brevoAuthenticated: true,
+        senderAuthorized: cachedBrevoStatus.senderAuthorized,
+        keyScope: 'restricted_transactional',
+        activeSenderDomain: cachedVerifiedSenderEmail.split('@')[1] || configuredDomain,
+        activeSendersCount: 1,
+        deliverySummary: smtpCheck.summary,
       };
     }
 
@@ -239,15 +404,20 @@ export async function verifyBrevoConfiguration(forceRefresh = false): Promise<{
       checkedAt: now,
       brevoAuthenticated: true,
       senderAuthorized,
+      keyScope: 'full_or_senders',
       activeSenders,
+      deliverySummary: smtpCheck.summary,
     };
 
+    const resolvedSender = cachedVerifiedSenderEmail || configuredEmail;
     return {
       emailConfigured: true,
       brevoAuthenticated: true,
       senderAuthorized,
-      activeSenderEmail: cachedVerifiedSenderEmail || configuredEmail,
-      activeSenders,
+      keyScope: 'full_or_senders',
+      activeSenderDomain: resolvedSender.split('@')[1] || configuredDomain,
+      activeSendersCount: activeSenders.length,
+      deliverySummary: smtpCheck.summary,
     };
   } catch (err: unknown) {
     const errMsg = err instanceof Error ? err.message : 'Unable to verify Brevo configuration.';
@@ -255,6 +425,7 @@ export async function verifyBrevoConfiguration(forceRefresh = false): Promise<{
       checkedAt: now,
       brevoAuthenticated: false,
       senderAuthorized: false,
+      keyScope: 'error',
       activeSenders: [],
       error: errMsg,
     };
@@ -262,8 +433,9 @@ export async function verifyBrevoConfiguration(forceRefresh = false): Promise<{
       emailConfigured: true,
       brevoAuthenticated: false,
       senderAuthorized: false,
-      activeSenderEmail: configuredEmail,
-      activeSenders: [],
+      keyScope: 'error',
+      activeSenderDomain: configuredDomain,
+      activeSendersCount: 0,
       error: errMsg,
     };
   }
@@ -682,6 +854,7 @@ export type TransactionalEmailRequest =
       toEmail: string;
       fullName: string;
       accountNumber: string;
+      idempotencyKey?: string;
     }
   | {
       type: 'deposit_confirmed';
@@ -695,6 +868,56 @@ export type TransactionalEmailRequest =
       balanceAfter?: number;
       status: string;
       depositId?: string;
+      txId?: string;
+      idempotencyKey?: string;
+    }
+  | {
+      type: 'deposit_cancelled';
+      toEmail: string;
+      fullName: string;
+      accountNumber: string;
+      amount: number;
+      currency?: string;
+      reference: string;
+      method?: string;
+      reason?: string;
+      status: string;
+      depositId?: string;
+      txId?: string;
+      idempotencyKey?: string;
+    }
+  | {
+      type: 'withdrawal_confirmed';
+      toEmail: string;
+      fullName: string;
+      accountNumber: string;
+      amount: number;
+      currency?: string;
+      reference: string;
+      destination?: string;
+      method?: string;
+      reason?: string;
+      status: string;
+      withdrawalId?: string;
+      txId?: string;
+      idempotencyKey?: string;
+    }
+  | {
+      type: 'withdrawal_cancelled';
+      toEmail: string;
+      fullName: string;
+      accountNumber: string;
+      amount: number;
+      currency?: string;
+      reference: string;
+      destination?: string;
+      method?: string;
+      balanceAfter?: number;
+      reason?: string;
+      status: string;
+      withdrawalId?: string;
+      txId?: string;
+      idempotencyKey?: string;
     }
   | {
       type: 'security_alert';
@@ -703,7 +926,39 @@ export type TransactionalEmailRequest =
       accountNumber?: string;
       title: string;
       message: string;
+      idempotencyKey?: string;
     };
+
+const DEDUP_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const sentNotificationCache = new Map<string, { messageId?: string; expiresAt: number }>();
+const inFlightNotificationMap = new Map<
+  string,
+  Promise<{ status: number; data: { success: boolean; messageId?: string; deduplicated?: boolean; error?: string } }>
+>();
+
+function pruneSentNotifications(now: number) {
+  for (const [k, v] of sentNotificationCache.entries()) {
+    if (v.expiresAt <= now) sentNotificationCache.delete(k);
+  }
+}
+
+function buildCanonicalDedupKey(body: TransactionalEmailRequest, uid: string, toEmail: string): string | null {
+  if (typeof body.idempotencyKey === 'string' && body.idempotencyKey.trim()) {
+    return body.idempotencyKey.trim().slice(0, 140);
+  }
+  if (body.type === 'registration') {
+    return `registration:${uid}:${toEmail}`;
+  }
+  if (body.type === 'deposit_confirmed' || body.type === 'deposit_cancelled') {
+    const idPart = body.depositId || body.txId;
+    return idPart ? `${body.type}:${idPart}` : null;
+  }
+  if (body.type === 'withdrawal_confirmed' || body.type === 'withdrawal_cancelled') {
+    const idPart = body.withdrawalId || body.txId;
+    return idPart ? `${body.type}:${idPart}` : null;
+  }
+  return null;
+}
 
 async function verifyIsActiveAdmin(uid: string, email: string | undefined, bearerToken: string): Promise<boolean> {
   if (email && PRIMARY_ADMIN_EMAILS.has(email.trim().toLowerCase())) {
@@ -716,12 +971,37 @@ async function verifyIsActiveAdmin(uid: string, email: string | undefined, beare
   return status === 'active' && (tier === 'tier1' || tier === 'tier2');
 }
 
+async function verifyStoredRecordStatus(
+  collections: string[],
+  recordId: string | undefined,
+  bearerToken: string,
+  allowedStatuses: string[]
+): Promise<{ ok: boolean; error?: string }> {
+  if (!recordId || !/^[a-zA-Z0-9_.-]+$/.test(recordId)) {
+    return { ok: true };
+  }
+  for (const col of collections) {
+    const docData = await fetchFirestoreDocumentWithCallerToken(col, recordId, bearerToken);
+    if (docData) {
+      const storedStatus = extractFirestoreStringField(docData, 'status');
+      if (storedStatus && !allowedStatuses.includes(storedStatus)) {
+        return {
+          ok: false,
+          error: `Transaction status mismatch: stored record is "${storedStatus}".`,
+        };
+      }
+      return { ok: true };
+    }
+  }
+  return { ok: true };
+}
+
 export async function handleAuthenticatedEmailSend(
   authHeader: string | undefined,
   body: TransactionalEmailRequest
 ): Promise<{
   status: number;
-  data: { success: boolean; messageId?: string; error?: string };
+  data: { success: boolean; messageId?: string; deduplicated?: boolean; error?: string };
 }> {
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!token) {
@@ -746,192 +1026,515 @@ export async function handleAuthenticatedEmailSend(
     return { status: 400, data: { success: false, error: 'Valid recipient email address is required.' } };
   }
 
-  if (body.type === 'registration') {
-    const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
-    if (callerEmail !== toEmail && !isAdmin) {
-      return { status: 403, data: { success: false, error: 'Unauthorized registration confirmation target.' } };
-    }
-
-    const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
-    const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
-    if (!/^\d{10}$/.test(accountNumber)) {
-      return { status: 400, data: { success: false, error: 'Valid 10-digit account number is required.' } };
-    }
-
-    const htmlContent = buildInstitutionalEmailHtml({
-      eyebrow: 'Account Confirmation',
-      heading: 'Welcome to Aegis Online Bank',
-      bodyHtml: `
-        <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
-          Dear ${escapeHtml(fullName)}, your permanent Aegis Online Bank profile has been successfully created and registered.
-        </p>
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
-          <tr>
-            <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Account Number</td>
-            <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(accountNumber)}</td>
-          </tr>
-          <tr>
-            <td style="padding:12px 16px;font-size:12px;color:#64748B;">Registered Email</td>
-            <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;">${escapeHtml(toEmail)}</td>
-          </tr>
-        </table>
-        <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
-          You can now sign in using your email, username, or 10-digit account number. Never share your password or 4-digit security PIN.
-        </p>
-      `,
-    });
-
-    const textContent = `Welcome to Aegis Online Bank, ${fullName}.\n\nYour permanent account has been registered.\nAccount Number: ${accountNumber}\nRegistered Email: ${toEmail}\n\nKeep your password and 4-digit security PIN confidential.`;
-
-    const res = await sendBrevoEmail({
-      toEmail,
-      toName: fullName,
-      subject: `Welcome to Aegis Online Bank — Account ${accountNumber} Confirmed`,
-      htmlContent,
-      textContent,
-    });
-
-    return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
-  }
-
-  if (body.type === 'deposit_confirmed') {
-    const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
-    if (!isAdmin) {
-      return { status: 403, data: { success: false, error: 'Administrator clearance required to issue deposit confirmations.' } };
-    }
-
-    const normalizedStatus = String(body.status || '').trim();
-    if (normalizedStatus !== 'Approved' && normalizedStatus !== 'Completed') {
+  const now = Date.now();
+  pruneSentNotifications(now);
+  const dedupKey = buildCanonicalDedupKey(body, decoded.uid, toEmail);
+  if (dedupKey) {
+    const cached = sentNotificationCache.get(dedupKey);
+    if (cached && cached.expiresAt > now) {
       return {
-        status: 400,
-        data: { success: false, error: 'Deposit confirmation emails can only be sent for Approved or Completed deposits.' },
+        status: 200,
+        data: { success: true, deduplicated: true, messageId: cached.messageId },
       };
     }
-
-    const amount = Number(body.amount);
-    const reference = String(body.reference || '').trim().slice(0, 64);
-    const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
-    const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
-    const currency = String(body.currency || 'USD').trim().toUpperCase().slice(0, 10);
-    const methodLabel = String(body.method || 'Bank Wire').replace(/_/g, ' ').trim().slice(0, 40);
-
-    if (!Number.isFinite(amount) || amount <= 0 || !reference) {
-      return { status: 400, data: { success: false, error: 'Valid deposit amount and transaction reference are required.' } };
+    const existingPromise = inFlightNotificationMap.get(dedupKey);
+    if (existingPromise) {
+      return existingPromise;
     }
+  }
 
-    // Optional live Firestore verification when depositId is provided
-    if (body.depositId && /^[a-zA-Z0-9_.-]+$/.test(body.depositId)) {
-      const depDoc =
-        (await fetchFirestoreDocumentWithCallerToken('deposits', body.depositId, token)) ||
-        (await fetchFirestoreDocumentWithCallerToken('payment_submissions', body.depositId, token));
-      if (depDoc) {
-        const storedStatus = extractFirestoreStringField(depDoc, 'status');
-        if (storedStatus && storedStatus !== 'Approved' && storedStatus !== 'Completed') {
-          return {
-            status: 400,
-            data: { success: false, error: 'Cannot send confirmation email for a deposit that is not approved.' },
-          };
-        }
+  const executeSend = async (): Promise<{
+    status: number;
+    data: { success: boolean; messageId?: string; deduplicated?: boolean; error?: string };
+  }> => {
+    if (body.type === 'registration') {
+      const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
+      if (callerEmail !== toEmail && !isAdmin) {
+        return { status: 403, data: { success: false, error: 'Unauthorized registration confirmation target.' } };
       }
+
+      const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
+      const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
+      if (!/^\d{10}$/.test(accountNumber)) {
+        return { status: 400, data: { success: false, error: 'Valid 10-digit account number is required.' } };
+      }
+
+      const htmlContent = buildInstitutionalEmailHtml({
+        eyebrow: 'Account Confirmation',
+        heading: 'Welcome to Aegis Online Bank',
+        bodyHtml: `
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+            Dear ${escapeHtml(fullName)}, your permanent Aegis Online Bank profile has been successfully created and registered.
+          </p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Account Number</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(accountNumber)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;">Registered Email</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;">${escapeHtml(toEmail)}</td>
+            </tr>
+          </table>
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
+            You can now sign in using your email, username, or 10-digit account number. Never share your password or 4-digit security PIN.
+          </p>
+        `,
+      });
+
+      const textContent = `Welcome to Aegis Online Bank, ${fullName}.\n\nYour permanent account has been registered.\nAccount Number: ${accountNumber}\nRegistered Email: ${toEmail}\n\nKeep your password and 4-digit security PIN confidential.`;
+
+      const res = await sendBrevoEmail({
+        toEmail,
+        toName: fullName,
+        subject: `Welcome to Aegis Online Bank — Account ${accountNumber} Confirmed`,
+        htmlContent,
+        textContent,
+      });
+
+      return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
     }
 
-    const formattedAmount = amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const balanceRow =
-      typeof body.balanceAfter === 'number' && Number.isFinite(body.balanceAfter)
-        ? `<tr>
-            <td style="padding:12px 16px;font-size:12px;color:#64748B;">Available Balance</td>
-            <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;">$${escapeHtml(body.balanceAfter.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} ${escapeHtml(currency)}</td>
-          </tr>`
-        : '';
+    if (body.type === 'deposit_confirmed') {
+      const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
+      if (!isAdmin) {
+        return { status: 403, data: { success: false, error: 'Administrator clearance required to issue deposit confirmations.' } };
+      }
 
-    const htmlContent = buildInstitutionalEmailHtml({
-      eyebrow: 'Deposit Confirmation',
-      heading: 'Deposit Credited to Your Account',
-      bodyHtml: `
-        <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
-          Dear ${escapeHtml(fullName)}, your deposit has been verified and credited to your Aegis Online Bank account.
-        </p>
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
-          <tr>
-            <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Credited Amount</td>
-            <td style="padding:12px 16px;font-size:14px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#047857;text-align:right;border-bottom:1px solid #E2E8F0;">+$${escapeHtml(formattedAmount)} ${escapeHtml(currency)}</td>
-          </tr>
-          <tr>
-            <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Transaction Reference</td>
-            <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(reference)}</td>
-          </tr>
-          <tr>
-            <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Account Number</td>
-            <td style="padding:12px 16px;font-size:13px;font-weight:600;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(accountNumber || 'Primary Account')}</td>
-          </tr>
-          <tr>
-            <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Settlement Channel</td>
-            <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(methodLabel)}</td>
-          </tr>
-          ${balanceRow}
-        </table>
-        <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
-          You can view and print your official settlement advice anytime inside your Aegis Online Bank dashboard.
-        </p>
-      `,
-    });
+      const normalizedStatus = String(body.status || '').trim();
+      if (normalizedStatus !== 'Approved' && normalizedStatus !== 'Completed') {
+        return {
+          status: 400,
+          data: { success: false, error: 'Deposit confirmation emails can only be sent for Approved or Completed deposits.' },
+        };
+      }
 
-    const textContent = `Aegis Online Bank — Deposit Confirmed\n\nDear ${fullName},\nYour deposit of $${formattedAmount} ${currency} has been confirmed and credited.\nTransaction Reference: ${reference}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
+      const amount = Number(body.amount);
+      const reference = String(body.reference || '').trim().slice(0, 64);
+      const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
+      const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
+      const currency = String(body.currency || 'USD').trim().toUpperCase().slice(0, 10);
+      const methodLabel = String(body.method || 'Bank Wire').replace(/_/g, ' ').trim().slice(0, 40);
 
-    const res = await sendBrevoEmail({
-      toEmail,
-      toName: fullName,
-      subject: `Deposit Confirmed: +$${formattedAmount} ${currency} (Ref: ${reference})`,
-      htmlContent,
-      textContent,
-    });
+      if (!Number.isFinite(amount) || amount <= 0 || !reference) {
+        return { status: 400, data: { success: false, error: 'Valid deposit amount and transaction reference are required.' } };
+      }
 
-    return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
+      const depCheck = await verifyStoredRecordStatus(
+        ['deposits', 'payment_submissions'],
+        body.depositId,
+        token,
+        ['Approved', 'Completed']
+      );
+      if (!depCheck.ok) {
+        return { status: 400, data: { success: false, error: depCheck.error } };
+      }
+      const txCheck = await verifyStoredRecordStatus(['transactions'], body.txId, token, ['Approved', 'Completed']);
+      if (!txCheck.ok) {
+        return { status: 400, data: { success: false, error: txCheck.error } };
+      }
+
+      const formattedAmount = amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const balanceRow =
+        typeof body.balanceAfter === 'number' && Number.isFinite(body.balanceAfter)
+          ? `<tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;">Available Balance</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;">$${escapeHtml(body.balanceAfter.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} ${escapeHtml(currency)}</td>
+            </tr>`
+          : '';
+
+      const htmlContent = buildInstitutionalEmailHtml({
+        eyebrow: 'Deposit Confirmation',
+        heading: 'Deposit Credited to Your Account',
+        bodyHtml: `
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+            Dear ${escapeHtml(fullName)}, your deposit has been verified and credited to your Aegis Online Bank account.
+          </p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Credited Amount</td>
+              <td style="padding:12px 16px;font-size:14px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#047857;text-align:right;border-bottom:1px solid #E2E8F0;">+$${escapeHtml(formattedAmount)} ${escapeHtml(currency)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Transaction Reference</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(reference)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Account Number</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(accountNumber || 'Primary Account')}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Settlement Channel</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(methodLabel)}</td>
+            </tr>
+            ${balanceRow}
+          </table>
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
+            You can view and print your official settlement advice anytime inside your Aegis Online Bank dashboard.
+          </p>
+        `,
+      });
+
+      const textContent = `Aegis Online Bank — Deposit Confirmed\n\nDear ${fullName},\nYour deposit of $${formattedAmount} ${currency} has been confirmed and credited.\nTransaction Reference: ${reference}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
+
+      const res = await sendBrevoEmail({
+        toEmail,
+        toName: fullName,
+        subject: `Deposit Confirmed: +$${formattedAmount} ${currency} (Ref: ${reference})`,
+        htmlContent,
+        textContent,
+      });
+
+      return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
+    }
+
+    if (body.type === 'deposit_cancelled') {
+      const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
+      if (!isAdmin) {
+        return { status: 403, data: { success: false, error: 'Administrator clearance required to issue deposit notices.' } };
+      }
+
+      const normalizedStatus = String(body.status || '').trim();
+      if (!['Cancelled', 'Rejected', 'Reversed'].includes(normalizedStatus)) {
+        return {
+          status: 400,
+          data: { success: false, error: 'Deposit cancellation notices require Cancelled, Rejected, or Reversed status.' },
+        };
+      }
+
+      const amount = Number(body.amount);
+      const reference = String(body.reference || '').trim().slice(0, 64);
+      const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
+      const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
+      const currency = String(body.currency || 'USD').trim().toUpperCase().slice(0, 10);
+      const methodLabel = String(body.method || 'Bank Wire').replace(/_/g, ' ').trim().slice(0, 40);
+      const reason = String(body.reason || 'Deposit verification could not be completed.').trim().slice(0, 300);
+
+      if (!Number.isFinite(amount) || amount <= 0 || !reference) {
+        return { status: 400, data: { success: false, error: 'Valid deposit amount and transaction reference are required.' } };
+      }
+
+      const depCheck = await verifyStoredRecordStatus(
+        ['deposits', 'payment_submissions'],
+        body.depositId,
+        token,
+        ['Cancelled', 'Rejected', 'Reversed']
+      );
+      if (!depCheck.ok) {
+        return { status: 400, data: { success: false, error: depCheck.error } };
+      }
+      const txCheck = await verifyStoredRecordStatus(
+        ['transactions'],
+        body.txId,
+        token,
+        ['Cancelled', 'Rejected', 'Reversed']
+      );
+      if (!txCheck.ok) {
+        return { status: 400, data: { success: false, error: txCheck.error } };
+      }
+
+      const formattedAmount = amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const htmlContent = buildInstitutionalEmailHtml({
+        eyebrow: 'Deposit Status Notice',
+        heading: `Deposit Request ${normalizedStatus}`,
+        bodyHtml: `
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+            Dear ${escapeHtml(fullName)}, your deposit submission has been reviewed and marked as <strong>${escapeHtml(normalizedStatus)}</strong>.
+          </p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Deposit Amount</td>
+              <td style="padding:12px 16px;font-size:14px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#B91C1C;text-align:right;border-bottom:1px solid #E2E8F0;">$${escapeHtml(formattedAmount)} ${escapeHtml(currency)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Status</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;color:#B91C1C;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(normalizedStatus)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Transaction Reference</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(reference)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Account Number</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(accountNumber || 'Primary Account')}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;">Reason</td>
+              <td style="padding:12px 16px;font-size:13px;color:#1E293B;text-align:right;">${escapeHtml(reason)}</td>
+            </tr>
+          </table>
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
+            Settlement Channel: ${escapeHtml(methodLabel)}. If you believe this decision requires review, please contact Aegis Client Support at ${escapeHtml(getSenderConfig().email)}.
+          </p>
+        `,
+      });
+
+      const textContent = `Aegis Online Bank — Deposit ${normalizedStatus}\n\nDear ${fullName},\nYour deposit of $${formattedAmount} ${currency} (Ref: ${reference}) has been marked as ${normalizedStatus}.\nReason: ${reason}\nAccount Number: ${accountNumber}`;
+
+      const res = await sendBrevoEmail({
+        toEmail,
+        toName: fullName,
+        subject: `Deposit ${normalizedStatus}: $${formattedAmount} ${currency} (Ref: ${reference})`,
+        htmlContent,
+        textContent,
+      });
+
+      return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
+    }
+
+    if (body.type === 'withdrawal_confirmed') {
+      const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
+      if (!isAdmin) {
+        return { status: 403, data: { success: false, error: 'Administrator clearance required to issue withdrawal confirmations.' } };
+      }
+
+      const normalizedStatus = String(body.status || '').trim();
+      if (normalizedStatus !== 'Approved' && normalizedStatus !== 'Completed') {
+        return {
+          status: 400,
+          data: { success: false, error: 'Withdrawal confirmation emails can only be sent for Approved or Completed withdrawals.' },
+        };
+      }
+
+      const amount = Number(body.amount);
+      const reference = String(body.reference || '').trim().slice(0, 64);
+      const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
+      const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
+      const currency = String(body.currency || 'USD').trim().toUpperCase().slice(0, 10);
+      const methodLabel = String(body.method || 'Bank Wire').replace(/_/g, ' ').trim().slice(0, 40);
+      const destination = String(body.destination || 'Designated Beneficiary').trim().slice(0, 160);
+
+      if (!Number.isFinite(amount) || amount <= 0 || !reference) {
+        return { status: 400, data: { success: false, error: 'Valid withdrawal amount and reference are required.' } };
+      }
+
+      const wdCheck = await verifyStoredRecordStatus(['withdrawals'], body.withdrawalId, token, ['Approved', 'Completed']);
+      if (!wdCheck.ok) {
+        return { status: 400, data: { success: false, error: wdCheck.error } };
+      }
+      const txCheck = await verifyStoredRecordStatus(['transactions'], body.txId, token, ['Approved', 'Completed']);
+      if (!txCheck.ok) {
+        return { status: 400, data: { success: false, error: txCheck.error } };
+      }
+
+      const formattedAmount = amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const htmlContent = buildInstitutionalEmailHtml({
+        eyebrow: 'Withdrawal Confirmation',
+        heading: 'Withdrawal Approved & Processed',
+        bodyHtml: `
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+            Dear ${escapeHtml(fullName)}, your withdrawal request has been authorized and disbursed from your Aegis Online Bank account.
+          </p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Disbursed Amount</td>
+              <td style="padding:12px 16px;font-size:14px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">-$${escapeHtml(formattedAmount)} ${escapeHtml(currency)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Status</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;color:#047857;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(normalizedStatus)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Reference ID</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(reference)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Destination</td>
+              <td style="padding:12px 16px;font-size:13px;color:#1E293B;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(destination)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;">Account / Channel</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;">${escapeHtml(accountNumber || 'Primary')} • ${escapeHtml(methodLabel)}</td>
+            </tr>
+          </table>
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
+            If you did not authorize this disbursement, please contact Aegis Client Support immediately at ${escapeHtml(getSenderConfig().email)}.
+          </p>
+        `,
+      });
+
+      const textContent = `Aegis Online Bank — Withdrawal Approved\n\nDear ${fullName},\nYour withdrawal of $${formattedAmount} ${currency} to ${destination} has been approved and processed.\nReference: ${reference}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
+
+      const res = await sendBrevoEmail({
+        toEmail,
+        toName: fullName,
+        subject: `Withdrawal Approved: -$${formattedAmount} ${currency} (Ref: ${reference})`,
+        htmlContent,
+        textContent,
+      });
+
+      return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
+    }
+
+    if (body.type === 'withdrawal_cancelled') {
+      const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
+      if (!isAdmin) {
+        return { status: 403, data: { success: false, error: 'Administrator clearance required to issue withdrawal notices.' } };
+      }
+
+      const normalizedStatus = String(body.status || '').trim();
+      if (!['Cancelled', 'Rejected', 'Reversed'].includes(normalizedStatus)) {
+        return {
+          status: 400,
+          data: { success: false, error: 'Withdrawal cancellation notices require Cancelled, Rejected, or Reversed status.' },
+        };
+      }
+
+      const amount = Number(body.amount);
+      const reference = String(body.reference || '').trim().slice(0, 64);
+      const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
+      const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
+      const currency = String(body.currency || 'USD').trim().toUpperCase().slice(0, 10);
+      const methodLabel = String(body.method || 'Bank Wire').replace(/_/g, ' ').trim().slice(0, 40);
+      const destination = String(body.destination || 'Designated Beneficiary').trim().slice(0, 160);
+      const reason = String(body.reason || 'Withdrawal cancelled; reserved funds returned to your available balance.').trim().slice(0, 300);
+
+      if (!Number.isFinite(amount) || amount <= 0 || !reference) {
+        return { status: 400, data: { success: false, error: 'Valid withdrawal amount and reference are required.' } };
+      }
+
+      const wdCheck = await verifyStoredRecordStatus(
+        ['withdrawals'],
+        body.withdrawalId,
+        token,
+        ['Cancelled', 'Rejected', 'Reversed']
+      );
+      if (!wdCheck.ok) {
+        return { status: 400, data: { success: false, error: wdCheck.error } };
+      }
+      const txCheck = await verifyStoredRecordStatus(
+        ['transactions'],
+        body.txId,
+        token,
+        ['Cancelled', 'Rejected', 'Reversed']
+      );
+      if (!txCheck.ok) {
+        return { status: 400, data: { success: false, error: txCheck.error } };
+      }
+
+      const formattedAmount = amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const balanceRow =
+        typeof body.balanceAfter === 'number' && Number.isFinite(body.balanceAfter)
+          ? `<tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-top:1px solid #E2E8F0;">Restored Available Balance</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#047857;text-align:right;border-top:1px solid #E2E8F0;">$${escapeHtml(body.balanceAfter.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} ${escapeHtml(currency)}</td>
+            </tr>`
+          : '';
+
+      const htmlContent = buildInstitutionalEmailHtml({
+        eyebrow: 'Withdrawal Status Notice',
+        heading: `Withdrawal ${normalizedStatus} & Funds Returned`,
+        bodyHtml: `
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+            Dear ${escapeHtml(fullName)}, your withdrawal request has been marked as <strong>${escapeHtml(normalizedStatus)}</strong> and any reserved funds have been returned to your account balance.
+          </p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Withdrawal Amount</td>
+              <td style="padding:12px 16px;font-size:14px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#B91C1C;text-align:right;border-bottom:1px solid #E2E8F0;">$${escapeHtml(formattedAmount)} ${escapeHtml(currency)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Status</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;color:#B91C1C;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(normalizedStatus)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Reference ID</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(reference)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Destination</td>
+              <td style="padding:12px 16px;font-size:13px;color:#1E293B;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(destination)} (${escapeHtml(methodLabel)})</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;">Reason</td>
+              <td style="padding:12px 16px;font-size:13px;color:#1E293B;text-align:right;">${escapeHtml(reason)}</td>
+            </tr>
+            ${balanceRow}
+          </table>
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
+            Account Number: ${escapeHtml(accountNumber || 'Primary Account')}. For assistance, contact Aegis Client Support at ${escapeHtml(getSenderConfig().email)}.
+          </p>
+        `,
+      });
+
+      const textContent = `Aegis Online Bank — Withdrawal ${normalizedStatus}\n\nDear ${fullName},\nYour withdrawal of $${formattedAmount} ${currency} (Ref: ${reference}) was marked as ${normalizedStatus}.\nReason: ${reason}\nAccount Number: ${accountNumber}`;
+
+      const res = await sendBrevoEmail({
+        toEmail,
+        toName: fullName,
+        subject: `Withdrawal ${normalizedStatus}: $${formattedAmount} ${currency} (Ref: ${reference})`,
+        htmlContent,
+        textContent,
+      });
+
+      return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
+    }
+
+    if (body.type === 'security_alert') {
+      const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
+      if (callerEmail !== toEmail && !isAdmin) {
+        return { status: 403, data: { success: false, error: 'Unauthorized security notification target.' } };
+      }
+
+      const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
+      const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
+      const title = String(body.title || 'Account Security Notification').trim().slice(0, 140);
+      const message = String(body.message || '').trim().slice(0, 1000);
+      if (!message) {
+        return { status: 400, data: { success: false, error: 'Security notification message is required.' } };
+      }
+
+      const htmlContent = buildInstitutionalEmailHtml({
+        eyebrow: 'Security Alert',
+        heading: title,
+        bodyHtml: `
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+            Dear ${escapeHtml(fullName)}${accountNumber ? ` (Account: <strong>${escapeHtml(accountNumber)}</strong>)` : ''},
+          </p>
+          <div style="margin:14px 0;padding:16px;background-color:#F8FAFC;border-left:4px solid #0A2540;border-radius:6px;font-size:13px;line-height:1.6;color:#1E293B;">
+            ${escapeHtml(message)}
+          </div>
+          <p style="margin:12px 0 0 0;font-size:12px;line-height:1.6;color:#475569;">
+            Timestamp: ${escapeHtml(new Date().toUTCString())}<br/>
+            If you did not authorize this change, please contact Aegis Client Support immediately at ${escapeHtml(getSenderConfig().email)}.
+          </p>
+        `,
+      });
+
+      const textContent = `Aegis Online Bank — ${title}\n\nDear ${fullName},\n\n${message}\n\nTimestamp: ${new Date().toUTCString()}\nIf you did not authorize this change, contact ${getSenderConfig().email} immediately.`;
+
+      const res = await sendBrevoEmail({
+        toEmail,
+        toName: fullName,
+        subject: `Aegis Security Notice: ${title}`,
+        htmlContent,
+        textContent,
+      });
+
+      return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
+    }
+
+    return { status: 400, data: { success: false, error: 'Unsupported transactional email type.' } };
+  };
+
+  if (!dedupKey) {
+    return executeSend();
   }
 
-  if (body.type === 'security_alert') {
-    const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
-    if (callerEmail !== toEmail && !isAdmin) {
-      return { status: 403, data: { success: false, error: 'Unauthorized security notification target.' } };
-    }
-
-    const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
-    const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
-    const title = String(body.title || 'Account Security Notification').trim().slice(0, 140);
-    const message = String(body.message || '').trim().slice(0, 1000);
-    if (!message) {
-      return { status: 400, data: { success: false, error: 'Security notification message is required.' } };
-    }
-
-    const htmlContent = buildInstitutionalEmailHtml({
-      eyebrow: 'Security Alert',
-      heading: title,
-      bodyHtml: `
-        <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
-          Dear ${escapeHtml(fullName)}${accountNumber ? ` (Account: <strong>${escapeHtml(accountNumber)}</strong>)` : ''},
-        </p>
-        <div style="margin:14px 0;padding:16px;background-color:#F8FAFC;border-left:4px solid #0A2540;border-radius:6px;font-size:13px;line-height:1.6;color:#1E293B;">
-          ${escapeHtml(message)}
-        </div>
-        <p style="margin:12px 0 0 0;font-size:12px;line-height:1.6;color:#475569;">
-          Timestamp: ${escapeHtml(new Date().toUTCString())}<br/>
-          If you did not authorize this change, please contact Aegis Client Support immediately at ${escapeHtml(getSenderConfig().email)}.
-        </p>
-      `,
+  const sendPromise = executeSend()
+    .then((result) => {
+      if (result.data.success) {
+        sentNotificationCache.set(dedupKey, {
+          messageId: result.data.messageId,
+          expiresAt: Date.now() + DEDUP_TTL_MS,
+        });
+      }
+      return result;
+    })
+    .finally(() => {
+      inFlightNotificationMap.delete(dedupKey);
     });
 
-    const textContent = `Aegis Online Bank — ${title}\n\nDear ${fullName},\n\n${message}\n\nTimestamp: ${new Date().toUTCString()}\nIf you did not authorize this change, contact ${getSenderConfig().email} immediately.`;
-
-    const res = await sendBrevoEmail({
-      toEmail,
-      toName: fullName,
-      subject: `Aegis Security Notice: ${title}`,
-      htmlContent,
-      textContent,
-    });
-
-    return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
-  }
-
-  return { status: 400, data: { success: false, error: 'Unsupported transactional email type.' } };
+  inFlightNotificationMap.set(dedupKey, sendPromise);
+  return sendPromise;
 }

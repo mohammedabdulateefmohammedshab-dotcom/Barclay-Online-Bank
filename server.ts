@@ -15,7 +15,7 @@ async function startServer() {
 
   app.use(express.json({ limit: '1mb' }));
 
-  app.get('/api/health', async (_req, res) => {
+  app.get('/api/health', async (req, res) => {
     const configured = isBrevoConfigured();
     if (!configured) {
       res.json({
@@ -26,12 +26,17 @@ async function startServer() {
       });
       return;
     }
-    const status = await verifyBrevoConfiguration();
+    const forceRefresh = req.query?.refresh === '1';
+    const status = await verifyBrevoConfiguration(forceRefresh);
     res.json({
       ok: true,
       emailConfigured: status.emailConfigured,
       brevoAuthenticated: status.brevoAuthenticated,
       senderAuthorized: status.senderAuthorized,
+      keyScope: status.keyScope,
+      activeSenderDomain: status.activeSenderDomain,
+      deliverySummary: status.deliverySummary,
+      ...(status.error ? { error: status.error } : {}),
     });
   });
 

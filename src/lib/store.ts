@@ -599,6 +599,17 @@ class AegisStore {
         email: emailLower,
         code: `AEG-${accountNumber.slice(-6)}`,
       });
+
+      const googleRegEmailRes = await dispatchTransactionalEmail({
+        type: 'registration',
+        toEmail: emailLower,
+        fullName: `${profile.fullName} ${profile.surname}`.trim(),
+        accountNumber,
+        idempotencyKey: `registration:${uid}`,
+      });
+      if (!googleRegEmailRes.success) {
+        console.warn('Welcome email delivery notice:', googleRegEmailRes.error);
+      }
     }
 
     if (profile) {
@@ -1179,12 +1190,16 @@ class AegisStore {
       }
 
       // Dispatch permanent account registration confirmation email via Brevo while user token is active
-      await dispatchTransactionalEmail({
+      const regEmailRes = await dispatchTransactionalEmail({
         type: 'registration',
         toEmail: newUser.email,
         fullName: `${newUser.fullName} ${newUser.surname}`,
         accountNumber: newUser.accountNumber,
-      }).catch(() => {});
+        idempotencyKey: `registration:${finalUid}`,
+      });
+      if (!regEmailRes.success) {
+        console.warn('Registration confirmation email notice:', regEmailRes.error);
+      }
 
       // Sign out immediately after registration so user logs in intentionally via Sign In
       await signOut(auth);
@@ -2007,7 +2022,7 @@ class AegisStore {
         details: `Approved deposit #${depositId} (+$${result.amount.toFixed(2)}). Balance: $${result.previousBalance.toFixed(2)} -> $${result.newBalance.toFixed(2)}.`,
       });
 
-      await dispatchTransactionalEmail({
+      const depEmailRes = await dispatchTransactionalEmail({
         type: 'deposit_confirmed',
         toEmail: result.userData.email,
         fullName: `${result.userData.fullName} ${result.userData.surname}`,
@@ -2019,7 +2034,11 @@ class AegisStore {
         balanceAfter: result.newBalance,
         status: 'Approved',
         depositId,
-      }).catch(() => {});
+        idempotencyKey: `deposit_confirmed:${depositId}`,
+      });
+      if (!depEmailRes.success) {
+        console.warn('Deposit confirmation email notice:', depEmailRes.error);
+      }
 
       return { success: true };
     } catch (err: any) {
@@ -2063,6 +2082,9 @@ class AegisStore {
           throw new Error(`Deposit is already ${sourceData.status} and cannot be cancelled.`);
         }
 
+        const userSnap = await tx.get(doc(db, 'users', sourceData.userId));
+        const userData = userSnap.exists() ? (userSnap.data() as UserProfile) : null;
+
         if (depSnap.exists()) {
           tx.update(depRef, {
             status: 'Cancelled',
@@ -2096,7 +2118,7 @@ class AegisStore {
           createdAt: now,
         });
 
-        return { sourceData };
+        return { sourceData, userData };
       });
 
       await this.addAuditLog({
@@ -2110,6 +2132,29 @@ class AegisStore {
         reason: cancelReason,
         details: `Cancelled deposit #${depositId} ($${Number(res.sourceData.amount).toFixed(2)}). Balance unaffected.`,
       });
+
+      const recipientEmail = res.userData?.email || res.sourceData.userEmail;
+      if (recipientEmail) {
+        const depCancelRes = await dispatchTransactionalEmail({
+          type: 'deposit_cancelled',
+          toEmail: recipientEmail,
+          fullName: res.userData
+            ? `${res.userData.fullName} ${res.userData.surname}`
+            : res.sourceData.userFullName || 'Valued Client',
+          accountNumber: res.userData?.accountNumber || res.sourceData.accountNumber,
+          amount: roundMoney(Number(res.sourceData.amount)),
+          currency: res.sourceData.currency || 'USD',
+          reference: res.sourceData.txHashOrRef || depositId,
+          method: res.sourceData.method,
+          reason: cancelReason,
+          status: 'Cancelled',
+          depositId,
+          idempotencyKey: `deposit_cancelled:${depositId}`,
+        });
+        if (!depCancelRes.success) {
+          console.warn('Deposit cancellation email notice:', depCancelRes.error);
+        }
+      }
 
       return { success: true };
     } catch (err: any) {
@@ -2239,7 +2284,7 @@ class AegisStore {
         details: `Direct deposit of $${amount.toFixed(2)} credited to ${result.uData.accountNumber}. Balance: $${result.previousBalance.toFixed(2)} -> $${result.newBalance.toFixed(2)}.`,
       });
 
-      await dispatchTransactionalEmail({
+      const admDepEmailRes = await dispatchTransactionalEmail({
         type: 'deposit_confirmed',
         toEmail: result.uData.email,
         fullName: `${result.uData.fullName} ${result.uData.surname}`,
@@ -2251,7 +2296,11 @@ class AegisStore {
         balanceAfter: result.newBalance,
         status: 'Approved',
         depositId: result.depositDoc.id,
-      }).catch(() => {});
+        idempotencyKey: `deposit_confirmed:${result.depositDoc.id}`,
+      });
+      if (!admDepEmailRes.success) {
+        console.warn('Direct deposit confirmation email notice:', admDepEmailRes.error);
+      }
 
       return { success: true };
     } catch (err: any) {
@@ -2462,7 +2511,7 @@ class AegisStore {
           createdAt: now,
         });
 
-        return { wd, amount };
+        return { wd, userData, amount };
       });
 
       await this.addAuditLog({
@@ -2476,6 +2525,25 @@ class AegisStore {
         reason: reason?.trim() || 'Withdrawal approved for payout',
         details: `Approved withdrawal #${result.wd.id} ($${result.amount.toFixed(2)}) for ${result.wd.accountNumber}.`,
       });
+
+      const wdEmailRes = await dispatchTransactionalEmail({
+        type: 'withdrawal_confirmed',
+        toEmail: result.userData.email,
+        fullName: `${result.userData.fullName} ${result.userData.surname}`,
+        accountNumber: result.userData.accountNumber,
+        amount: result.amount,
+        currency: result.wd.currency || 'USD',
+        reference: result.wd.id,
+        destination: result.wd.destination,
+        method: result.wd.method,
+        reason: reason?.trim() || 'Withdrawal authorized and disbursed.',
+        status: 'Approved',
+        withdrawalId: result.wd.id,
+        idempotencyKey: `withdrawal_confirmed:${result.wd.id}`,
+      });
+      if (!wdEmailRes.success) {
+        console.warn('Withdrawal confirmation email notice:', wdEmailRes.error);
+      }
 
       return { success: true };
     } catch (err: any) {
@@ -2561,7 +2629,7 @@ class AegisStore {
           createdAt: now,
         });
 
-        return { wd, refundAmount, previousBalance, restoredBalance };
+        return { wd, userData, refundAmount, previousBalance, restoredBalance };
       });
 
       await this.addAuditLog({
@@ -2575,6 +2643,26 @@ class AegisStore {
         reason: cancelReason,
         details: `Cancelled withdrawal #${result.wd.id} and refunded $${result.refundAmount.toFixed(2)}. Balance: $${result.previousBalance.toFixed(2)} -> $${result.restoredBalance.toFixed(2)}.`,
       });
+
+      const wdCancelEmailRes = await dispatchTransactionalEmail({
+        type: 'withdrawal_cancelled',
+        toEmail: result.userData.email,
+        fullName: `${result.userData.fullName} ${result.userData.surname}`,
+        accountNumber: result.userData.accountNumber,
+        amount: result.refundAmount,
+        currency: result.wd.currency || 'USD',
+        reference: result.wd.id,
+        destination: result.wd.destination,
+        method: result.wd.method,
+        balanceAfter: result.restoredBalance,
+        reason: cancelReason,
+        status: 'Cancelled',
+        withdrawalId: result.wd.id,
+        idempotencyKey: `withdrawal_cancelled:${result.wd.id}`,
+      });
+      if (!wdCancelEmailRes.success) {
+        console.warn('Withdrawal cancellation email notice:', wdCancelEmailRes.error);
+      }
 
       return { success: true };
     } catch (err: any) {
@@ -2773,7 +2861,7 @@ class AegisStore {
       });
 
       if (result.txData.type === 'deposit' || result.txData.type === 'crypto_payment') {
-        await dispatchTransactionalEmail({
+        const txDepEmailRes = await dispatchTransactionalEmail({
           type: 'deposit_confirmed',
           toEmail: result.userData.email,
           fullName: `${result.userData.fullName} ${result.userData.surname}`,
@@ -2785,7 +2873,31 @@ class AegisStore {
           balanceAfter: result.newBalance,
           status: 'Completed',
           depositId: result.txData.linkedRecordId,
-        }).catch(() => {});
+          txId,
+          idempotencyKey: `deposit_confirmed:${result.txData.linkedRecordId || txId}`,
+        });
+        if (!txDepEmailRes.success) {
+          console.warn('Transaction deposit confirmation email notice:', txDepEmailRes.error);
+        }
+      } else if (result.txData.type === 'withdrawal') {
+        const txWdEmailRes = await dispatchTransactionalEmail({
+          type: 'withdrawal_confirmed',
+          toEmail: result.userData.email,
+          fullName: `${result.userData.fullName} ${result.userData.surname}`,
+          accountNumber: result.userData.accountNumber,
+          amount: result.amount,
+          currency: result.txData.currency || 'USD',
+          reference: result.txData.reference,
+          destination: result.txData.recipientAccountNumber || result.txData.recipientName || 'Primary Beneficiary',
+          method: 'Bank_Wire',
+          reason: reason || 'Approved by clearing desk',
+          status: 'Completed',
+          txId,
+          idempotencyKey: `withdrawal_confirmed:${txId}`,
+        });
+        if (!txWdEmailRes.success) {
+          console.warn('Transaction withdrawal confirmation email notice:', txWdEmailRes.error);
+        }
       }
 
       return { success: true };
@@ -2877,6 +2989,46 @@ class AegisStore {
         reason: cancelReason,
         details: `Reversed ${result.txData.reference} ($${result.amount.toFixed(2)}). Balance: $${result.previousBalance.toFixed(2)} -> $${result.restoredBalance.toFixed(2)}.`,
       });
+
+      if (result.txData.type === 'deposit' || result.txData.type === 'crypto_payment') {
+        const txDepCanRes = await dispatchTransactionalEmail({
+          type: 'deposit_cancelled',
+          toEmail: result.userData.email,
+          fullName: `${result.userData.fullName} ${result.userData.surname}`,
+          accountNumber: result.userData.accountNumber,
+          amount: result.amount,
+          currency: result.txData.currency || 'USD',
+          reference: result.txData.reference,
+          method: result.txData.type === 'deposit' ? 'Bank_Wire' : 'Crypto',
+          reason: cancelReason,
+          status: 'Reversed',
+          txId,
+          idempotencyKey: `deposit_cancelled:${result.txData.linkedRecordId || txId}`,
+        });
+        if (!txDepCanRes.success) {
+          console.warn('Transaction deposit cancellation email notice:', txDepCanRes.error);
+        }
+      } else if (result.txData.type === 'withdrawal') {
+        const txWdCanRes = await dispatchTransactionalEmail({
+          type: 'withdrawal_cancelled',
+          toEmail: result.userData.email,
+          fullName: `${result.userData.fullName} ${result.userData.surname}`,
+          accountNumber: result.userData.accountNumber,
+          amount: result.amount,
+          currency: result.txData.currency || 'USD',
+          reference: result.txData.reference,
+          destination: result.txData.recipientAccountNumber || result.txData.recipientName || 'Primary Beneficiary',
+          method: 'Bank_Wire',
+          balanceAfter: result.restoredBalance,
+          reason: cancelReason,
+          status: 'Reversed',
+          txId,
+          idempotencyKey: `withdrawal_cancelled:${txId}`,
+        });
+        if (!txWdCanRes.success) {
+          console.warn('Transaction withdrawal cancellation email notice:', txWdCanRes.error);
+        }
+      }
 
       return { success: true };
     } catch (err: any) {
