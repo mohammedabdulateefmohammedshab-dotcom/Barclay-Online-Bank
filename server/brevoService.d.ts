@@ -15,11 +15,25 @@ export interface GmailSmtpVerificationStatus {
 }
 
 export type TransactionalEmailRequest =
-  | {
+    | {
       type: 'registration';
       toEmail: string;
       fullName: string;
       accountNumber: string;
+      idempotencyKey?: string;
+    }
+  | {
+      type: 'deposit_submitted';
+      toEmail: string;
+      fullName: string;
+      accountNumber: string;
+      amount: number;
+      currency?: string;
+      reference: string;
+      method?: string;
+      status?: string;
+      transactionDate?: string;
+      depositId?: string;
       idempotencyKey?: string;
     }
   | {

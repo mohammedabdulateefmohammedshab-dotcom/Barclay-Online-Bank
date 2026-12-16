@@ -142,8 +142,8 @@ function getGmailUser() {
 }
 
 function getGmailAppPassword() {
-  const raw = (process.env.GMAIL_APP_PASSWORD || '').trim();
-  if (!raw || raw === 'MY_GMAIL_APP_PASSWORD') return '';
+  const raw = (process.env.GMAIL_APP_PASSWORD || process.env.GMAIL_APP_PAS || '').trim();
+  if (!raw || raw === 'MY_GMAIL_APP_PASSWORD' || raw === 'MY_GMAIL_APP_PAS') return '';
   return raw.replace(/\s+/g, '');
 }
 
@@ -271,7 +271,7 @@ export async function verifyGmailSmtpConfiguration(forceRefresh = false) {
       activeSenderDomain: configuredDomain,
       error: !gmailUserConfigured
         ? 'GMAIL_USER is not configured or invalid.'
-        : 'GMAIL_APP_PASSWORD is not configured.',
+        : 'GMAIL_APP_PASSWORD (or GMAIL_APP_PAS) is not configured.',
     };
   }
 
@@ -347,21 +347,23 @@ export async function sendGmailEmail(params) {
   const gmailAppPassword = getGmailAppPassword();
 
   if (!isValidEmail(gmailUser) || !gmailAppPassword) {
-    console.warn('[Email] Gmail SMTP not configured (GMAIL_USER / GMAIL_APP_PASSWORD missing).');
+    console.error('[Email] Gmail SMTP not configured (GMAIL_USER and GMAIL_APP_PASSWORD / GMAIL_APP_PAS required).');
     return {
       ok: false,
       statusCode: 503,
-      error: 'Email service is not configured. Please add GMAIL_USER and GMAIL_APP_PASSWORD to server environment variables.',
+      error: 'Email service is not configured. Please add GMAIL_USER and GMAIL_APP_PASSWORD (or GMAIL_APP_PAS) to server environment variables.',
     };
   }
 
   const toEmail = String(params.toEmail || '').trim().toLowerCase();
   if (!isValidEmail(toEmail)) {
+    console.error('[Email] Invalid recipient email address rejected.');
     return { ok: false, statusCode: 400, error: 'Recipient email address is invalid.' };
   }
 
   const transporter = getGmailTransporter();
   if (!transporter) {
+    console.error('[Email] Unable to initialize Gmail SMTP transporter.');
     return {
       ok: false,
       statusCode: 503,
@@ -386,18 +388,20 @@ export async function sendGmailEmail(params) {
       text: params.textContent,
     });
 
+    const messageId = typeof info?.messageId === 'string' ? info.messageId : undefined;
+    console.log(`[Email] Dispatched "${safeSubject}" to ${maskEmailAddress(toEmail)} (messageId: ${messageId || 'n/a'})`);
     return {
       ok: true,
-      messageId: typeof info?.messageId === 'string' ? info.messageId : undefined,
+      messageId,
     };
   } catch (err) {
     const rawMsg = err instanceof Error ? err.message : 'Unable to reach Gmail SMTP server.';
-    const safeMsg = rawMsg.replace(/GMAIL_APP_PASSWORD|password=[^\s]+/gi, 'credentials');
-    console.error('[Email] Gmail SMTP send error:', safeMsg);
+    const safeMsg = rawMsg.replace(/GMAIL_APP_PASSWORD|GMAIL_APP_PAS|password=[^\s]+/gi, 'credentials');
+    console.error(`[Email] Gmail SMTP send failed for "${safeSubject}" -> ${maskEmailAddress(toEmail)}:`, safeMsg);
     return {
       ok: false,
       statusCode: 502,
-      error: 'Unable to dispatch transactional email via Gmail SMTP.',
+      error: `Unable to dispatch transactional email via Gmail SMTP: ${safeMsg}`,
     };
   }
 }
@@ -728,7 +732,7 @@ function buildCanonicalDedupKey(body, uid, toEmail) {
   if (body.type === 'registration') {
     return `registration:${uid}:${toEmail}`;
   }
-  if (body.type === 'deposit_confirmed' || body.type === 'deposit_cancelled') {
+  if (body.type === 'deposit_submitted' || body.type === 'deposit_confirmed' || body.type === 'deposit_cancelled') {
     const idPart = body.depositId || body.txId;
     return idPart ? `${body.type}:${idPart}` : null;
   }
@@ -737,6 +741,18 @@ function buildCanonicalDedupKey(body, uid, toEmail) {
     return idPart ? `${body.type}:${idPart}` : null;
   }
   return null;
+}
+
+async function verifyCallerMatchesEmail(uid, callerEmail, toEmail, bearerToken) {
+  if (callerEmail && callerEmail === toEmail) {
+    return true;
+  }
+  const userDoc = await fetchFirestoreDocumentWithCallerToken('users', uid, bearerToken);
+  const storedEmail = extractFirestoreStringField(userDoc, 'email').toLowerCase();
+  if (storedEmail && storedEmail === toEmail) {
+    return true;
+  }
+  return verifyIsActiveAdmin(uid, callerEmail, bearerToken);
 }
 
 async function verifyIsActiveAdmin(uid, email, bearerToken) {
@@ -799,23 +815,27 @@ async function verifyStoredRecordStatus(collections, recordId, bearerToken, allo
 export async function handleAuthenticatedEmailSend(authHeader, body) {
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!token) {
+    console.warn('[Email] Rejected /api/email/send: missing Bearer token.');
     return { status: 401, data: { success: false, error: 'Authentication required to send transactional notifications.' } };
   }
 
   let decoded;
   try {
     decoded = await verifyFirebaseIdToken(token);
-  } catch {
+  } catch (err) {
+    console.error('[Email] Firebase ID token verification failed:', err instanceof Error ? err.message : err);
     return { status: 401, data: { success: false, error: 'Invalid or expired authentication token.' } };
   }
 
   if (!body || typeof body !== 'object' || typeof body.type !== 'string') {
+    console.warn('[Email] Rejected /api/email/send: invalid request body.');
     return { status: 400, data: { success: false, error: 'Invalid email notification request.' } };
   }
 
   const callerEmail = (decoded.email || '').trim().toLowerCase();
   const toEmail = typeof body.toEmail === 'string' ? body.toEmail.trim().toLowerCase() : '';
   if (!isValidEmail(toEmail)) {
+    console.warn(`[Email] Rejected ${body.type}: invalid recipient email.`);
     return { status: 400, data: { success: false, error: 'Valid recipient email address is required.' } };
   }
 
@@ -837,15 +857,18 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
   }
 
   const executeSend = async () => {
+    try {
     if (body.type === 'registration') {
-      const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
-      if (callerEmail !== toEmail && !isAdmin) {
+      const authorized = await verifyCallerMatchesEmail(decoded.uid, callerEmail, toEmail, token);
+      if (!authorized) {
+        console.warn(`[Email] Rejected registration email to ${maskEmailAddress(toEmail)}: caller uid ${decoded.uid} not authorized.`);
         return { status: 403, data: { success: false, error: 'Unauthorized registration confirmation target.' } };
       }
 
       const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
       const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
       if (!/^\d{10}$/.test(accountNumber)) {
+        console.warn('[Email] Rejected registration email: invalid 10-digit account number.');
         return { status: 400, data: { success: false, error: 'Valid 10-digit account number is required.' } };
       }
 
@@ -885,14 +908,101 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
       return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
     }
 
+    if (body.type === 'deposit_submitted') {
+      const authorized = await verifyCallerMatchesEmail(decoded.uid, callerEmail, toEmail, token);
+      if (!authorized) {
+        console.warn(`[Email] Rejected deposit_submitted email to ${maskEmailAddress(toEmail)}: caller uid ${decoded.uid} not authorized.`);
+        return { status: 403, data: { success: false, error: 'Unauthorized deposit notification target.' } };
+      }
+
+      const amount = Number(body.amount);
+      const reference = String(body.reference || body.depositId || '').trim().slice(0, 64);
+      const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
+      const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
+      const currency = String(body.currency || 'USD').trim().toUpperCase().slice(0, 10);
+      const methodLabel = String(body.method || 'Bank Wire').replace(/_/g, ' ').trim().slice(0, 40);
+
+      if (!Number.isFinite(amount) || amount <= 0 || !reference) {
+        console.warn('[Email] Rejected deposit_submitted email: invalid amount or reference.');
+        return { status: 400, data: { success: false, error: 'Valid deposit amount and transaction reference are required.' } };
+      }
+
+      const depCheck = await verifyStoredRecordStatus(
+        ['deposits', 'payment_submissions'],
+        body.depositId,
+        token,
+        ['Pending', 'Approved', 'Completed'],
+        toEmail
+      );
+      if (!depCheck.ok) {
+        console.warn(`[Email] Rejected deposit_submitted email: ${depCheck.error}`);
+        return { status: 400, data: { success: false, error: depCheck.error } };
+      }
+
+      const formattedAmount = amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const formattedDate = formatEmailTransactionDate(body.transactionDate);
+      const htmlContent = buildInstitutionalEmailHtml({
+        eyebrow: 'Deposit Notification',
+        heading: 'Deposit Request Received — Pending Verification',
+        bodyHtml: `
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+            Dear ${escapeHtml(fullName)}, we have received your deposit submission for your Barclay Online Bank account. Our verification team will review and credit your balance once confirmed.
+          </p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Deposit Amount</td>
+              <td style="padding:12px 16px;font-size:14px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">$${escapeHtml(formattedAmount)} ${escapeHtml(currency)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Status</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;color:#B45309;text-align:right;border-bottom:1px solid #E2E8F0;">Pending Verification</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Transaction Reference</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(reference)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Submitted Date</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(formattedDate)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Account Number</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(accountNumber || 'Primary Account')}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;">Settlement Channel</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;">${escapeHtml(methodLabel)}</td>
+            </tr>
+          </table>
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
+            You will receive another confirmation email automatically once your funds are credited. For assistance, contact Barclay Client Support at ${escapeHtml(getSenderConfig().email)}.
+          </p>
+        `,
+      });
+
+      const textContent = `Barclay Online Bank — Deposit Request Received\n\nDear ${fullName},\nWe have received your deposit request of $${formattedAmount} ${currency} (Pending Verification).\nTransaction Reference: ${reference}\nDate: ${formattedDate}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
+
+      const res = await sendGmailEmail({
+        toEmail,
+        toName: fullName,
+        subject: `Deposit Request Received: $${formattedAmount} ${currency} (Ref: ${reference})`,
+        htmlContent,
+        textContent,
+      });
+
+      return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
+    }
+
     if (body.type === 'deposit_confirmed') {
       const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
       if (!isAdmin) {
+        console.warn(`[Email] Rejected deposit_confirmed: caller uid ${decoded.uid} (${maskEmailAddress(callerEmail || 'unknown')}) is not an active admin.`);
         return { status: 403, data: { success: false, error: 'Administrator clearance required to issue deposit confirmations.' } };
       }
 
       const normalizedStatus = String(body.status || '').trim();
       if (normalizedStatus !== 'Approved' && normalizedStatus !== 'Completed') {
+        console.warn(`[Email] Rejected deposit_confirmed: invalid status "${normalizedStatus}".`);
         return {
           status: 400,
           data: { success: false, error: 'Deposit confirmation emails can only be sent for Approved or Completed deposits.' },
@@ -907,6 +1017,7 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
       const methodLabel = String(body.method || 'Bank Wire').replace(/_/g, ' ').trim().slice(0, 40);
 
       if (!Number.isFinite(amount) || amount <= 0 || !reference) {
+        console.warn('[Email] Rejected deposit_confirmed: invalid deposit amount or reference.');
         return { status: 400, data: { success: false, error: 'Valid deposit amount and transaction reference are required.' } };
       }
 
@@ -918,6 +1029,7 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
         toEmail
       );
       if (!depCheck.ok) {
+        console.warn(`[Email] Rejected deposit_confirmed (depositId: ${body.depositId}): ${depCheck.error}`);
         return { status: 400, data: { success: false, error: depCheck.error } };
       }
       const txCheck = await verifyStoredRecordStatus(
@@ -928,6 +1040,7 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
         toEmail
       );
       if (!txCheck.ok) {
+        console.warn(`[Email] Rejected deposit_confirmed (txId: ${body.txId}): ${txCheck.error}`);
         return { status: 400, data: { success: false, error: txCheck.error } };
       }
 
@@ -1347,7 +1460,12 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
       return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
     }
 
+    console.warn(`[Email] Unsupported transactional email type: ${body.type}`);
     return { status: 400, data: { success: false, error: 'Unsupported transactional email type.' } };
+    } catch (err) {
+      console.error(`[Email] Unexpected error processing ${body.type}:`, err instanceof Error ? err.message : err);
+      return { status: 500, data: { success: false, error: 'Unable to dispatch transactional email right now.' } };
+    }
   };
 
   if (!dedupKey) {

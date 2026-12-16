@@ -42,7 +42,8 @@ async function startServer() {
     try {
       const result = await handleSendRecoveryCode(req.body || {});
       res.status(result.status).json(result.data);
-    } catch {
+    } catch (err) {
+      console.error('[Email] Unhandled /api/auth/send-recovery-code error:', err instanceof Error ? err.message : err);
       res.status(500).json({ success: false, error: 'Unable to process verification code request.' });
     }
   });
@@ -51,7 +52,8 @@ async function startServer() {
     try {
       const result = await handleVerifyRecoveryCode(req.body || {});
       res.status(result.status).json(result.data);
-    } catch {
+    } catch (err) {
+      console.error('[Email] Unhandled /api/auth/verify-recovery-code error:', err instanceof Error ? err.message : err);
       res.status(500).json({ success: false, error: 'Unable to verify recovery code.' });
     }
   });
@@ -60,7 +62,8 @@ async function startServer() {
     try {
       const result = await handleAuthenticatedEmailSend(req.headers.authorization, req.body);
       res.status(result.status).json(result.data);
-    } catch {
+    } catch (err) {
+      console.error('[Email] Unhandled /api/email/send error:', err instanceof Error ? err.message : err);
       res.status(500).json({ success: false, error: 'Unable to dispatch email notification.' });
     }
   });

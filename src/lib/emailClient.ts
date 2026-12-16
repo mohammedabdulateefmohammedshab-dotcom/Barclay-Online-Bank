@@ -9,6 +9,20 @@ export type TransactionalEmailPayload =
       idempotencyKey?: string;
     }
   | {
+      type: 'deposit_submitted';
+      toEmail: string;
+      fullName: string;
+      accountNumber: string;
+      amount: number;
+      currency?: string;
+      reference: string;
+      method?: string;
+      status?: string;
+      transactionDate?: string;
+      depositId?: string;
+      idempotencyKey?: string;
+    }
+  | {
       type: 'deposit_confirmed';
       toEmail: string;
       fullName: string;
@@ -167,7 +181,8 @@ export async function verifyRecoveryCodeApi(
 }
 
 export async function dispatchTransactionalEmail(
-  payload: TransactionalEmailPayload
+  payload: TransactionalEmailPayload,
+  explicitIdToken?: string
 ): Promise<{ success: boolean; messageId?: string; deduplicated?: boolean; error?: string }> {
   const dedupKey = payload.idempotencyKey?.trim() || '';
   const now = Date.now();
@@ -184,11 +199,15 @@ export async function dispatchTransactionalEmail(
 
   const sendTask = (async () => {
     try {
-      const user = auth.currentUser;
-      if (!user) {
-        return { success: false, error: 'Authenticated session required.' };
+      let idToken = explicitIdToken?.trim() || '';
+      if (!idToken) {
+        const user = auth.currentUser;
+        if (!user) {
+          console.error(`[Email] Skipped ${payload.type}: no authenticated Firebase session.`);
+          return { success: false, error: 'Authenticated session required.' };
+        }
+        idToken = await user.getIdToken();
       }
-      const idToken = await user.getIdToken();
       const res = await fetch('/api/email/send', {
         method: 'POST',
         headers: {
@@ -203,14 +222,17 @@ export async function dispatchTransactionalEmail(
         deduplicated?: boolean;
         error?: string;
       }>(res, 'Transactional email delivery could not be completed.');
-      if (result.success && dedupKey) {
+      if (!result.success) {
+        console.error(`[Email] Server rejected ${payload.type} email (HTTP ${res.status}):`, result.error);
+      } else if (dedupKey) {
         completedEmailRequests.set(dedupKey, {
           messageId: result.messageId,
           expiresAt: Date.now() + 15 * 60 * 1000,
         });
       }
       return result;
-    } catch {
+    } catch (err) {
+      console.error(`[Email] Network error dispatching ${payload.type} email:`, err);
       return {
         success: false,
         error: 'Transactional email delivery could not be completed.',

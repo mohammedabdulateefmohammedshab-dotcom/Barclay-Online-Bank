@@ -1337,16 +1337,24 @@ class AegisStore {
         await this.recordReferralSignup(newUser, payload.referralCode.trim());
       }
 
-      // Dispatch permanent account registration confirmation email via Brevo while user token is active
-      const regEmailRes = await dispatchTransactionalEmail({
-        type: 'registration',
-        toEmail: newUser.email,
-        fullName: `${newUser.fullName} ${newUser.surname}`,
-        accountNumber: newUser.accountNumber,
-        idempotencyKey: `registration:${finalUid}`,
-      });
-      if (!regEmailRes.success) {
-        console.warn('Registration confirmation email notice:', regEmailRes.error);
+      // Dispatch permanent account registration confirmation email via Gmail SMTP while user token is active
+      try {
+        const regIdToken = await cred.user.getIdToken(true);
+        const regEmailRes = await dispatchTransactionalEmail(
+          {
+            type: 'registration',
+            toEmail: newUser.email,
+            fullName: `${newUser.fullName} ${newUser.surname}`,
+            accountNumber: newUser.accountNumber,
+            idempotencyKey: `registration:${finalUid}`,
+          },
+          regIdToken
+        );
+        if (!regEmailRes.success) {
+          console.error('Registration confirmation email failed:', regEmailRes.error);
+        }
+      } catch (emailErr) {
+        console.error('Registration confirmation email error:', emailErr);
       }
 
       // Sign out immediately after registration so user logs in intentionally via Sign In
@@ -2024,6 +2032,29 @@ class AegisStore {
       await setDoc(doc(db, 'deposits', depId), depositRecord);
       await setDoc(doc(db, 'payment_submissions', depId), paymentSub);
       await setDoc(doc(db, 'notifications', notif.id), notif);
+
+      try {
+        const depSubmitEmailRes = await dispatchTransactionalEmail({
+          type: 'deposit_submitted',
+          toEmail: user.email,
+          fullName: `${user.fullName} ${user.surname}`,
+          accountNumber: user.accountNumber,
+          amount: depositRecord.amount,
+          currency: depositRecord.currency,
+          reference: depositRecord.txHashOrRef,
+          method: depositRecord.method,
+          status: 'Pending',
+          transactionDate: now,
+          depositId: depId,
+          idempotencyKey: `deposit_submitted:${depId}`,
+        });
+        if (!depSubmitEmailRes.success) {
+          console.error('Deposit submission email failed:', depSubmitEmailRes.error);
+        }
+      } catch (emailErr) {
+        console.error('Deposit submission email error:', emailErr);
+      }
+
       return { submission: paymentSub, deposit: depositRecord };
     } catch (e: any) {
       return { error: formatFriendlyAppError(e, 'We could not submit your deposit request. Please try again.') };

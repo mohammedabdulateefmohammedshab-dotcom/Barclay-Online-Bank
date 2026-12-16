@@ -16,7 +16,8 @@ export default async function handler(req, res) {
         : undefined;
     const result = await handleAuthenticatedEmailSend(authHeader, body);
     res.status(result.status).json(result.data);
-  } catch {
+  } catch (err) {
+    console.error('[Email] Unhandled /api/email/send error:', err instanceof Error ? err.message : err);
     res.status(500).json({ success: false, error: 'Unable to dispatch email notification.' });
   }
 }
