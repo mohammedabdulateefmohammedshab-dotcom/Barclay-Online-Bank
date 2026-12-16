@@ -15,6 +15,7 @@ import { UserProfile, VerificationRequest } from '../types';
 import { SUPPORTED_COUNTRIES } from '../lib/banksData';
 import { store, formatFriendlyAppError } from '../lib/store';
 import { uploadMediaFile } from '../lib/firebase';
+import { useI18n } from '../lib/i18nContext';
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   currentUser,
   verificationRequests = []
 }) => {
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [username, setUsername] = useState(currentUser.username || '');
   const [fullName, setFullName] = useState(currentUser.fullName);
@@ -131,8 +133,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               <User className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-white">Client Profile &amp; Identity</h3>
-              <p className="text-[11px] text-slate-300">Verified Account Profile</p>
+              <h3 className="text-sm sm:text-base font-bold text-white">{t('clientProfileIdentity')}</h3>
+              <p className="text-[11px] text-slate-300">{t('verifiedAccountProfile')}</p>
             </div>
           </div>
 
@@ -140,7 +142,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close"
+            aria-label={t('close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -167,7 +169,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           {/* Avatar Upload & Verification Badge */}
           <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3">
             <div className="flex items-center gap-3.5 min-w-0">
-              <label className="relative cursor-pointer group shrink-0" title="Upload Profile Picture">
+              <label className="relative cursor-pointer group shrink-0">
                 {currentUser.photoUrl ? (
                   <img
                     src={currentUser.photoUrl}
@@ -179,7 +181,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     {currentUser.fullName.charAt(0)}{currentUser.surname.charAt(0)}
                   </div>
                 )}
-                <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#0052CC] text-white flex items-center justify-center shadow border border-white">
+                <div className="absolute -bottom-1 -end-1 w-6 h-6 rounded-full bg-[#0052CC] text-white flex items-center justify-center shadow border border-white">
                   {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
                 </div>
                 <input
@@ -194,7 +196,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 <h4 className="font-bold text-[#0A2540] text-sm sm:text-base truncate">
                   {currentUser.fullName} {currentUser.surname}
                 </h4>
-                <p className="text-xs text-[#64748B] font-mono truncate">{currentUser.email}</p>
+                <p dir="ltr" className="text-xs text-[#64748B] font-mono truncate">{currentUser.email}</p>
               </div>
             </div>
 
@@ -207,7 +209,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 }`}
               >
                 <CheckCircle2 className="w-3 h-3" />
-                <span>{currentUser.status === 'suspended' ? 'Restricted' : 'Active'}</span>
+                <span>{currentUser.status === 'suspended' ? t('restricted') : t('active')}</span>
               </span>
               <span
                 className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-wide flex items-center gap-1 ${
@@ -220,7 +222,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               >
                 <ShieldCheck className="w-3 h-3" />
                 <span>
-                  {isKycVerified ? 'KYC Verified' : isKycPending ? 'KYC Pending' : 'Standard Tier'}
+                  {isKycVerified ? t('kycVerified') : isKycPending ? t('kycPending') : t('standardTier')}
                 </span>
               </span>
             </div>
@@ -230,7 +232,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <form onSubmit={handleSaveProfile} className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">First Name</label>
+                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">{t('firstName')}</label>
                   <input
                     type="text"
                     value={fullName}
@@ -240,7 +242,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">Surname</label>
+                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">{t('surname')}</label>
                   <input
                     type="text"
                     value={surname}
@@ -252,9 +254,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">User ID</label>
+                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">{t('userIdLabel')}</label>
                   <input
                     type="text"
+                    dir="ltr"
                     value={username}
                     onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_.-]/g, ''))}
                     className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B] font-mono"
@@ -262,7 +265,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">Country</label>
+                  <label className="block text-[11px] font-semibold text-[#475569] mb-1">{t('countryLabel')}</label>
                   <select
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
@@ -277,9 +280,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </div>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#475569] mb-1">Registered Phone Number</label>
+                <label className="block text-[11px] font-semibold text-[#475569] mb-1">{t('registeredPhoneLabel')}</label>
                 <input
                   type="tel"
+                  dir="ltr"
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
                   placeholder="+44 7700 900000"
@@ -292,7 +296,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   onClick={() => setEditing(false)}
                   className="w-1/2 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] text-[#475569] font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
@@ -300,70 +304,70 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   className="w-1/2 py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+                  <span>{saving ? t('saving') : t('saveChanges')}</span>
                 </button>
               </div>
             </form>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Full Legal Name</span>
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">{t('fullLegalNameLabel')}</span>
                 <span className="font-bold text-[#0A2540] text-sm mt-0.5 block">
                   {currentUser.fullName} {currentUser.surname}
                 </span>
               </div>
 
               <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">10-Digit Account Number</span>
-                <span className="font-mono font-bold text-[#0A2540] text-sm mt-0.5 block tabular-nums">
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">{t('tenDigitAccountLabel')}</span>
+                <span dir="ltr" className="font-mono font-bold text-[#0A2540] text-sm mt-0.5 block tabular-nums">
                   {currentUser.accountNumber}
                 </span>
               </div>
 
               <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Account Status</span>
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">{t('accountStatusLabel')}</span>
                 <span className={`font-semibold text-xs mt-0.5 block ${currentUser.status === 'suspended' ? 'text-rose-700' : 'text-[#047857]'}`}>
-                  {currentUser.status === 'suspended' ? 'Restricted' : 'Active & Verified'}
+                  {currentUser.status === 'suspended' ? t('restricted') : t('activeAndVerified')}
                 </span>
               </div>
 
               <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Account Tier &amp; Opened</span>
-                <span className="font-medium text-[#0A2540] text-xs mt-0.5 block">
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">{t('accountTierOpenedLabel')}</span>
+                <span dir="ltr" className="font-medium text-[#0A2540] text-xs mt-0.5 block">
                   {currentUser.tier} &middot; {memberSince}
                 </span>
               </div>
 
               <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Registered Email</span>
-                <span className="font-mono text-[#0A2540] font-medium text-xs mt-0.5 block truncate">
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">{t('registeredEmailLabel')}</span>
+                <span dir="ltr" className="font-mono text-[#0A2540] font-medium text-xs mt-0.5 block truncate">
                   {currentUser.email}
                 </span>
               </div>
 
               <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Registered Phone</span>
-                <span className="font-mono text-[#0A2540] text-xs mt-0.5 block">
-                  {currentUser.phoneNumber?.trim() || 'Not provided'}
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">{t('registeredPhoneShort')}</span>
+                <span dir="ltr" className="font-mono text-[#0A2540] text-xs mt-0.5 block">
+                  {currentUser.phoneNumber?.trim() || t('notProvided')}
                 </span>
               </div>
 
               <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Country of Residence</span>
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">{t('countryOfResidence')}</span>
                 <span className="font-medium text-[#0A2540] text-xs mt-0.5 block">{currentUser.country}</span>
               </div>
 
               <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">User ID</span>
-                <span className="font-mono font-semibold text-[#0A2540] text-xs mt-0.5 block">
+                <span className="text-[10px] text-[#64748B] block uppercase font-semibold">{t('userIdLabel')}</span>
+                <span dir="ltr" className="font-mono font-semibold text-[#0A2540] text-xs mt-0.5 block">
                   {currentUser.username || 'client'}
                 </span>
               </div>
 
               <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between sm:col-span-2">
                 <div>
-                  <span className="text-[10px] text-[#64748B] block uppercase font-semibold">Client Invitation Code</span>
-                  <span className="font-mono font-bold text-[#0A2540] text-xs mt-0.5 block">{refCode}</span>
+                  <span className="text-[10px] text-[#64748B] block uppercase font-semibold">{t('clientInvitationCodeLabel')}</span>
+                  <span dir="ltr" className="font-mono font-bold text-[#0A2540] text-xs mt-0.5 block">{refCode}</span>
                 </div>
                 <button
                   type="button"
@@ -387,7 +391,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 onClick={() => setEditing(true)}
                 className="w-1/2 py-2.5 rounded-lg bg-[#0052CC] hover:bg-[#0747A6] text-white font-semibold text-xs transition-colors cursor-pointer"
               >
-                Edit Profile
+                {t('editProfile')}
               </button>
             )}
             <button
@@ -395,7 +399,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               onClick={onClose}
               className={`${editing ? 'w-full' : 'w-1/2'} py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs transition-colors cursor-pointer`}
             >
-              Close
+              {t('close')}
             </button>
           </div>
         </div>

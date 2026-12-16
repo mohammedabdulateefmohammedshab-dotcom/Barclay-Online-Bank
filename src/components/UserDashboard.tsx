@@ -37,6 +37,7 @@ import {
   VerificationRequest
 } from '../types';
 import { store, formatFriendlyAppError } from '../lib/store';
+import { useI18n } from '../lib/i18nContext';
 import { CustomerNavDrawer } from './CustomerNavDrawer';
 import { ProfileModal } from './ProfileModal';
 import { AccountInfoModal } from './AccountInfoModal';
@@ -93,6 +94,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
   onOpenSupport,
   onLogout = () => {}
 }) => {
+  const { t, tStatus, tMethod, dir, currentLang } = useI18n();
   const [showBalance, setShowBalance] = useState(true);
   const [showCardNumber, setShowCardNumber] = useState(false);
   const [copiedAcc, setCopiedAcc] = useState(false);
@@ -182,7 +184,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
       } else {
         setCardActionMsg({
           type: 'success',
-          text: 'Platinum Debit Card has been issued and linked to your Premier Checking account.'
+          text: t('cardIssuedSuccess')
         });
       }
     } catch (err: unknown) {
@@ -202,7 +204,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
       if (!res.success) {
         setCardActionMsg({ type: 'error', text: res.error || 'Failed to activate card.' });
       } else {
-        setCardActionMsg({ type: 'success', text: 'Your Platinum Debit Card is now active.' });
+        setCardActionMsg({ type: 'success', text: t('cardActivatedSuccess') });
         setActivationModalOpen(false);
         setActivationCodeInput('');
       }
@@ -225,8 +227,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
           type: 'success',
           text:
             res.newStatus === 'frozen'
-              ? 'Your Platinum Debit Card has been frozen. Outbound card authorizations are paused.'
-              : 'Your Platinum Debit Card has been unfrozen and is active for use.'
+              ? t('cardFrozenSuccess')
+              : t('cardUnfrozenSuccess')
         });
       }
     } catch (err: unknown) {
@@ -251,7 +253,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
       } else {
         setCardActionMsg({
           type: 'success',
-          text: `${label} ${nextValue ? 'enabled' : 'disabled'}.`
+          text: nextValue ? t('cardSettingEnabled', { label }) : t('cardSettingDisabled', { label })
         });
       }
     } catch (err: unknown) {
@@ -304,7 +306,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               type="button"
               onClick={() => setProfileModalOpen(true)}
               className="w-11 h-11 rounded-lg bg-[#0A2540] text-white flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden cursor-pointer border border-[#163859]"
-              title="Open Profile & Account Details"
+              title={t('openProfileTooltip')}
             >
               {currentUser.photoUrl ? (
                 <img src={currentUser.photoUrl} alt={currentUser.fullName} className="w-full h-full object-cover" />
@@ -315,14 +317,14 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h1 className="text-base sm:text-xl font-bold text-[#0A2540] truncate">
-                  Welcome back, {currentUser.fullName} {currentUser.surname}
+                  {t('welcomeBack', { name: `${currentUser.fullName} ${currentUser.surname}` })}
                 </h1>
                 <span className="hidden sm:inline-flex px-2 py-0.5 rounded text-[11px] font-semibold bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] shrink-0">
-                  Account Active
+                  {t('accountActive')}
                 </span>
               </div>
               <p className="text-xs text-[#64748B] truncate mt-0.5">
-                Account No. <strong className="font-mono text-[#1E293B] font-semibold">{currentUser.accountNumber}</strong> &middot; {currentUser.country} &middot; {currentUser.tier}
+                {t('accountNoPrefix')} <strong dir="ltr" className="font-mono text-[#1E293B] font-semibold inline-block">{currentUser.accountNumber}</strong> &middot; {currentUser.country} &middot; {currentUser.tier}
               </p>
             </div>
           </div>
@@ -333,7 +335,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               onClick={onOpenTierUpgrade}
               className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0A2540] text-xs font-semibold transition-colors cursor-pointer"
             >
-              <span>Upgrade Account Limits</span>
+              <span>{t('upgradeAccountLimits')}</span>
             </button>
             <button
               type="button"
@@ -341,7 +343,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#F8FAFC] hover:bg-[#EEF2F6] border border-[#CBD5E1] text-[#0A2540] text-xs font-semibold transition-colors cursor-pointer"
             >
               <Menu className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Account Menu</span>
+              <span className="hidden sm:inline">{t('accountMenu')}</span>
             </button>
           </div>
         </div>
@@ -354,8 +356,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
             <div className="flex items-center gap-3">
               <ShieldAlert className="w-5 h-5 text-rose-700 shrink-0" />
               <div className="text-xs">
-                <strong className="text-rose-950 block font-bold text-sm">Account Temporarily Restricted</strong>
-                <span>Your account currently has a compliance restriction. Please contact client support for assistance.</span>
+                <strong className="text-rose-950 block font-bold text-sm">{t('accountTempRestricted')}</strong>
+                <span>{t('accountTempRestrictedDesc')}</span>
               </div>
             </div>
             <button
@@ -363,7 +365,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               onClick={onOpenSupport}
               className="px-4 py-2 rounded-md bg-rose-700 hover:bg-rose-800 text-white font-semibold text-xs shrink-0 transition-colors cursor-pointer"
             >
-              Contact Support
+              {t('contactSupport')}
             </button>
           </div>
         </div>
@@ -391,7 +393,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               type="button"
               onClick={() => setCardActionMsg(null)}
               className="text-[#64748B] hover:text-[#0A2540] cursor-pointer px-1"
-              aria-label="Dismiss notice"
+              aria-label={t('close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -410,10 +412,10 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                 </div>
                 <div>
                   <h2 className="text-base sm:text-lg font-bold text-[#0A2540]">
-                    Premier Checking / Current Account
+                    {t('premierCheckingTitle')}
                   </h2>
                   <p className="text-xs text-[#64748B]">
-                    Primary Settlement Account &middot; {currentUser.currency || 'USD'} &middot; {currentUser.tier}
+                    {t('primarySettlementSubtitle')} &middot; {currentUser.currency || 'USD'} &middot; {currentUser.tier}
                   </p>
                 </div>
               </div>
@@ -422,7 +424,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                 onClick={() => setAccountInfoModalOpen(true)}
                 className="self-start sm:self-auto text-xs font-semibold text-[#0052CC] hover:text-[#0A2540] hover:underline cursor-pointer"
               >
-                Full Account Details &rarr;
+                {t('fullAccountDetails')} {dir === 'rtl' ? '←' : '→'}
               </button>
             </div>
 
@@ -430,7 +432,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                  Available Balance
+                  {t('availableBalanceLabel')}
                 </span>
                 <button
                   type="button"
@@ -438,11 +440,11 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   className="text-xs font-semibold text-[#0052CC] hover:text-[#0A2540] flex items-center gap-1.5 cursor-pointer"
                 >
                   {showBalance ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  <span>{showBalance ? 'Hide Balance' : 'Show Balance'}</span>
+                  <span>{showBalance ? t('hideBalance') : t('showBalance')}</span>
                 </button>
               </div>
               <div className="flex items-baseline gap-2.5 flex-wrap min-w-0">
-                <span className="text-2xl sm:text-4xl font-bold text-[#0A2540] tabular-nums tracking-tight break-all max-w-full">
+                <span dir="ltr" className="text-2xl sm:text-4xl font-bold text-[#0A2540] tabular-nums tracking-tight break-all max-w-full inline-block">
                   {showBalance
                     ? `$${currentUser.balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                     : '••••••••'}
@@ -457,10 +459,10 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] block">
-                  10-Digit Account Number
+                  {t('tenDigitAccountNumber')}
                 </span>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-sm sm:text-base font-bold text-[#0A2540] tabular-nums">
+                  <span dir="ltr" className="font-mono text-sm sm:text-base font-bold text-[#0A2540] tabular-nums inline-block">
                     {formatAccountNumber(currentUser.accountNumber)}
                   </span>
                   <button
@@ -469,21 +471,21 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                     className="px-2 py-1 rounded bg-white hover:bg-[#EEF2F6] text-[#0A2540] border border-[#CBD5E1] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
                   >
                     {copiedAcc ? <Check className="w-3 h-3 text-[#047857]" /> : <Copy className="w-3 h-3" />}
-                    <span>{copiedAcc ? 'Copied' : 'Copy'}</span>
+                    <span>{copiedAcc ? t('copied') : t('copy')}</span>
                   </button>
                 </div>
               </div>
 
               <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] block">
-                  Routing / SWIFT BIC
+                  {t('routingSwiftBic')}
                 </span>
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="font-mono text-sm sm:text-base font-bold text-[#0A2540] block">
+                    <span dir="ltr" className="font-mono text-sm sm:text-base font-bold text-[#0A2540] block">
                       {swiftCode}
                     </span>
-                    <span className="text-[11px] text-[#64748B] truncate block">
+                    <span dir="ltr" className="text-[11px] text-[#64748B] truncate block">
                       {clearingBank}
                     </span>
                   </div>
@@ -493,7 +495,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                     className="px-2 py-1 rounded bg-white hover:bg-[#EEF2F6] text-[#0A2540] border border-[#CBD5E1] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
                   >
                     {copiedSwift ? <Check className="w-3 h-3 text-[#047857]" /> : <Copy className="w-3 h-3" />}
-                    <span>{copiedSwift ? 'Copied' : 'Copy'}</span>
+                    <span>{copiedSwift ? t('copied') : t('copy')}</span>
                   </button>
                 </div>
               </div>
@@ -502,13 +504,13 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
             {/* Account Holder Meta */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs border-t border-[#E2E8F0]">
               <div>
-                <span className="text-[#64748B] block text-[11px]">Account Holder</span>
+                <span className="text-[#64748B] block text-[11px]">{t('accountHolder')}</span>
                 <span className="font-semibold text-[#0A2540]">
                   {currentUser.fullName} {currentUser.surname}
                 </span>
               </div>
-              <div className="sm:text-right">
-                <span className="text-[#64748B] block text-[11px]">KYC Verification Status</span>
+              <div className="sm:text-end">
+                <span className="text-[#64748B] block text-[11px]">{t('kycVerificationStatus')}</span>
                 {(() => {
                   const userVerifs = verificationRequests.filter((v) => v.userId === currentUser.uid);
                   const isKycVerified = userVerifs.some((v) => v.status === 'Approved') || currentUser.tier !== 'Tier 1';
@@ -523,7 +525,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                           : 'text-[#0A2540]'
                       }`}
                     >
-                      {isKycVerified ? 'Verified' : isKycPending ? 'Pending Review' : 'Standard Tier'}
+                      {isKycVerified ? t('verified') : isKycPending ? t('pendingReview') : t('standardTier')}
                     </span>
                   );
                 })()}
@@ -539,7 +541,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   className="py-2.5 px-3 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5 shrink-0" />
-                  <span>Transfer Funds</span>
+                  <span>{t('transferFunds')}</span>
                 </button>
 
                 <button
@@ -548,7 +550,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   className="py-2.5 px-3 rounded-lg bg-[#0052CC] hover:bg-[#0747A6] text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <ArrowDownLeft className="w-3.5 h-3.5 shrink-0" />
-                  <span>Deposit</span>
+                  <span>{t('deposit')}</span>
                 </button>
 
                 <button
@@ -560,7 +562,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   className="py-2.5 px-3 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0A2540] font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5 shrink-0 text-[#475569]" />
-                  <span>Account Statements</span>
+                  <span>{t('accountStatements')}</span>
                 </button>
 
                 <button
@@ -569,7 +571,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   className="py-2.5 px-3 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0A2540] font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <CreditCard className="w-3.5 h-3.5 shrink-0 text-[#475569]" />
-                  <span>Manage Card</span>
+                  <span>{t('manageCard')}</span>
                 </button>
               </div>
 
@@ -581,7 +583,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   className="inline-flex items-center gap-1 hover:text-[#0A2540] hover:underline cursor-pointer"
                 >
                   <ArrowDownRight className="w-3.5 h-3.5" />
-                  <span>Withdraw Funds</span>
+                  <span>{t('withdrawFunds')}</span>
                 </button>
                 <button
                   type="button"
@@ -589,14 +591,14 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   className="inline-flex items-center gap-1 hover:text-[#0A2540] hover:underline cursor-pointer"
                 >
                   <TrendingUp className="w-3.5 h-3.5" />
-                  <span>Investment Portfolio</span>
+                  <span>{t('investmentPortfolio')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={onOpenTierUpgrade}
                   className="inline-flex items-center gap-1 hover:text-[#0A2540] hover:underline cursor-pointer"
                 >
-                  <span>Upgrade Tier Limits</span>
+                  <span>{t('upgradeTierLimits')}</span>
                 </button>
                 <button
                   type="button"
@@ -604,7 +606,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   className="inline-flex items-center gap-1 hover:text-[#0A2540] hover:underline cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5" />
-                  <span>Security &amp; PIN</span>
+                  <span>{t('securityAndPin')}</span>
                 </button>
               </div>
             </div>
@@ -616,7 +618,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <CreditCard className="w-4 h-4 text-[#0A2540] shrink-0" />
                 <h3 className="text-sm font-bold text-[#0A2540] truncate">
-                  Virtual Platinum Debit Card
+                  {t('virtualPlatinumCard')}
                 </h3>
               </div>
               <span
@@ -630,12 +632,12 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                     : 'bg-amber-50 text-amber-800 border-amber-200'
                 }`}
               >
-                {!isCardIssued ? 'Unissued' : card.status}
+                {!isCardIssued ? t('unissued') : tStatus(card.status)}
               </span>
             </div>
 
             {/* Physical Metallic Card Mockup (Standard 1.586:1 Ratio) */}
-            <div className="relative w-full aspect-[1.586/1] rounded-2xl bg-gradient-to-br from-[#2B3648] via-[#172235] to-[#0A192F] border border-[#334155] p-5 text-white shadow-lg overflow-hidden flex flex-col justify-between">
+            <div dir="ltr" className="relative w-full aspect-[1.586/1] rounded-2xl bg-gradient-to-br from-[#2B3648] via-[#172235] to-[#0A192F] border border-[#334155] p-5 text-white shadow-lg overflow-hidden flex flex-col justify-between text-left">
               {/* Subtle Brushed Metallic Micro-Texture Overlay */}
               <svg
                 className="absolute inset-0 w-full h-full opacity-10 pointer-events-none"
@@ -654,20 +656,20 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               <div className="flex items-start justify-between relative z-10">
                 <div>
                   <span className="text-xs font-bold tracking-wider uppercase text-white block leading-none">
-                    Barclay Bank
+                    {t('barclayBankCardHeader')}
                   </span>
                   <span className="text-[9px] text-slate-300 tracking-wide uppercase mt-1 block">
-                    Private &amp; Corporate
+                    {t('privateCorporateCardSub')}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   {isCardIssued && card.status === 'frozen' && (
                     <span className="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-300/40 text-[9px] font-semibold uppercase text-sky-200">
-                      Frozen
+                      {t('frozen')}
                     </span>
                   )}
                   <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-200">
-                    PLATINUM DEBIT
+                    {t('platinumDebit')}
                   </span>
                 </div>
               </div>
@@ -675,7 +677,6 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               {/* Card Hardware Row: Metallic EMV Chip + Contactless NFC + Reveal Toggle */}
               <div className="flex items-center justify-between relative z-10">
                 <div className="flex items-center gap-3">
-                  {/* Metallic Gold/Silver EMV Chip SVG */}
                   <svg viewBox="0 0 46 34" className="w-10 h-7.5 drop-shadow-sm" aria-hidden="true">
                     <defs>
                       <linearGradient id="emv-chip-grad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -694,7 +695,6 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                     />
                   </svg>
 
-                  {/* Contactless NFC Wave SVG */}
                   <svg viewBox="0 0 24 24" className="w-5 h-5 text-slate-300/80" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
                     <path d="M8.5 14.5a3.5 3.5 0 0 0 0-5" />
                     <path d="M11.5 16.5a6.5 6.5 0 0 0 0-9" />
@@ -709,7 +709,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-medium text-white transition-colors cursor-pointer"
                   >
                     {showCardNumber ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                    <span>{showCardNumber ? 'Hide Details' : 'Show Details'}</span>
+                    <span>{showCardNumber ? t('hideDetails') : t('showDetails')}</span>
                   </button>
                 )}
               </div>
@@ -723,11 +723,11 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                 </p>
               </div>
 
-              {/* Card Bottom Row: Cardholder Name, Expiry/CVV, Dual-Circle Network Emblem */}
+              {/* Card Bottom Row */}
               <div className="flex items-end justify-between gap-3 relative z-10">
                 <div className="min-w-0">
                   <span className="text-[8px] uppercase tracking-widest text-slate-400 block">
-                    Cardholder
+                    {t('cardholderLabel')}
                   </span>
                   <span className="font-mono text-xs sm:text-[13px] font-semibold uppercase tracking-wider text-slate-100 truncate block max-w-[165px]">
                     {card.cardHolder}
@@ -737,7 +737,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                 <div className="flex items-end gap-4 shrink-0">
                   <div>
                     <span className="text-[8px] uppercase tracking-widest text-slate-400 block">
-                      Valid Thru
+                      {t('validThru')}
                     </span>
                     <span className="font-mono text-xs font-semibold text-white tabular-nums">
                       {!isCardIssued ? '••/••' : showCardNumber ? card.expiryDate : '••/••'}
@@ -746,14 +746,13 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
 
                   <div>
                     <span className="text-[8px] uppercase tracking-widest text-slate-400 block">
-                      CVV
+                      {t('cvvLabel')}
                     </span>
                     <span className="font-mono text-xs font-semibold text-white tabular-nums">
                       {showCardNumber ? (card.cvv || '•••') : '•••'}
                     </span>
                   </div>
 
-                  {/* Dual-Circle Payment Network Emblem SVG */}
                   <svg viewBox="0 0 38 24" className="w-9 h-6 shrink-0" aria-hidden="true">
                     <circle cx="13" cy="12" r="10" fill="#EB001B" fillOpacity="0.92" />
                     <circle cx="25" cy="12" r="10" fill="#F79E1B" fillOpacity="0.9" />
@@ -772,10 +771,10 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   className="w-full py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <CreditCard className="w-4 h-4" />
-                  <span>{cardActionLoading ? 'Issuing Platinum Card...' : 'Issue Platinum Debit Card'}</span>
+                  <span>{cardActionLoading ? t('issuingPlatinumCard') : t('issuePlatinumCard')}</span>
                 </button>
                 <p className="text-[11px] text-[#64748B] text-center">
-                  Linked directly to your Premier Checking account with instant freeze and spending controls.
+                  {t('issueCardHelp')}
                 </p>
               </div>
             ) : (
@@ -787,7 +786,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                       onClick={() => setActivationModalOpen(true)}
                       className="py-2.5 px-3 rounded-lg bg-[#0052CC] hover:bg-[#0747A6] text-white font-semibold text-center transition-colors cursor-pointer"
                     >
-                      Activate Card
+                      {t('activateCard')}
                     </button>
                   ) : (
                     <button
@@ -801,7 +800,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                       }`}
                     >
                       <Snowflake className="w-3.5 h-3.5 text-[#0052CC]" />
-                      <span>{card.status === 'frozen' ? 'Unfreeze Card' : 'Freeze Card'}</span>
+                      <span>{card.status === 'frozen' ? t('unfreezeCard') : t('freezeCard')}</span>
                     </button>
                   )}
 
@@ -811,7 +810,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                     className="py-2.5 px-3 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0A2540] font-semibold text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5 text-[#475569]" />
-                    <span>Card PIN &amp; Limits</span>
+                    <span>{t('cardPinLimits')}</span>
                   </button>
                 </div>
 
@@ -819,21 +818,22 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                 <div className="px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <span className="text-xs font-semibold text-[#0A2540] block">
-                      Online Payments
+                      {t('onlinePayments')}
                     </span>
                     <span className="text-[11px] text-[#64748B] block truncate">
-                      {onlinePaymentsEnabled ? 'Enabled for e-commerce & digital billing' : 'Blocked for online card-not-present use'}
+                      {onlinePaymentsEnabled ? t('onlinePaymentsEnabledDesc') : t('onlinePaymentsBlockedDesc')}
                     </span>
                   </div>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={onlinePaymentsEnabled}
-                    aria-label="Toggle Online Payments"
+                    aria-label={t('onlinePayments')}
                     disabled={cardActionLoading}
                     onClick={() =>
-                      handleUpdateCardSetting('onlinePayments', !onlinePaymentsEnabled, 'Online payments')
+                      handleUpdateCardSetting('onlinePayments', !onlinePaymentsEnabled, t('onlinePayments'))
                     }
+                    dir="ltr"
                     className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none disabled:opacity-50 ${
                       onlinePaymentsEnabled ? 'bg-[#0A2540]' : 'bg-[#CBD5E1]'
                     }`}
@@ -856,34 +856,34 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
             <div className="p-5 rounded-xl bg-white border border-[#E2E8F0] shadow-xs space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#0A2540]">
-                  Deposit Requests ({deposits.length})
+                  {t('depositRequestsTitle', { count: deposits.length })}
                 </h4>
                 <button
                   type="button"
                   onClick={onOpenDeposit}
                   className="text-xs font-semibold text-[#0052CC] hover:underline cursor-pointer"
                 >
-                  + New Deposit
+                  {t('newDepositBtn')}
                 </button>
               </div>
               {deposits.length === 0 ? (
-                <p className="text-xs text-[#64748B] py-3">No deposit requests recorded.</p>
+                <p className="text-xs text-[#64748B] py-3">{t('noDepositRequests')}</p>
               ) : (
-                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                <div className="space-y-2 max-h-48 overflow-y-auto pe-1">
                   {deposits.slice(0, 5).map((dep) => (
                     <div
                       key={dep.id}
                       className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3 text-xs"
                     >
                       <div className="min-w-0">
-                        <p className="font-semibold text-[#0A2540] truncate capitalize">
-                          {dep.method.replace('_', ' ')} &middot;{' '}
-                          <span className="tabular-nums">
+                        <p className="font-semibold text-[#0A2540] truncate">
+                          {tMethod(dep.method)} &middot;{' '}
+                          <span dir="ltr" className="tabular-nums inline-block">
                             ${dep.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                           </span>
                         </p>
                         <p className="text-[11px] text-[#64748B] font-mono truncate mt-0.5">
-                          Ref: {dep.txHashOrRef} &middot; {new Date(dep.createdAt).toLocaleDateString()}
+                          {t('refPrefix')} <span dir="ltr">{dep.txHashOrRef}</span> &middot; <span dir="ltr">{new Date(dep.createdAt).toLocaleDateString(currentLang)}</span>
                         </p>
                       </div>
                       <span
@@ -895,7 +895,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                             : 'bg-rose-50 text-rose-700 border-rose-200'
                         }`}
                       >
-                        {dep.status}
+                        {tStatus(dep.status)}
                       </span>
                     </div>
                   ))}
@@ -906,20 +906,20 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
             <div className="p-5 rounded-xl bg-white border border-[#E2E8F0] shadow-xs space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#0A2540]">
-                  Withdrawal Requests ({withdrawals.length})
+                  {t('withdrawalRequestsTitle', { count: withdrawals.length })}
                 </h4>
                 <button
                   type="button"
                   onClick={onOpenWithdrawal}
                   className="text-xs font-semibold text-[#0052CC] hover:underline cursor-pointer"
                 >
-                  + Request Withdrawal
+                  {t('requestWithdrawalBtn')}
                 </button>
               </div>
               {withdrawals.length === 0 ? (
-                <p className="text-xs text-[#64748B] py-3">No withdrawal requests recorded.</p>
+                <p className="text-xs text-[#64748B] py-3">{t('noWithdrawalRequests')}</p>
               ) : (
-                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                <div className="space-y-2 max-h-48 overflow-y-auto pe-1">
                   {withdrawals.slice(0, 5).map((wd) => (
                     <div
                       key={wd.id}
@@ -927,13 +927,13 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                     >
                       <div className="min-w-0">
                         <p className="font-semibold text-[#0A2540] truncate">
-                          {wd.method === 'bank' ? 'Bank Payout' : 'External Payout'} &middot;{' '}
-                          <span className="tabular-nums">
+                          {wd.method === 'bank' ? t('bankPayout') : t('externalPayout')} &middot;{' '}
+                          <span dir="ltr" className="tabular-nums inline-block">
                             ${wd.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                           </span>
                         </p>
                         <p className="text-[11px] text-[#64748B] font-mono truncate mt-0.5">
-                          {wd.destination} &middot; {new Date(wd.createdAt).toLocaleDateString()}
+                          <span dir="ltr">{wd.destination}</span> &middot; <span dir="ltr">{new Date(wd.createdAt).toLocaleDateString(currentLang)}</span>
                         </p>
                       </div>
                       <span
@@ -945,7 +945,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                             : 'bg-rose-50 text-rose-700 border-rose-200'
                         }`}
                       >
-                        {wd.status === 'Cancelled' ? 'Cancelled (Refunded)' : wd.status}
+                        {wd.status === 'Cancelled' ? t('cancelledRefunded') : tStatus(wd.status)}
                       </span>
                     </div>
                   ))}
@@ -961,10 +961,10 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-[#0A2540]" />
-                <h3 className="text-base font-bold text-[#0A2540]">Recent Transactions</h3>
+                <h3 className="text-base font-bold text-[#0A2540]">{t('recentTransactions')}</h3>
               </div>
               <p className="text-xs text-[#64748B] mt-0.5">
-                Posted account entries, wire settlements, and electronic receipts
+                {t('recentTransactionsDesc')}
               </p>
             </div>
 
@@ -976,21 +976,21 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               }}
               className="self-start sm:self-auto px-3 py-1.5 rounded-md bg-[#F8FAFC] hover:bg-[#EEF2F6] text-[#0A2540] text-xs font-semibold border border-[#CBD5E1] transition-colors inline-flex items-center gap-1 cursor-pointer"
             >
-              <span>Full Statement History</span>
-              <ChevronRight className="w-3.5 h-3.5" />
+              <span>{t('fullStatementHistory')}</span>
+              <ChevronRight className={`w-3.5 h-3.5 ${dir === 'rtl' ? 'rotate-180' : ''}`} />
             </button>
           </div>
 
           {/* Filter Bar */}
           <div className="px-5 sm:px-6 py-3.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-2.5 w-4 h-4 text-[#64748B]" />
+              <Search className="absolute start-3 top-2.5 w-4 h-4 text-[#64748B]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by reference, beneficiary, or description..."
-                className="w-full bg-white border border-[#CBD5E1] rounded-md pl-9 pr-3 py-1.5 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC]"
+                placeholder={t('searchTxPlaceholder')}
+                className="w-full bg-white border border-[#CBD5E1] rounded-md ps-9 pe-3 py-1.5 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC]"
               />
             </div>
 
@@ -1002,7 +1002,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   txFilter === 'all' ? 'bg-[#0A2540] text-white' : 'text-[#475569] hover:text-[#0A2540]'
                 }`}
               >
-                All
+                {t('all')}
               </button>
               <button
                 type="button"
@@ -1011,7 +1011,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   txFilter === 'credit' ? 'bg-[#0A2540] text-white' : 'text-[#475569] hover:text-[#0A2540]'
                 }`}
               >
-                Credits
+                {t('credits')}
               </button>
               <button
                 type="button"
@@ -1020,28 +1020,28 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   txFilter === 'debit' ? 'bg-[#0A2540] text-white' : 'text-[#475569] hover:text-[#0A2540]'
                 }`}
               >
-                Debits
+                {t('debits')}
               </button>
             </div>
           </div>
 
           {filteredTransactions.length === 0 ? (
             <div className="py-12 px-4 text-center text-[#64748B] text-xs">
-              No transactions match your current filter.
+              {t('noMatchingTx')}
             </div>
           ) : (
             <>
               {/* Desktop Institutional Table */}
               <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+                <table className="w-full text-start border-collapse">
                   <thead>
                     <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-                      <th className="py-3 px-6">Date</th>
-                      <th className="py-3 px-4">Description / Merchant</th>
-                      <th className="py-3 px-4">Reference ID</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 text-right">Amount</th>
-                      <th className="py-3 px-6 text-right">Receipt</th>
+                      <th className="py-3 px-6 text-start">{t('thDate')}</th>
+                      <th className="py-3 px-4 text-start">{t('thDescMerchant')}</th>
+                      <th className="py-3 px-4 text-start">{t('thReferenceId')}</th>
+                      <th className="py-3 px-4 text-start">{t('thStatus')}</th>
+                      <th className="py-3 px-4 text-end">{t('thAmount')}</th>
+                      <th className="py-3 px-6 text-end">{t('thReceipt')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0] text-xs">
@@ -1049,8 +1049,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                       const isCredit = CREDIT_TYPES.has(tx.type);
                       return (
                         <tr key={tx.id} className="hover:bg-[#F8FAFC] transition-colors">
-                          <td className="py-3.5 px-6 whitespace-nowrap text-[#475569] tabular-nums">
-                            {new Date(tx.createdAt).toLocaleDateString('en-US', {
+                          <td dir="ltr" className="py-3.5 px-6 whitespace-nowrap text-[#475569] tabular-nums">
+                            {new Date(tx.createdAt).toLocaleDateString(currentLang, {
                               month: 'short',
                               day: '2-digit',
                               year: 'numeric'
@@ -1074,8 +1074,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                               <div className="min-w-0">
                                 <p className="font-semibold text-[#0A2540] truncate max-w-[260px]">
                                   {isCredit
-                                    ? tx.senderName || tx.description || 'Account Credit'
-                                    : tx.recipientName || tx.description || 'Outbound Transfer'}
+                                    ? tx.senderName || tx.description || t('accountCredit')
+                                    : tx.recipientName || tx.description || t('outboundTransfer')}
                                 </p>
                                 {tx.description && (
                                   <p className="text-[11px] text-[#64748B] truncate max-w-[260px]">
@@ -1085,7 +1085,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                               </div>
                             </div>
                           </td>
-                          <td className="py-3.5 px-4 font-mono text-[11px] text-[#475569] whitespace-nowrap">
+                          <td dir="ltr" className="py-3.5 px-4 font-mono text-[11px] text-[#475569] whitespace-nowrap">
                             {tx.reference}
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap">
@@ -1098,25 +1098,26 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                                   : 'bg-rose-50 text-rose-700 border-rose-200'
                               }`}
                             >
-                              {tx.status}
+                              {tStatus(tx.status)}
                             </span>
                           </td>
                           <td
-                            className={`py-3.5 px-4 text-right font-mono tabular-nums font-bold whitespace-nowrap ${
+                            dir="ltr"
+                            className={`py-3.5 px-4 text-end font-mono tabular-nums font-bold whitespace-nowrap ${
                               isCredit ? 'text-[#047857]' : 'text-[#0A2540]'
                             }`}
                           >
                             {isCredit ? '+' : '-'}$
                             {tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                           </td>
-                          <td className="py-3.5 px-6 text-right whitespace-nowrap">
+                          <td className="py-3.5 px-6 text-end whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => onOpenReceipt(tx)}
                               className="inline-flex items-center gap-1 text-xs font-semibold text-[#0052CC] hover:text-[#0A2540] hover:underline cursor-pointer"
                             >
                               <FileText className="w-3.5 h-3.5" />
-                              <span>Receipt</span>
+                              <span>{t('receipt')}</span>
                             </button>
                           </td>
                         </tr>
@@ -1147,11 +1148,11 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                         <div className="min-w-0">
                           <p className="font-semibold text-xs text-[#0A2540] truncate">
                             {isCredit
-                              ? tx.senderName || tx.description || 'Account Credit'
-                              : tx.recipientName || tx.description || 'Outbound Transfer'}
+                              ? tx.senderName || tx.description || t('accountCredit')
+                              : tx.recipientName || tx.description || t('outboundTransfer')}
                           </p>
-                          <p className="text-[11px] text-[#64748B] font-mono truncate mt-0.5">
-                            {tx.reference} &middot; {new Date(tx.createdAt).toLocaleDateString()}
+                          <p dir="ltr" className="text-[11px] text-[#64748B] font-mono truncate mt-0.5">
+                            {tx.reference} &middot; {new Date(tx.createdAt).toLocaleDateString(currentLang)}
                           </p>
                           <span
                             className={`inline-flex mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
@@ -1162,13 +1163,14 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                                 : 'bg-rose-50 text-rose-700 border-rose-200'
                             }`}
                           >
-                            {tx.status}
+                            {tStatus(tx.status)}
                           </span>
                         </div>
                       </div>
 
-                      <div className="text-right shrink-0">
+                      <div className="text-end shrink-0">
                         <p
+                          dir="ltr"
                           className={`font-mono tabular-nums font-bold text-xs ${
                             isCredit ? 'text-[#047857]' : 'text-[#0A2540]'
                           }`}
@@ -1182,7 +1184,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                           className="text-[11px] font-semibold text-[#0052CC] hover:underline inline-flex items-center gap-1 mt-1 cursor-pointer"
                         >
                           <FileText className="w-3 h-3" />
-                          <span>Receipt</span>
+                          <span>{t('receipt')}</span>
                         </button>
                       </div>
                     </div>
@@ -1202,8 +1204,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                 }}
                 className="text-xs font-semibold text-[#0052CC] hover:text-[#0A2540] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
-                <span>View all {filteredTransactions.length} transactions</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                <span>{t('viewAllTransactions', { count: filteredTransactions.length })}</span>
+                <ChevronRight className={`w-3.5 h-3.5 ${dir === 'rtl' ? 'rotate-180' : ''}`} />
               </button>
             </div>
           )}
@@ -1303,26 +1305,27 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
           <div className="w-full max-w-sm bg-white border border-[#E2E8F0] rounded-xl overflow-hidden text-[#1E293B] shadow-2xl">
             <div className="px-5 py-4 bg-[#0A2540] text-white flex items-center justify-between">
-              <h3 className="font-bold text-sm">Activate Platinum Debit Card</h3>
+              <h3 className="font-bold text-sm">{t('activateCardModalTitle')}</h3>
               <button
                 type="button"
                 onClick={() => setActivationModalOpen(false)}
                 className="text-slate-300 hover:text-white cursor-pointer"
-                aria-label="Close"
+                aria-label={t('close')}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleActivateCard} className="p-5 space-y-4">
               <p className="text-xs text-[#475569] leading-relaxed">
-                Enter your 4-digit card activation code or account transaction PIN to authorize digital and contactless payments.
+                {t('activateCardModalDesc')}
               </p>
               <input
+                dir="ltr"
                 type="password"
                 maxLength={4}
                 value={activationCodeInput}
                 onChange={(e) => setActivationCodeInput(e.target.value.replace(/\D/g, ''))}
-                placeholder="4-digit code"
+                placeholder={t('fourDigitCodePlaceholder')}
                 className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2.5 text-center font-mono text-sm tracking-widest text-[#0A2540] focus:outline-none focus:border-[#0052CC]"
                 required
               />
@@ -1332,14 +1335,14 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   onClick={() => setActivationModalOpen(false)}
                   className="w-1/2 py-2.5 rounded-lg bg-[#F8FAFC] hover:bg-[#EEF2F6] border border-[#CBD5E1] text-xs font-semibold text-[#475569] cursor-pointer"
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={cardActionLoading}
                   className="w-1/2 py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                 >
-                  {cardActionLoading ? 'Activating...' : 'Activate Card'}
+                  {cardActionLoading ? t('activatingCard') : t('activateCard')}
                 </button>
               </div>
             </form>
@@ -1354,13 +1357,13 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
             <div className="px-5 py-4 bg-[#0A2540] text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-sky-300" />
-                <h3 className="font-bold text-sm">Card PIN &amp; Spending Limits</h3>
+                <h3 className="font-bold text-sm">{t('cardPinLimitsModalTitle')}</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setPinLimitsModalOpen(false)}
                 className="text-slate-300 hover:text-white cursor-pointer"
-                aria-label="Close"
+                aria-label={t('close')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1370,17 +1373,17 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] block">
-                    Daily Limit
+                    {t('dailyLimitLabel')}
                   </span>
-                  <span className="text-base font-bold text-[#0A2540] tabular-nums">
+                  <span dir="ltr" className="text-base font-bold text-[#0A2540] tabular-nums inline-block">
                     ${(card.dailyLimit || 2500).toLocaleString('en-US')}
                   </span>
                 </div>
                 <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] block">
-                    Monthly Limit
+                    {t('monthlyLimitLabel')}
                   </span>
-                  <span className="text-base font-bold text-[#0A2540] tabular-nums">
+                  <span dir="ltr" className="text-base font-bold text-[#0A2540] tabular-nums inline-block">
                     ${(card.monthlyLimit || 25000).toLocaleString('en-US')}
                   </span>
                 </div>
@@ -1390,26 +1393,26 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                 {[
                   {
                     key: 'onlinePayments' as const,
-                    label: 'Online & E-Commerce Payments',
-                    desc: 'Allow merchant checkout and recurring card billing',
+                    label: t('onlineEcommerceTitle'),
+                    desc: t('onlineEcommerceDesc'),
                     enabled: onlinePaymentsEnabled
                   },
                   {
                     key: 'internationalUsage' as const,
-                    label: 'International Transactions',
-                    desc: 'Authorize cross-border currency settlements',
+                    label: t('intlTransactionsTitle'),
+                    desc: t('intlTransactionsDesc'),
                     enabled: internationalEnabled
                   },
                   {
                     key: 'atmWithdrawals' as const,
-                    label: 'ATM Cash Withdrawals',
-                    desc: 'Enable cash access at partner bank terminals',
+                    label: t('atmWithdrawalsTitle'),
+                    desc: t('atmWithdrawalsDesc'),
                     enabled: atmEnabled
                   },
                   {
                     key: 'contactless' as const,
-                    label: 'Contactless & Mobile Wallet',
-                    desc: 'Tap-to-pay and tokenized digital wallet transactions',
+                    label: t('contactlessWalletTitle'),
+                    desc: t('contactlessWalletDesc'),
                     enabled: contactlessEnabled
                   }
                 ].map((item) => (
@@ -1427,6 +1430,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                       aria-checked={item.enabled}
                       disabled={cardActionLoading}
                       onClick={() => handleUpdateCardSetting(item.key, !item.enabled, item.label)}
+                      dir="ltr"
                       className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${
                         item.enabled ? 'bg-[#0A2540]' : 'bg-[#CBD5E1]'
                       }`}
@@ -1451,14 +1455,14 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   className="py-2.5 px-4 rounded-lg bg-[#0052CC] hover:bg-[#0747A6] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5" />
-                  <span>Change 4-Digit Transaction PIN</span>
+                  <span>{t('change4DigitPin')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPinLimitsModalOpen(false)}
                   className="py-2.5 px-4 rounded-lg bg-[#F8FAFC] hover:bg-[#EEF2F6] border border-[#CBD5E1] text-[#0A2540] text-xs font-semibold cursor-pointer"
                 >
-                  Done
+                  {t('done')}
                 </button>
               </div>
             </div>

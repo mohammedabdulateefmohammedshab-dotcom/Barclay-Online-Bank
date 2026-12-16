@@ -3,6 +3,7 @@ import { X, Loader2 } from 'lucide-react';
 import { store } from '../lib/store';
 import { UserProfile, CardDetails } from '../types';
 import { BrandLogo } from './BrandLogo';
+import { useI18n } from '../lib/i18nContext';
 
 interface VirtualCardGeneratorModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
   currentUser,
   onCardGenerated
 }) => {
+  const { t } = useI18n();
   const [elapsed, setElapsed] = useState(0); // 0 to 30 seconds
   const totalDuration = 30;
 
@@ -57,16 +59,16 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
   const percentage = Math.min(100, Math.round((elapsed / totalDuration) * 100));
   const remaining = Math.max(0, totalDuration - elapsed);
 
-  let currentStep = 'Preparing your virtual debit card profile...';
+  let currentStep = t('cardStep1');
   let stepNumber = 1;
   if (elapsed >= 24) {
-    currentStep = 'Finalizing your Barclay Platinum Debit Card...';
+    currentStep = t('cardStep4');
     stepNumber = 4;
   } else if (elapsed >= 16) {
-    currentStep = 'Configuring spending controls and cardholder limits...';
+    currentStep = t('cardStep3');
     stepNumber = 3;
   } else if (elapsed >= 8) {
-    currentStep = 'Generating encrypted card credentials and settings...';
+    currentStep = t('cardStep2');
     stepNumber = 2;
   }
 
@@ -78,7 +80,7 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
           <div className="flex items-center gap-2.5">
             <BrandLogo variant="emblem" size="sm" theme="dark" />
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-              Barclay Card Services
+              {t('barclayCardServices')}
             </span>
           </div>
           {elapsed >= totalDuration && (
@@ -86,7 +88,7 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
               type="button"
               onClick={onClose}
               className="p-1 rounded text-slate-300 hover:text-white cursor-pointer"
-              aria-label="Close"
+              aria-label={t('close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -95,13 +97,16 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
 
         <div className="p-6 sm:p-7 text-center space-y-6">
           {/* Realistic Metallic Platinum Card Preview */}
-          <div className="relative mx-auto w-64 aspect-[1.586/1] rounded-xl bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#0A2540] border border-slate-700 shadow-lg p-4 flex flex-col justify-between overflow-hidden text-left text-white">
+          <div
+            dir="ltr"
+            className="relative mx-auto w-64 aspect-[1.586/1] rounded-xl bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#0A2540] border border-slate-700 shadow-lg p-4 flex flex-col justify-between overflow-hidden text-left text-white"
+          >
             <div className="flex justify-between items-start z-10">
               <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-200">
-                Barclay Bank
+                {t('barclayBankCardHeader')}
               </span>
               <span className="text-[9px] font-bold tracking-widest uppercase text-slate-300">
-                PLATINUM DEBIT
+                {t('platinumDebit')}
               </span>
             </div>
 
@@ -120,7 +125,7 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
 
             <div className="flex justify-between items-end text-[9px] font-mono text-slate-300 z-10">
               <div>
-                <span className="text-[7px] text-slate-400 uppercase block font-sans">Cardholder</span>
+                <span className="text-[7px] text-slate-400 uppercase block font-sans">{t('cardholderLabel')}</span>
                 <span className="uppercase text-white font-semibold">
                   {currentUser.fullName} {currentUser.surname}
                 </span>
@@ -134,17 +139,17 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
 
           <div>
             <h3 className="text-base font-bold text-[#0A2540]">
-              Issuing Your Platinum Debit Card
+              {t('issuingYourPlatinumCard')}
             </h3>
             <p className="text-xs text-[#64748B] mt-1">
-              Configuring your card credentials and spending safeguards.
+              {t('configuringCardCredentials')}
             </p>
           </div>
 
           <div className="space-y-2">
             <div className="flex justify-between text-xs font-mono font-semibold">
-              <span className="text-[#0052CC]">{percentage}% COMPLETE</span>
-              <span className="text-[#64748B]">{remaining}s remaining</span>
+              <span className="text-[#0052CC]">{t('percentComplete', { percent: percentage })}</span>
+              <span className="text-[#64748B]">{t('secondsRemaining', { seconds: remaining })}</span>
             </div>
 
             <div className="w-full h-2 bg-[#E2E8F0] rounded-full overflow-hidden">
@@ -155,18 +160,18 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-left text-xs flex items-center gap-3">
+          <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-start text-xs flex items-center gap-3">
             <Loader2 className="w-4 h-4 text-[#0052CC] animate-spin shrink-0" />
             <div className="min-w-0 flex-1">
               <span className="text-[10px] uppercase font-bold text-[#0052CC] block">
-                Step {stepNumber} of 4
+                {t('stepOf4', { step: stepNumber })}
               </span>
               <p className="text-[#1E293B] text-xs truncate mt-0.5 font-medium">{currentStep}</p>
             </div>
           </div>
 
           <p className="text-[11px] text-[#64748B]">
-            Barclay Card Services &middot; Protected Account Issuance
+            {t('protectedCardIssuance')}
           </p>
         </div>
       </div>

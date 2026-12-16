@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Clock, Search, ArrowUpRight, ArrowDownLeft, FileText } from 'lucide-react';
 import { BankTransaction } from '../types';
+import { useI18n } from '../lib/i18nContext';
 
 interface HistoryModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
   initialFilter = 'all',
   onViewReceipt
 }) => {
+  const { t, tStatus } = useI18n();
   const [filterType, setFilterType] = useState<'all' | 'credits' | 'debits' | 'withdrawals'>(
     initialFilter === 'withdrawals' ? 'withdrawals' : 'all'
   );
@@ -59,9 +61,9 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm sm:text-base font-bold text-white">
-                {filterType === 'withdrawals' ? 'Withdrawal History' : 'Account Statements & Ledger'}
+                {filterType === 'withdrawals' ? t('withdrawalHistoryTitle') : t('statementsLedgerTitle')}
               </h3>
-              <p className="text-[11px] text-slate-300">Verified account transaction ledger</p>
+              <p className="text-[11px] text-slate-300">{t('verifiedTxLedgerSub')}</p>
             </div>
           </div>
 
@@ -69,7 +71,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close"
+            aria-label={t('close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -78,13 +80,13 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
         {/* Filter Bar */}
         <div className="p-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-col sm:flex-row items-center gap-3 shrink-0">
           <div className="relative flex-1 w-full">
-            <Search className="absolute left-3 top-2.5 w-4 h-4 text-[#64748B]" />
+            <Search className="absolute start-3 top-2.5 w-4 h-4 text-[#64748B]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search reference, recipient, remitter..."
-              className="w-full bg-white border border-[#CBD5E1] rounded-lg pl-9 pr-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] font-mono"
+              placeholder={t('searchHistoryPlaceholder')}
+              className="w-full bg-white border border-[#CBD5E1] rounded-lg ps-9 pe-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] font-mono"
             />
           </div>
 
@@ -98,7 +100,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                   : 'bg-white border-[#CBD5E1] text-[#475569] hover:bg-[#EEF2F6]'
               }`}
             >
-              All Records
+              {t('allRecords')}
             </button>
             <button
               type="button"
@@ -109,7 +111,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                   : 'bg-white border-[#CBD5E1] text-[#475569] hover:bg-[#EEF2F6]'
               }`}
             >
-              Withdrawals
+              {t('withdrawalsFilter')}
             </button>
             <button
               type="button"
@@ -120,7 +122,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                   : 'bg-white border-[#CBD5E1] text-[#475569] hover:bg-[#EEF2F6]'
               }`}
             >
-              Credits
+              {t('credits')}
             </button>
             <button
               type="button"
@@ -131,7 +133,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                   : 'bg-white border-[#CBD5E1] text-[#475569] hover:bg-[#EEF2F6]'
               }`}
             >
-              Debits
+              {t('debits')}
             </button>
           </div>
         </div>
@@ -141,8 +143,8 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
           {filtered.length === 0 ? (
             <div className="py-16 text-center text-[#64748B] space-y-2">
               <Clock className="w-9 h-9 mx-auto text-[#CBD5E1]" />
-              <p className="text-sm font-bold text-[#0A2540]">No transactions found</p>
-              <p className="text-xs text-[#64748B]">Try adjusting your search criteria or filter options.</p>
+              <p className="text-sm font-bold text-[#0A2540]">{t('noTxFound')}</p>
+              <p className="text-xs text-[#64748B]">{t('noTxFoundSub')}</p>
             </div>
           ) : (
             filtered.map((tx) => {
@@ -166,7 +168,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-bold text-xs text-[#0A2540] truncate">
-                          {isCredit ? (tx.senderName || 'Inbound Credit') : (tx.recipientName || 'Outbound Debit')}
+                          {isCredit ? (tx.senderName || t('inboundCredit')) : (tx.recipientName || t('outboundDebit'))}
                         </p>
                         <span
                           className={`px-2 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-wide ${
@@ -177,17 +179,18 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                               : 'bg-rose-50 text-rose-700 border-rose-200'
                           }`}
                         >
-                          {tx.status}
+                          {tStatus(tx.status)}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#64748B] font-mono truncate mt-0.5">
-                        Ref: {tx.reference} &middot; {new Date(tx.createdAt).toLocaleString()}
+                      <p dir="ltr" className="text-[11px] text-[#64748B] font-mono truncate mt-0.5">
+                        {t('refPrefix')} {tx.reference} &middot; {new Date(tx.createdAt).toLocaleString()}
                       </p>
                     </div>
                   </div>
 
-                  <div className="text-right shrink-0">
+                  <div className="text-end shrink-0">
                     <p
+                      dir="ltr"
                       className={`font-mono font-bold tabular-nums text-xs sm:text-sm ${
                         isCredit ? 'text-[#047857]' : 'text-[#0A2540]'
                       }`}
@@ -200,10 +203,10 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                         onClose();
                         onViewReceipt(tx);
                       }}
-                      className="text-[11px] font-semibold text-[#0052CC] hover:underline flex items-center gap-1 justify-end mt-0.5 ml-auto cursor-pointer"
+                      className="text-[11px] font-semibold text-[#0052CC] hover:underline flex items-center gap-1 justify-end mt-0.5 ms-auto cursor-pointer"
                     >
                       <FileText className="w-3 h-3" />
-                      <span>Receipt</span>
+                      <span>{t('receipt')}</span>
                     </button>
                   </div>
                 </div>

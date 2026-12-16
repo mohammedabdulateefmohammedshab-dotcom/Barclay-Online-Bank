@@ -70,6 +70,8 @@ export interface CardTokenSummary {
   createdAt: string;
 }
 
+export type SupportedLanguage = 'en' | 'fr' | 'es' | 'de' | 'ar' | 'zh' | 'ru' | 'pt';
+
 export interface BankingPaymentInfo {
   uid: string;
   accountNumber: string;
@@ -79,6 +81,7 @@ export interface BankingPaymentInfo {
   swiftBicCode: string;
   bankCountry: string;
   preferredMethod: PaymentMethod;
+  preferredLanguage?: SupportedLanguage;
   btcPayoutAddress?: string;
   usdtPayoutAddress?: string;
   tokenizedCards?: CardTokenSummary[];
@@ -99,6 +102,7 @@ export interface UserProfile {
   photoUrl?: string;
   balance: number;
   currency: string;
+  preferredLanguage?: SupportedLanguage;
   tier: AccountTier;
   status: 'active' | 'suspended' | 'pending';
   role: 'user' | 'admin';
@@ -121,6 +125,7 @@ export interface AdminRoleRecord {
   fullName: string;
   tier: AdminTier; // 'tier1' (Super Admin) | 'tier2' (Operations Admin)
   status: 'active' | 'revoked';
+  preferredLanguage?: SupportedLanguage;
   createdBy: string;
   createdAt: string;
   updatedAt: string;

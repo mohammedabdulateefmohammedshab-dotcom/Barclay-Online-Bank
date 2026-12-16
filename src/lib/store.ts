@@ -60,7 +60,14 @@ import {
   BankingPaymentInfo,
   CardTokenSummary,
   PaymentConfig,
+  SupportedLanguage,
 } from '../types';
+import {
+  normalizeSupportedLanguage,
+  detectBrowserLanguage,
+  getStoredLanguage,
+  setStoredLanguage,
+} from './languages';
 
 export const PRIMARY_SUPER_ADMIN_EMAILS = [
   'barclaysbanking47@gmail.com',
@@ -647,6 +654,22 @@ class AegisStore {
       } else {
         this.users.unshift(profile);
       }
+
+      // Eagerly load customer's banking_info so saved preferredLanguage is ready before authReady=true
+      try {
+        const bankingSnap = await getDoc(doc(db, 'banking_info', uid));
+        if (bankingSnap.exists()) {
+          const bData = { ...(bankingSnap.data() as BankingPaymentInfo), uid };
+          const bIdx = this.bankingProfiles.findIndex((b) => b.uid === uid);
+          if (bIdx >= 0) {
+            this.bankingProfiles[bIdx] = bData;
+          } else {
+            this.bankingProfiles.push(bData);
+          }
+        }
+      } catch {
+        // Non-blocking fallback
+      }
     }
 
     return { profile, adminRecord };
@@ -1002,6 +1025,103 @@ class AegisStore {
   public setCurrentUserId(uid: string | null) {
     this.currentUserId = uid;
     this.notify();
+  }
+
+  public getFirestorePreferredLanguage(uid?: string): SupportedLanguage | null {
+    const targetUid = uid || this.currentUserId || auth.currentUser?.uid || null;
+    if (targetUid) {
+      const bankingLang = normalizeSupportedLanguage(
+        this.bankingProfiles.find((b) => b.uid === targetUid)?.preferredLanguage
+      );
+      if (bankingLang) return bankingLang;
+
+      const userLang = normalizeSupportedLanguage(
+        this.users.find((u) => u.uid === targetUid)?.preferredLanguage
+      );
+      if (userLang) return userLang;
+    }
+    const adminLang = normalizeSupportedLanguage(this.currentAdminRecord?.preferredLanguage);
+    if (adminLang) return adminLang;
+    return null;
+  }
+
+  public getSavedPreferredLanguage(): SupportedLanguage {
+    return (
+      this.getFirestorePreferredLanguage() ||
+      getStoredLanguage() ||
+      detectBrowserLanguage() ||
+      'en'
+    );
+  }
+
+  public async savePreferredLanguage(lang: SupportedLanguage): Promise<void> {
+    setStoredLanguage(lang);
+
+    const fbUser = auth.currentUser;
+    const uid = fbUser?.uid || this.currentUserId;
+    if (!fbUser || !uid) {
+      return;
+    }
+
+    const now = new Date().toISOString();
+
+    if (this.currentAdminRecord && this.currentAdminRecord.uid === uid) {
+      this.currentAdminRecord = {
+        ...this.currentAdminRecord,
+        preferredLanguage: lang,
+        updatedAt: now,
+      };
+      this.notify();
+      try {
+        await setDoc(
+          doc(db, 'admins', uid),
+          { preferredLanguage: lang, updatedAt: now },
+          { merge: true }
+        );
+      } catch (err) {
+        console.warn('Admin language sync notice:', err);
+      }
+      return;
+    }
+
+    const user = this.getUserById(uid) || this.getCurrentUser();
+    const existingIdx = this.bankingProfiles.findIndex((b) => b.uid === uid);
+    if (existingIdx >= 0) {
+      this.bankingProfiles[existingIdx] = {
+        ...this.bankingProfiles[existingIdx],
+        preferredLanguage: lang,
+        updatedAt: now,
+      };
+    } else if (user) {
+      this.bankingProfiles.push({
+        uid,
+        accountNumber: user.accountNumber,
+        bankAccountName: `${user.fullName} ${user.surname}`.trim(),
+        bankAccountNumber: '',
+        bankName: '',
+        swiftBicCode: '',
+        bankCountry: user.country || '',
+        preferredMethod: 'Bank_Wire',
+        preferredLanguage: lang,
+        updatedAt: now,
+      });
+    }
+    this.notify();
+
+    try {
+      await setDoc(
+        doc(db, 'banking_info', uid),
+        {
+          uid,
+          ...(user?.accountNumber ? { accountNumber: user.accountNumber } : {}),
+          preferredLanguage: lang,
+          updatedAt: now,
+        },
+        { merge: true }
+      );
+    } catch (err) {
+      console.warn('User language sync notice:', err);
+    }
   }
 
   public async logoutUser(): Promise<void> {

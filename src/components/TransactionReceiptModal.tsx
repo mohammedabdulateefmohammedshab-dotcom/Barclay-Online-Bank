@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { BankTransaction } from '../types';
 import { BrandLogo } from './BrandLogo';
+import { useI18n } from '../lib/i18nContext';
 
 interface TransactionReceiptModalProps {
   transaction: BankTransaction | null;
@@ -26,6 +27,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
   transaction,
   onClose
 }) => {
+  const { t, tStatus } = useI18n();
   const [copiedRef, setCopiedRef] = useState(false);
 
   if (!transaction) return null;
@@ -54,34 +56,34 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
     switch (status) {
       case 'Completed':
         return {
-          label: 'COMPLETED',
+          label: t('completed').toUpperCase(),
           bg: 'bg-emerald-50 border-emerald-500 text-emerald-950',
           badgeBg: 'bg-emerald-600 text-white',
-          desc: 'Transaction has been successfully approved and settled on your account.',
+          desc: t('receiptCompletedDesc'),
           icon: <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
         };
       case 'Pending':
         return {
-          label: 'PENDING BARCLAY REVIEW',
+          label: t('pendingBarclayReview').toUpperCase(),
           bg: 'bg-amber-50 border-amber-500 text-amber-950',
           badgeBg: 'bg-amber-600 text-white',
-          desc: 'Transaction is currently awaiting verification and review.',
+          desc: t('receiptPendingDesc'),
           icon: <Clock className="w-5 h-5 text-amber-600 shrink-0" />
         };
       case 'Reversed':
         return {
-          label: 'REVERSED',
+          label: t('reversed').toUpperCase(),
           bg: 'bg-rose-50 border-rose-500 text-rose-950',
           badgeBg: 'bg-rose-600 text-white',
-          desc: 'Transaction was cancelled after review. Associated funds have been restored.',
+          desc: t('receiptReversedDesc'),
           icon: <RotateCcw className="w-5 h-5 text-rose-600 shrink-0" />
         };
       default:
         return {
-          label: status.toUpperCase(),
+          label: tStatus(status).toUpperCase(),
           bg: 'bg-slate-50 border-slate-400 text-slate-900',
           badgeBg: 'bg-slate-700 text-white',
-          desc: 'Transaction status updated in your account history.',
+          desc: t('receiptDefaultDesc'),
           icon: <FileText className="w-5 h-5 text-slate-600 shrink-0" />
         };
     }
@@ -102,7 +104,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-sky-300" />
             <span className="text-xs font-bold uppercase tracking-wider">
-              Official Electronic Advice
+              {t('officialElectronicAdvice')}
             </span>
           </div>
 
@@ -110,14 +112,15 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             <button
               onClick={handlePrint}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0052CC] hover:bg-[#0747A6] text-white text-xs font-semibold transition-colors cursor-pointer"
-              title="Print Receipt"
+              title={t('printPdf')}
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Print / PDF</span>
+              <span>{t('printPdf')}</span>
             </button>
             <button
               onClick={onClose}
               className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label={t('close')}
             >
               <X className="w-5 h-5" />
             </button>
@@ -140,20 +143,20 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <BrandLogo variant="horizontal" size="md" theme="light" />
 
-              <div className="sm:text-right">
+              <div className="sm:text-end">
                 <div className="flex items-center sm:justify-end gap-2">
                   <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
-                    ELECTRONIC TRANSFER ADVICE
+                    {t('electronicTransferAdvice')}
                   </span>
                 </div>
                 <div className="flex items-center sm:justify-end gap-1.5 mt-0.5">
-                  <span className="font-mono text-xs font-bold text-slate-700">
-                    Ref: <strong className="text-slate-950 font-black">{transaction.reference}</strong>
+                  <span dir="ltr" className="font-mono text-xs font-bold text-slate-700">
+                    {t('refPrefix')} <strong className="text-slate-950 font-black">{transaction.reference}</strong>
                   </span>
                   <button
                     onClick={copyReference}
-                    className="p-1 text-slate-400 hover:text-slate-700 transition-colors print:hidden"
-                    title="Copy Reference"
+                    className="p-1 text-slate-400 hover:text-slate-700 transition-colors print:hidden cursor-pointer"
+                    title={t('copyRef')}
                   >
                     {copiedRef ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
@@ -165,14 +168,14 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             <div className="pt-3 border-t border-slate-200 text-xs text-slate-600 space-y-1">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                 <p className="font-bold text-slate-900">
-                  Barclay Online Bank • Electronic Transfer Advice
+                  {t('barclayAdviceHeader')}
                 </p>
                 <span className="text-[11px] font-mono text-slate-500">
-                  Date: {formattedDate}
+                  {t('dateColon')} <span dir="ltr">{formattedDate}</span>
                 </span>
               </div>
               <p className="text-[10px] text-slate-500 leading-relaxed">
-                Digital account transaction confirmation and transfer record.
+                {t('adviceSubheader')}
               </p>
             </div>
           </div>
@@ -183,25 +186,25 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             {/* 1. TRANSACTION INFORMATION */}
             <div className="pt-4 space-y-2">
               <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
-                1. Transaction Information
+                {t('sec1TxInfo')}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-[10px] text-slate-500 uppercase block font-semibold">Category / Type</span>
+                  <span className="text-[10px] text-slate-500 uppercase block font-semibold">{t('categoryType')}</span>
                   <span className="font-bold text-slate-900 text-xs uppercase mt-0.5 block">
                     {transaction.type.replace('_', ' ')}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-[10px] text-slate-500 uppercase block font-semibold">Settlement Currency</span>
-                  <span className="font-bold text-slate-900 text-xs mt-0.5 block">
-                    {transaction.currency || 'USD'} (Primary)
+                  <span className="text-[10px] text-slate-500 uppercase block font-semibold">{t('settlementCurrency')}</span>
+                  <span dir="ltr" className="font-bold text-slate-900 text-xs mt-0.5 block">
+                    {transaction.currency || 'USD'}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-[10px] text-slate-500 uppercase block font-semibold">Transfer Channel</span>
+                  <span className="text-[10px] text-slate-500 uppercase block font-semibold">{t('transferChannel')}</span>
                   <span className="font-bold text-slate-900 text-xs mt-0.5 block truncate">
-                    Electronic Transfer
+                    {t('electronicTransfer')}
                   </span>
                 </div>
               </div>
@@ -210,22 +213,22 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             {/* 2. REMITTER / SENDER DETAILS */}
             <div className="pt-4 space-y-2">
               <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
-                2. Remitter / Sender Details
+                {t('sec2Remitter')}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <span className="text-[10px] text-slate-500 uppercase block font-semibold">Remitter Legal Name</span>
+                  <span className="text-[10px] text-slate-500 uppercase block font-semibold">{t('remitterLegalName')}</span>
                   <p className="font-bold text-slate-900 text-xs sm:text-sm">
                     {cleanSenderName}
                   </p>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <span className="text-[10px] text-slate-500 uppercase block font-semibold">Originating Account / Institution</span>
-                  <p className="font-mono font-semibold text-slate-900 text-xs">
+                  <span className="text-[10px] text-slate-500 uppercase block font-semibold">{t('originatingAccInst')}</span>
+                  <p dir="ltr" className="font-mono font-semibold text-slate-900 text-xs">
                     {transaction.accountNumber || transaction.senderAccountNumber || '—'}
                   </p>
                   <p className="text-[11px] text-slate-600">
-                    Issuing Platform: <strong>Barclay Online Bank</strong>
+                    {t('issuingPlatform')} <strong>{t('brand')}</strong>
                   </p>
                 </div>
               </div>
@@ -234,20 +237,20 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             {/* 3. BENEFICIARY DETAILS */}
             <div className="pt-4 space-y-2">
               <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
-                3. Beneficiary Details
+                {t('sec3Beneficiary')}
               </span>
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
-                    <span className="text-[10px] text-slate-500 uppercase block font-semibold">Beneficiary Name</span>
+                    <span className="text-[10px] text-slate-500 uppercase block font-semibold">{t('beneficiaryNameLabel')}</span>
                     <p className="font-bold text-slate-900 text-xs sm:text-sm">
                       {transaction.recipientName || cleanSenderName}
                     </p>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500 uppercase block font-semibold">Beneficiary Bank</span>
+                    <span className="text-[10px] text-slate-500 uppercase block font-semibold">{t('beneficiaryBankLabel')}</span>
                     <p className="font-semibold text-slate-900 text-xs">
-                      {transaction.recipientBank || 'Barclay Online Bank'}
+                      {transaction.recipientBank || t('brand')}
                     </p>
                   </div>
                 </div>
@@ -256,21 +259,21 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-[11px]">
                     {transaction.recipientAccountNumber && (
                       <div>
-                        <span className="text-slate-500 block">Account / IBAN:</span>
-                        <span className="font-mono font-bold text-slate-800">{transaction.recipientAccountNumber}</span>
+                        <span className="text-slate-500 block">{t('accountIbanShort')}</span>
+                        <span dir="ltr" className="font-mono font-bold text-slate-800">{transaction.recipientAccountNumber}</span>
                       </div>
                     )}
                     {transaction.swiftCode && (
                       <div>
-                        <span className="text-slate-500 block">SWIFT / BIC:</span>
-                        <span className="font-mono font-bold text-slate-800">
+                        <span className="text-slate-500 block">{t('swiftBicShort')}</span>
+                        <span dir="ltr" className="font-mono font-bold text-slate-800">
                           {transaction.swiftCode.toUpperCase() === 'AEGSGB2L' ? 'BRCLGB2L' : transaction.swiftCode}
                         </span>
                       </div>
                     )}
                     {transaction.recipientCountry && (
                       <div>
-                        <span className="text-slate-500 block">Destination Country:</span>
+                        <span className="text-slate-500 block">{t('destCountryShort')}</span>
                         <span className="font-semibold text-slate-800">{transaction.recipientCountry}</span>
                       </div>
                     )}
@@ -282,19 +285,19 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             {/* 4. PAYMENT INFORMATION */}
             <div className="pt-4 space-y-2">
               <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
-                4. Payment Information
+                {t('sec4PaymentInfo')}
               </span>
               <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-50 border border-slate-200 text-center space-y-1">
                 <span className="text-[11px] uppercase tracking-wider font-bold text-slate-500 block">
-                  Total Transaction Amount Settled
+                  {t('totalSettledAmount')}
                 </span>
-                <div className="text-3xl sm:text-4xl font-black text-[#00264d] font-mono tracking-tight">
+                <div dir="ltr" className="text-3xl sm:text-4xl font-black text-[#00264d] font-mono tracking-tight">
                   ${transaction.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {transaction.currency || 'USD'}
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-2 text-xs text-slate-600 border-t border-slate-200">
-                  <span>Actual Description: <strong className="text-slate-900 font-semibold">{cleanDescription}</strong></span>
+                  <span>{t('actualDescription')} <strong className="text-slate-900 font-semibold">{cleanDescription}</strong></span>
                   <span>•</span>
-                  <span>Clearing Fee: <strong className="text-emerald-700 font-bold">$0.00 USD (Zero-Fee)</strong></span>
+                  <span>{t('clearingFeeLabel')} <strong className="text-emerald-700 font-bold">{t('zeroFeeValue')}</strong></span>
                 </div>
               </div>
             </div>
@@ -302,20 +305,20 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             {/* 5. TRANSACTION REFERENCE */}
             <div className="pt-4 space-y-2">
               <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
-                5. Transaction Reference & Record Details
+                {t('sec5TxRef')}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-[9px] text-slate-500 uppercase block font-sans font-bold">Transaction Reference</span>
-                  <span className="font-bold text-slate-900 break-all">{transaction.reference}</span>
+                  <span className="text-[9px] text-slate-500 uppercase block font-sans font-bold">{t('txReferenceLabel')}</span>
+                  <span dir="ltr" className="font-bold text-slate-900 break-all">{transaction.reference}</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-[9px] text-slate-500 uppercase block font-sans font-bold">Account Number</span>
-                  <span className="font-bold text-slate-900 break-all">{transaction.accountNumber || '—'}</span>
+                  <span className="text-[9px] text-slate-500 uppercase block font-sans font-bold">{t('accountNumber')}</span>
+                  <span dir="ltr" className="font-bold text-slate-900 break-all">{transaction.accountNumber || '—'}</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-[9px] text-slate-500 uppercase block font-sans font-bold">Recorded Timestamp</span>
-                  <span className="font-bold text-slate-800 break-words font-sans">{formattedDate}</span>
+                  <span className="text-[9px] text-slate-500 uppercase block font-sans font-bold">{t('recordedTimestamp')}</span>
+                  <span dir="ltr" className="font-bold text-slate-800 break-words font-sans">{formattedDate}</span>
                 </div>
               </div>
             </div>
@@ -323,16 +326,16 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             {/* 6. TRANSACTION STATUS */}
             <div className="pt-4 space-y-3">
               <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
-                6. Transaction Status
+                {t('sec6TxStatus')}
               </span>
               
               {/* Status Banner */}
               <div className={`p-4 rounded-xl border ${statusInfo.bg} flex items-center gap-3.5 shadow-sm`}>
                 {statusInfo.icon}
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs uppercase font-extrabold tracking-wider text-slate-700">
-                      Current Status:
+                      {t('currentStatusColon')}
                     </span>
                     <span className={`px-2.5 py-0.5 rounded text-[11px] font-black uppercase tracking-wider ${statusInfo.badgeBg}`}>
                       {statusInfo.label}
@@ -353,10 +356,10 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
               <ShieldCheck className="w-6 h-6 text-emerald-600 shrink-0" />
               <div>
                 <p className="font-black text-slate-900 uppercase tracking-wide">
-                  VERIFIED ELECTRONIC ADVICE
+                  {t('verifiedElectronicAdvice')}
                 </p>
                 <p className="text-[10px] text-slate-500">
-                  Electronic receipt issued by Barclay Online Bank
+                  {t('issuedByBarclay')}
                 </p>
               </div>
             </div>
@@ -364,13 +367,13 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             {/* Official Stamp / Seal */}
             <div className="border-2 border-dashed border-[#00264d] px-3.5 py-2 rounded-xl text-center select-none bg-slate-50/50 transform -rotate-1 self-start sm:self-auto">
               <span className="text-[10px] uppercase font-black text-[#00264d] tracking-widest block">
-                BARCLAY ONLINE BANK
+                {t('brandUpper')}
               </span>
-              <span className="text-[9px] font-mono font-bold text-slate-600 block">
-                REF: {transaction.reference}
+              <span dir="ltr" className="text-[9px] font-mono font-bold text-slate-600 block">
+                {t('refPrefix')} {transaction.reference}
               </span>
               <span className="text-[8px] font-mono text-emerald-700 font-bold block">
-                STATUS: {statusInfo.label}
+                {t('statusColonUpper')} {statusInfo.label}
               </span>
             </div>
           </div>

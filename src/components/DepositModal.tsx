@@ -16,6 +16,7 @@ import { UserProfile, FinancialSettings } from '../types';
 import { store, formatFriendlyAppError } from '../lib/store';
 import { uploadMediaFile } from '../lib/firebase';
 import { BrandLogo } from './BrandLogo';
+import { useI18n } from '../lib/i18nContext';
 
 interface DepositModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
   currentUser,
   settings
 }) => {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<'crypto' | 'wire'>('crypto');
   const [selectedCrypto, setSelectedCrypto] = useState<'BTC' | 'USDT'>('BTC');
   const [copiedText, setCopiedText] = useState<string | null>(null);
@@ -147,16 +149,16 @@ export const DepositModal: React.FC<DepositModalProps> = ({
             <BrandLogo variant="emblem" size="sm" theme="dark" />
             <div>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300 block">
-                Funding &amp; Settlement Channels
+                {t('fundingSettlementChannels')}
               </span>
-              <h3 className="text-sm sm:text-base font-bold text-white">Deposit &amp; Fund Account</h3>
+              <h3 className="text-sm sm:text-base font-bold text-white">{t('depositFundAccount')}</h3>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close"
+            aria-label={t('close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -173,7 +175,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                 : 'text-[#64748B] border-transparent hover:text-[#0A2540]'
             }`}
           >
-            Digital Asset Settlement
+            {t('digitalAssetSettlement')}
           </button>
           <button
             type="button"
@@ -184,7 +186,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                 : 'text-[#64748B] border-transparent hover:text-[#0A2540]'
             }`}
           >
-            International Wire / Bank Transfer
+            {t('intlWireBankTransfer')}
           </button>
         </div>
 
@@ -195,7 +197,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedCrypto('BTC')}
-                  className={`p-3 rounded-lg border flex items-center gap-3 text-left transition-colors cursor-pointer ${
+                  className={`p-3 rounded-lg border flex items-center gap-3 text-start transition-colors cursor-pointer ${
                     selectedCrypto === 'BTC'
                       ? 'bg-[#F8FAFC] border-[#0A2540] ring-1 ring-[#0A2540]'
                       : 'bg-white border-[#CBD5E1] hover:border-[#94A3B8]'
@@ -206,14 +208,14 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                   </div>
                   <div>
                     <p className="text-xs font-bold text-[#0A2540]">Bitcoin</p>
-                    <p className="text-[11px] text-[#64748B] font-mono">BTC Network</p>
+                    <p dir="ltr" className="text-[11px] text-[#64748B] font-mono">{t('btcNetworkSub')}</p>
                   </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setSelectedCrypto('USDT')}
-                  className={`p-3 rounded-lg border flex items-center gap-3 text-left transition-colors cursor-pointer ${
+                  className={`p-3 rounded-lg border flex items-center gap-3 text-start transition-colors cursor-pointer ${
                     selectedCrypto === 'USDT'
                       ? 'bg-[#F8FAFC] border-[#0A2540] ring-1 ring-[#0A2540]'
                       : 'bg-white border-[#CBD5E1] hover:border-[#94A3B8]'
@@ -224,7 +226,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                   </div>
                   <div>
                     <p className="text-xs font-bold text-[#0A2540]">Tether USD</p>
-                    <p className="text-[11px] text-[#64748B] font-mono">
+                    <p dir="ltr" className="text-[11px] text-[#64748B] font-mono">
                       {settings.networkLabel?.includes('TRC') && !settings.networkLabel?.includes('ERC')
                         ? 'USDT (TRC-20)'
                         : 'USDT Stablecoin'}
@@ -236,22 +238,22 @@ export const DepositModal: React.FC<DepositModalProps> = ({
               <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-[#0A2540]">
-                    {selectedCrypto === 'BTC' ? 'Bitcoin Settlement Address' : 'Tether (USDT) Settlement Address'}
+                    {selectedCrypto === 'BTC' ? t('btcSettlementAddress') : t('usdtSettlementAddress')}
                   </span>
                   <span className="text-[10px] px-2 py-0.5 rounded bg-[#ECFDF5] text-[#047857] font-semibold border border-[#A7F3D0]">
-                    Active
+                    {t('active')}
                   </span>
                 </div>
 
                 <div className="bg-white p-3 rounded-lg border border-[#CBD5E1] flex flex-col gap-2">
-                  <p className="font-mono text-xs text-[#0A2540] break-all select-all font-semibold">
+                  <p dir="ltr" className="font-mono text-xs text-[#0A2540] break-all select-all font-semibold">
                     {activeAddress}
                   </p>
 
                   <div className="flex items-center justify-between pt-2 border-t border-[#E2E8F0] gap-2">
                     <span className="text-[11px] text-[#64748B] truncate">
-                      Network:{' '}
-                      <strong className="text-[#0A2540]">
+                      {t('networkLabelPrefix')}{' '}
+                      <strong dir="ltr" className="text-[#0A2540]">
                         {settings.networkLabel ||
                           (selectedCrypto === 'BTC' ? 'Bitcoin Native (SegWit)' : 'Ethereum ERC-20')}
                       </strong>
@@ -262,7 +264,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                       className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#0A2540] hover:bg-[#13385D] text-white text-xs font-semibold transition-colors shrink-0 cursor-pointer"
                     >
                       {copiedText === selectedCrypto ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedText === selectedCrypto ? 'Copied' : 'Copy Address'}</span>
+                      <span>{copiedText === selectedCrypto ? t('copied') : t('copyAddress')}</span>
                     </button>
                   </div>
                 </div>
@@ -280,9 +282,9 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                     )}
                   </div>
                   <div className="text-xs text-[#475569] space-y-1">
-                    <p className="font-semibold text-[#0A2540]">Deposit Verification Flow</p>
-                    <p className="text-[11px]">Minimum deposit: 50 USD equivalent.</p>
-                    <p className="text-[11px]">Deposits remain <strong>Pending</strong> during compliance review and credit once approved.</p>
+                    <p className="font-semibold text-[#0A2540]">{t('depositVerificationFlow')}</p>
+                    <p className="text-[11px]">{t('minDepositNote')}</p>
+                    <p className="text-[11px]">{t('depositPendingNote')}</p>
                   </div>
                 </div>
               </div>
@@ -293,7 +295,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                 className="w-full py-3 px-6 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>I Have Completed Payment</span>
+                <span>{t('completedPaymentBtn')}</span>
               </button>
             </div>
           ) : (
@@ -312,50 +314,50 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                   <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
                     <div className="flex items-center gap-2 text-xs font-bold text-[#0A2540] uppercase tracking-wide">
                       <Building2 className="w-4 h-4 text-[#0052CC]" />
-                      <span>Wire Funding Coordinates</span>
+                      <span>{t('wireFundingCoordinates')}</span>
                     </div>
 
                     {hasCustomWire ? (
                       <div className="space-y-2 text-xs">
                         <div className="flex justify-between py-1.5 border-b border-[#E2E8F0]">
-                          <span className="text-[#64748B]">Beneficiary Bank:</span>
+                          <span className="text-[#64748B]">{t('beneficiaryBank')}</span>
                           <span className="font-semibold text-[#0A2540]">{settings.clearingBankName}</span>
                         </div>
                         {settings.clearingBankAccountName && (
                           <div className="flex justify-between py-1.5 border-b border-[#E2E8F0]">
-                            <span className="text-[#64748B]">Beneficiary Name:</span>
+                            <span className="text-[#64748B]">{t('beneficiaryName')}</span>
                             <span className="font-semibold text-[#0A2540]">{settings.clearingBankAccountName}</span>
                           </div>
                         )}
                         <div className="flex justify-between py-1.5 border-b border-[#E2E8F0]">
-                          <span className="text-[#64748B]">Bank Account / IBAN:</span>
-                          <span className="font-mono font-semibold text-[#0052CC]">{settings.clearingBankAccountNumber}</span>
+                          <span className="text-[#64748B]">{t('bankAccountIban')}</span>
+                          <span dir="ltr" className="font-mono font-semibold text-[#0052CC]">{settings.clearingBankAccountNumber}</span>
                         </div>
                         <div className="flex justify-between py-1.5 border-b border-[#E2E8F0]">
-                          <span className="text-[#64748B]">SWIFT / BIC Code:</span>
-                          <span className="font-mono font-bold text-[#0A2540]">{settings.clearingSwiftCode}</span>
+                          <span className="text-[#64748B]">{t('swiftBicCodeLabel')}</span>
+                          <span dir="ltr" className="font-mono font-bold text-[#0A2540]">{settings.clearingSwiftCode}</span>
                         </div>
                         <div className="flex justify-between py-1.5 border-b border-[#E2E8F0]">
-                          <span className="text-[#64748B]">Target Account Number:</span>
-                          <span className="font-mono font-bold text-[#0A2540]">{currentUser.accountNumber}</span>
+                          <span className="text-[#64748B]">{t('targetAccountNumber')}</span>
+                          <span dir="ltr" className="font-mono font-bold text-[#0A2540]">{currentUser.accountNumber}</span>
                         </div>
                         <div className="flex justify-between py-1.5">
-                          <span className="text-[#64748B]">Payment Reference:</span>
-                          <span className="font-mono font-bold text-[#B45309]">AEG-{currentUser.accountNumber}</span>
+                          <span className="text-[#64748B]">{t('paymentReference')}</span>
+                          <span dir="ltr" className="font-mono font-bold text-[#B45309]">AEG-{currentUser.accountNumber}</span>
                         </div>
                       </div>
                     ) : (
                       <div className="space-y-2.5 text-xs">
                         <div className="flex justify-between py-1.5 border-b border-[#E2E8F0]">
-                          <span className="text-[#64748B]">Target Account Number:</span>
-                          <span className="font-mono font-bold text-[#0A2540]">{currentUser.accountNumber}</span>
+                          <span className="text-[#64748B]">{t('targetAccountNumber')}</span>
+                          <span dir="ltr" className="font-mono font-bold text-[#0A2540]">{currentUser.accountNumber}</span>
                         </div>
                         <div className="flex justify-between py-1.5 border-b border-[#E2E8F0]">
-                          <span className="text-[#64748B]">Mandatory Payment Reference:</span>
-                          <span className="font-mono font-bold text-[#B45309]">AEG-{currentUser.accountNumber}</span>
+                          <span className="text-[#64748B]">{t('mandatoryPaymentRef')}</span>
+                          <span dir="ltr" className="font-mono font-bold text-[#B45309]">AEG-{currentUser.accountNumber}</span>
                         </div>
                         <p className="text-[11px] text-[#475569] leading-relaxed pt-1">
-                          Contact Client Support through Live Chat or at <span className="font-mono text-[#0052CC]">barclaysbanking47@gmail.com</span> to receive regional wire settlement coordinates before submitting your receipt below.
+                          {t('wireSupportInstruction', { email: 'barclaysbanking47@gmail.com' })}
                         </p>
                       </div>
                     )}
@@ -369,7 +371,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                 className="w-full py-3 px-6 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Submit Wire Payment Receipt</span>
+                <span>{t('submitWirePaymentReceipt')}</span>
               </button>
             </div>
           )}
@@ -382,15 +384,15 @@ export const DepositModal: React.FC<DepositModalProps> = ({
             <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between">
               <div>
                 <span className="text-[10px] font-semibold text-sky-300 uppercase tracking-wider block">
-                  Deposit Verification
+                  {t('depositVerificationTitle')}
                 </span>
-                <h4 className="text-sm font-bold text-white">Submit Proof of Payment</h4>
+                <h4 className="text-sm font-bold text-white">{t('submitProofOfPayment')}</h4>
               </div>
               <button
                 type="button"
                 onClick={() => setShowProofModal(false)}
                 className="p-1 text-slate-300 hover:text-white cursor-pointer"
-                aria-label="Close"
+                aria-label={t('close')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -402,9 +404,9 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                   <div className="w-12 h-12 rounded-full bg-[#ECFDF5] text-[#047857] mx-auto flex items-center justify-center border border-[#A7F3D0]">
                     <CheckCircle2 className="w-7 h-7" />
                   </div>
-                  <h5 className="text-base font-bold text-[#0A2540]">Deposit Request Submitted</h5>
+                  <h5 className="text-base font-bold text-[#0A2540]">{t('depositRequestSubmitted')}</h5>
                   <p className="text-xs text-[#475569]">
-                    Your deposit is recorded as <strong>Pending</strong>. You will receive an alert as soon as review completes.
+                    {t('depositPendingAlertDesc')}
                   </p>
                 </div>
               ) : (
@@ -418,18 +420,19 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
                   <div>
                     <label className="block text-xs font-semibold text-[#1E293B] mb-1">
-                      Amount Deposited (USD Equivalent) *
+                      {t('amountDepositedLabel')}
                     </label>
                     <div className="relative">
-                      <DollarSign className="absolute left-3 top-2.5 w-4 h-4 text-[#64748B]" />
+                      <DollarSign className="absolute start-3 top-2.5 w-4 h-4 text-[#64748B]" />
                       <input
                         type="number"
+                        dir="ltr"
                         step="any"
                         min="1"
                         value={proofAmount}
                         onChange={(e) => setProofAmount(e.target.value)}
                         placeholder="e.g. 5000.00"
-                        className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg pl-9 pr-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC]"
+                        className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg ps-9 pe-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC]"
                         required
                       />
                     </div>
@@ -437,13 +440,14 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
                   <div>
                     <label className="block text-xs font-semibold text-[#1E293B] mb-1">
-                      Transaction Hash / Reference Number *
+                      {t('txHashRefLabel')}
                     </label>
                     <input
                       type="text"
+                      dir="ltr"
                       value={proofTxHash}
                       onChange={(e) => setProofTxHash(e.target.value)}
-                      placeholder="e.g. 0x8f2a... or bank wire ref"
+                      placeholder={t('txHashPlaceholder')}
                       className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] font-mono focus:outline-none focus:border-[#0052CC]"
                       required
                     />
@@ -451,13 +455,13 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
                   <div>
                     <label className="block text-xs font-semibold text-[#1E293B] mb-1">
-                      Upload Proof of Payment
+                      {t('uploadProofLabel')}
                     </label>
                     <div className="border-2 border-dashed border-[#CBD5E1] rounded-lg p-3 text-center bg-[#F8FAFC] hover:border-[#0052CC] transition-colors">
                       {uploadingProof ? (
                         <div className="py-4 flex flex-col items-center gap-2 text-[#0052CC]">
                           <Loader2 className="w-5 h-5 animate-spin" />
-                          <span className="text-xs font-medium">Uploading payment proof...</span>
+                          <span className="text-xs font-medium">{t('uploadingProof')}</span>
                         </div>
                       ) : proofImage ? (
                         <div className="relative">
@@ -469,7 +473,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setProofImage('')}
-                            className="absolute top-1 right-1 p-1 rounded-full bg-rose-100 text-rose-700 hover:bg-rose-200 text-xs cursor-pointer"
+                            className="absolute top-1 end-1 p-1 rounded-full bg-rose-100 text-rose-700 hover:bg-rose-200 text-xs cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -477,8 +481,8 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                       ) : (
                         <label className="cursor-pointer block">
                           <Upload className="w-5 h-5 text-[#0052CC] mx-auto mb-1" />
-                          <span className="text-xs text-[#1E293B] font-medium">Click to upload transfer screenshot</span>
-                          <p className="text-[11px] text-[#64748B]">PNG or JPG up to 5MB</p>
+                          <span className="text-xs text-[#1E293B] font-medium">{t('clickUploadScreenshot')}</span>
+                          <p className="text-[11px] text-[#64748B]">{t('pngJpgLimit')}</p>
                           <input
                             type="file"
                             accept="image/*"
@@ -492,13 +496,13 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
                   <div>
                     <label className="block text-xs font-semibold text-[#1E293B] mb-1">
-                      Additional Notes (Optional)
+                      {t('additionalNotesOptional')}
                     </label>
                     <input
                       type="text"
                       value={proofNotes}
                       onChange={(e) => setProofNotes(e.target.value)}
-                      placeholder="e.g. Originating bank or reference note"
+                      placeholder={t('originatingBankPlaceholder')}
                       className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC]"
                     />
                   </div>
@@ -508,8 +512,8 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                     disabled={isSubmitting || uploadingProof}
                     className="w-full py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
                   >
-                    <span>{isSubmitting ? 'Saving Deposit Request...' : 'Submit Deposit for Review'}</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <span>{isSubmitting ? t('savingDepositRequest') : t('submitDepositForReview')}</span>
+                    <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                   </button>
                 </form>
               )}

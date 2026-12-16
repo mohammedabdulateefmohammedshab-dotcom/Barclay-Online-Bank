@@ -21,6 +21,7 @@ import {
   CardTokenSummary
 } from '../types';
 import { store } from '../lib/store';
+import { useI18n } from '../lib/i18nContext';
 
 interface PaymentMethodsModalProps {
   isOpen: boolean;
@@ -37,6 +38,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
   settings,
   onOpenDeposit
 }) => {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<'banking' | 'cards' | 'gateways'>('banking');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -118,7 +120,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
         tokenizedCards: cardsOverride ?? tokenizedCards
       });
       if (res.success) {
-        setFeedback({ type: 'success', text: 'Banking details updated successfully.' });
+        setFeedback({ type: 'success', text: t('bankingUpdatedSuccess') });
       } else {
         setFeedback({ type: 'error', text: res.error || 'Unable to complete your request.' });
       }
@@ -168,8 +170,8 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
               <CreditCard className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-white">Banking &amp; Payment Information</h3>
-              <p className="text-[11px] text-slate-300">Saved payout banks, settlement addresses &amp; linked cards</p>
+              <h3 className="text-sm sm:text-base font-bold text-white">{t('bankingPaymentInfoTitle')}</h3>
+              <p className="text-[11px] text-slate-300">{t('bankingPaymentInfoSub')}</p>
             </div>
           </div>
 
@@ -177,7 +179,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close"
+            aria-label={t('close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -192,7 +194,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
               activeTab === 'banking' ? 'border-[#0A2540] text-[#0A2540] bg-white' : 'border-transparent text-[#64748B] hover:text-[#0A2540]'
             }`}
           >
-            Bank &amp; Wallets
+            {t('tabBankWallets')}
           </button>
           <button
             type="button"
@@ -201,7 +203,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
               activeTab === 'cards' ? 'border-[#0A2540] text-[#0A2540] bg-white' : 'border-transparent text-[#64748B] hover:text-[#0A2540]'
             }`}
           >
-            Saved Cards ({tokenizedCards.length})
+            {t('tabSavedCardsCount', { count: tokenizedCards.length })}
           </button>
           <button
             type="button"
@@ -210,7 +212,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
               activeTab === 'gateways' ? 'border-[#0A2540] text-[#0A2540] bg-white' : 'border-transparent text-[#64748B] hover:text-[#0A2540]'
             }`}
           >
-            Deposit Channels
+            {t('tabDepositChannels')}
           </button>
         </div>
 
@@ -242,7 +244,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Bank Account Holder Name</label>
+                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">{t('bankHolderNameLabel')}</label>
                   <input
                     type="text"
                     value={bankAccountName}
@@ -252,7 +254,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Beneficiary Bank Name</label>
+                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">{t('beneficiaryBankNameLabel')}</label>
                   <input
                     type="text"
                     value={bankName}
@@ -266,9 +268,10 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Bank Account Number / IBAN</label>
+                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">{t('bankAccIbanLabel')}</label>
                   <input
                     type="text"
+                    dir="ltr"
                     value={bankAccountNumber}
                     onChange={(e) => setBankAccountNumber(e.target.value)}
                     className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B] font-mono"
@@ -276,9 +279,10 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">SWIFT / BIC Code</label>
+                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">{t('swiftBicCodeLabel')}</label>
                   <input
                     type="text"
+                    dir="ltr"
                     value={swiftBicCode}
                     onChange={(e) => setSwiftBicCode(e.target.value.toUpperCase())}
                     placeholder="e.g. BARCGB22"
@@ -290,7 +294,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Bank Country</label>
+                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">{t('bankCountryLabel')}</label>
                   <input
                     type="text"
                     value={bankCountry}
@@ -300,24 +304,25 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Preferred Method</label>
+                  <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">{t('preferredMethodLabel')}</label>
                   <select
                     value={preferredMethod}
                     onChange={(e) => setPreferredMethod(e.target.value as PaymentMethod)}
                     className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-[#1E293B]"
                   >
-                    <option value="Bank_Wire">Bank Wire / ACH</option>
+                    <option value="Bank_Wire">{t('methodBankWire')}</option>
                     <option value="BTC">Bitcoin (BTC)</option>
                     <option value="USDT_ERC20">Tether USDT (ERC-20)</option>
-                    <option value="Card_Token">Saved Card Reference</option>
+                    <option value="Card_Token">{t('methodSavedCard')}</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Personal BTC Payout Wallet (Optional)</label>
+                <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">{t('personalBtcWalletOptional')}</label>
                 <input
                   type="text"
+                  dir="ltr"
                   value={btcPayoutAddress}
                   onChange={(e) => setBtcPayoutAddress(e.target.value)}
                   placeholder="bc1q..."
@@ -326,9 +331,10 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">Personal USDT ERC-20 Wallet (Optional)</label>
+                <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">{t('personalUsdtWalletOptional')}</label>
                 <input
                   type="text"
+                  dir="ltr"
                   value={usdtPayoutAddress}
                   onChange={(e) => setUsdtPayoutAddress(e.target.value)}
                   placeholder="0x..."
@@ -342,7 +348,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                 className="w-full py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <Save className="w-4 h-4" />
-                <span>{saving ? 'Saving changes...' : 'Save Banking & Payout Details'}</span>
+                <span>{saving ? t('savingChanges') : t('saveBankingPayoutDetails')}</span>
               </button>
             </form>
           )}
@@ -352,18 +358,18 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
               <div className="p-3 rounded-lg bg-[#E6F0FA] border border-[#BFDBFE] text-[11px] text-[#0A2540] flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-[#0052CC] shrink-0 mt-0.5" />
                 <span>
-                  Card Summary Storage: Only card brand, masked last 4 digits, and expiration are saved. Full 16-digit card numbers and security codes (CVV) are never collected or stored.
+                  {t('cardSummaryStorageNotice')}
                 </span>
               </div>
 
               <form onSubmit={handleAddTokenizedCard} className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3 text-xs">
                 <h4 className="font-bold text-[#0A2540] flex items-center gap-1.5">
                   <Plus className="w-4 h-4 text-[#0052CC]" />
-                  <span>Add Card Summary</span>
+                  <span>{t('addCardSummary')}</span>
                 </h4>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[11px] text-[#475569] font-medium mb-1">Card Network</label>
+                    <label className="block text-[11px] text-[#475569] font-medium mb-1">{t('cardNetwork')}</label>
                     <select
                       value={cardBrand}
                       onChange={(e) => setCardBrand(e.target.value as 'Visa' | 'Mastercard' | 'Amex' | 'Other')}
@@ -376,9 +382,10 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] text-[#475569] font-medium mb-1">Last 4 Digits Only *</label>
+                    <label className="block text-[11px] text-[#475569] font-medium mb-1">{t('last4DigitsRequired')}</label>
                     <input
                       type="text"
+                      dir="ltr"
                       maxLength={4}
                       value={cardLast4}
                       onChange={(e) => setCardLast4(e.target.value.replace(/\D/g, ''))}
@@ -390,9 +397,10 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                 </div>
                 <div className="grid grid-cols-3 gap-2.5">
                   <div>
-                    <label className="block text-[11px] text-[#475569] font-medium mb-1">Exp Month</label>
+                    <label className="block text-[11px] text-[#475569] font-medium mb-1">{t('expMonth')}</label>
                     <input
                       type="text"
+                      dir="ltr"
                       maxLength={2}
                       value={expiryMonth}
                       onChange={(e) => setExpiryMonth(e.target.value.replace(/\D/g, ''))}
@@ -401,9 +409,10 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-[#475569] font-medium mb-1">Exp Year</label>
+                    <label className="block text-[11px] text-[#475569] font-medium mb-1">{t('expYear')}</label>
                     <input
                       type="text"
+                      dir="ltr"
                       maxLength={4}
                       value={expiryYear}
                       onChange={(e) => setExpiryYear(e.target.value.replace(/\D/g, ''))}
@@ -412,7 +421,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-[#475569] font-medium mb-1">Holder Name</label>
+                    <label className="block text-[11px] text-[#475569] font-medium mb-1">{t('holderNameShort')}</label>
                     <input
                       type="text"
                       value={cardHolderName}
@@ -427,13 +436,13 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                   disabled={saving}
                   className="w-full py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs cursor-pointer"
                 >
-                  Save Card Summary
+                  {t('saveCardSummary')}
                 </button>
               </form>
 
               <div className="space-y-2">
                 {tokenizedCards.length === 0 ? (
-                  <p className="text-center text-xs text-[#64748B] py-4">No saved card summaries yet.</p>
+                  <p className="text-center text-xs text-[#64748B] py-4">{t('noSavedCards')}</p>
                 ) : (
                   tokenizedCards.map((c) => (
                     <div
@@ -441,10 +450,10 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                       className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between text-xs"
                     >
                       <div>
-                        <p className="font-bold text-[#0A2540]">
+                        <p dir="ltr" className="font-bold text-[#0A2540]">
                           {c.brand} &bull;&bull;&bull;&bull; {c.last4}
                         </p>
-                        <p className="text-[11px] text-[#64748B] font-mono">
+                        <p dir="ltr" className="text-[11px] text-[#64748B] font-mono">
                           Exp: {c.expiryMonth}/{c.expiryYear} &middot; {c.holderName}
                         </p>
                       </div>
@@ -452,7 +461,6 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                         type="button"
                         onClick={() => handleRemoveCard(c.id)}
                         className="p-1.5 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        title="Remove card reference"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -468,16 +476,16 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
               <div className="space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#64748B] flex items-center gap-1.5">
                   <Coins className="w-4 h-4 text-[#0052CC]" />
-                  <span>Settlement Addresses</span>
+                  <span>{t('settlementAddressesTitle')}</span>
                 </h4>
 
                 <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#0A2540]">Bitcoin Network (BTC)</span>
-                    <span className="text-[10px] text-[#047857] font-semibold">Active</span>
+                    <span className="font-bold text-[#0A2540]">{t('bitcoinNetworkTitle')}</span>
+                    <span className="text-[10px] text-[#047857] font-semibold">{t('active')}</span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono text-xs text-[#1E293B] truncate bg-white p-2 rounded flex-1 border border-[#CBD5E1]">
+                    <p dir="ltr" className="font-mono text-xs text-[#1E293B] truncate bg-white p-2 rounded flex-1 border border-[#CBD5E1]">
                       {settings.btcAddress}
                     </p>
                     <button
@@ -493,12 +501,12 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                 <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-[#0A2540]">Tether USDT</span>
-                    <span className="text-[10px] text-[#047857] font-semibold">
+                    <span dir="ltr" className="text-[10px] text-[#047857] font-semibold">
                       {settings.networkLabel || 'Ethereum (ERC-20)'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono text-xs text-[#1E293B] truncate bg-white p-2 rounded flex-1 border border-[#CBD5E1]">
+                    <p dir="ltr" className="font-mono text-xs text-[#1E293B] truncate bg-white p-2 rounded flex-1 border border-[#CBD5E1]">
                       {settings.usdtAddress}
                     </p>
                     <button
@@ -523,17 +531,17 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                       <Building2 className="w-3.5 h-3.5 text-[#0052CC]" />
                       <span>{settings.clearingBankName}</span>
                     </div>
-                    <p className="text-[#475569] font-mono">IBAN: {settings.clearingBankAccountNumber}</p>
-                    <p className="text-[#475569] font-mono">SWIFT: {settings.clearingSwiftCode}</p>
+                    <p dir="ltr" className="text-[#475569] font-mono">IBAN: {settings.clearingBankAccountNumber}</p>
+                    <p dir="ltr" className="text-[#475569] font-mono">SWIFT: {settings.clearingSwiftCode}</p>
                   </div>
                 ) : (
                   <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1 text-xs">
                     <div className="flex items-center gap-1.5 font-bold text-[#0A2540]">
                       <Building2 className="w-3.5 h-3.5 text-[#0052CC]" />
-                      <span>Bank Wire Deposits</span>
+                      <span>{t('bankWireDepositsTitle')}</span>
                     </div>
                     <p className="text-[#475569] text-[11px] leading-relaxed">
-                      Reference: <span className="font-mono text-[#0A2540] font-bold">AEG-{currentUser.accountNumber}</span>. Contact Client Support for regional wire coordinates before submitting your receipt.
+                      {t('bankWireDepositsHelp', { ref: `AEG-${currentUser.accountNumber}` })}
                     </p>
                   </div>
                 )}
@@ -548,7 +556,7 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                 className="w-full py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <ArrowDownLeft className="w-4 h-4" />
-                <span>Proceed to Deposit</span>
+                <span>{t('proceedToDeposit')}</span>
               </button>
             </div>
           )}

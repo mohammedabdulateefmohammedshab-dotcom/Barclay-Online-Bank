@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { store, formatFriendlyAppError } from '../lib/store';
 import { UserProfile, SupportConversation } from '../types';
+import { useI18n } from '../lib/i18nContext';
 
 interface LiveChatWidgetProps {
   currentUser: UserProfile | null;
@@ -18,6 +19,7 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
   currentUser,
   onOpenAuth
 }) => {
+  const { t, currentLang } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
@@ -80,18 +82,18 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
   };
 
   return (
-    <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 font-sans">
+    <div className="fixed bottom-4 end-4 sm:bottom-5 sm:end-5 z-40 font-sans">
       {/* Corporate Navy Floating Chat Launcher */}
       {!isOpen && (
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          aria-label="Open Barclay Client Support Chat"
+          aria-label={t('barclayClientSupport')}
           className="relative w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#0A2540] hover:bg-[#13385D] text-white shadow-lg border border-[#1E4976] flex items-center justify-center transition-colors cursor-pointer"
         >
           <MessageSquare className="w-5 h-5 text-white" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#0052CC] text-white font-bold text-[10px] flex items-center justify-center border-2 border-white">
+            <span className="absolute -top-1 -end-1 w-5 h-5 rounded-full bg-[#0052CC] text-white font-bold text-[10px] flex items-center justify-center border-2 border-white">
               {unreadCount}
             </span>
           )}
@@ -108,8 +110,8 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
                 <Headphones className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-white">Barclay Client Support</h4>
-                <p className="text-[11px] text-slate-300">24/7 Banking &amp; Operations Desk</p>
+                <h4 className="text-xs font-bold text-white">{t('barclayClientSupport')}</h4>
+                <p className="text-[11px] text-slate-300">{t('operationsDesk247')}</p>
               </div>
             </div>
 
@@ -117,7 +119,7 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
               type="button"
               onClick={() => setIsOpen(false)}
               className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-              aria-label="Close support chat"
+              aria-label={t('close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -127,11 +129,12 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
           <div className="px-4 py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] flex items-center justify-between text-[#475569] shrink-0">
             <span className="flex items-center gap-1.5">
               <Mail className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
-              <span>Support Email:</span>
+              <span>{t('supportEmailColon')}</span>
             </span>
             <a
               href={`mailto:${supportEmail}`}
-              className="text-[#0052CC] font-mono font-semibold hover:underline truncate ml-2"
+              dir="ltr"
+              className="text-[#0052CC] font-mono font-semibold hover:underline truncate ms-2"
             >
               {supportEmail}
             </a>
@@ -145,9 +148,9 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
                   <MessageSquare className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="font-bold text-[#0A2540] text-xs">How can we assist you today?</p>
+                  <p className="font-bold text-[#0A2540] text-xs">{t('howCanWeAssist')}</p>
                   <p className="text-[11px] text-[#64748B] mt-1 max-w-[240px] mx-auto leading-relaxed">
-                    Send a message below to connect directly with a Barclay Online Bank specialist.
+                    {t('connectWithSpecialist')}
                   </p>
                 </div>
               </div>
@@ -162,8 +165,8 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
                     <div className="flex items-center gap-1.5 text-[10px] text-[#64748B] mb-0.5 px-1">
                       <span>{m.senderName}</span>
                       <span>&middot;</span>
-                      <span>
-                        {new Date(m.timestamp).toLocaleString([], {
+                      <span dir="ltr">
+                        {new Date(m.timestamp).toLocaleString(currentLang, {
                           month: 'short',
                           day: 'numeric',
                           hour: '2-digit',
@@ -172,10 +175,10 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
                       </span>
                     </div>
                     <div
-                      className={`max-w-[82%] px-3.5 py-2.5 rounded-xl text-xs leading-relaxed ${
+                      className={`max-w-[82%] px-3.5 py-2.5 rounded-xl text-xs leading-relaxed text-start ${
                         isMe
-                          ? 'bg-[#0A2540] text-white rounded-br-none'
-                          : 'bg-white border border-[#E2E8F0] text-[#1E293B] rounded-bl-none shadow-2xs'
+                          ? 'bg-[#0A2540] text-white rounded-ee-none'
+                          : 'bg-white border border-[#E2E8F0] text-[#1E293B] rounded-es-none shadow-2xs'
                       }`}
                     >
                       {m.message}
@@ -201,16 +204,16 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
                   type="text"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
-                  placeholder="Type your message..."
+                  placeholder={t('typeYourMessage')}
                   className="flex-1 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3.5 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white"
                 />
                 <button
                   type="submit"
                   disabled={!inputText.trim() || sending}
                   className="w-9 h-9 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white flex items-center justify-center transition-colors disabled:opacity-40 cursor-pointer shrink-0"
-                  aria-label="Send message"
+                  aria-label={t('typeYourMessage')}
                 >
-                  <Send className="w-4 h-4" />
+                  <Send className="w-4 h-4 rtl:rotate-180" />
                 </button>
               </form>
             ) : (
@@ -220,7 +223,7 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
                   onClick={onOpenAuth}
                   className="text-xs font-semibold text-[#0052CC] hover:underline cursor-pointer"
                 >
-                  Sign In to message client support
+                  {t('signInToMessageSupport')}
                 </button>
               </div>
             )}

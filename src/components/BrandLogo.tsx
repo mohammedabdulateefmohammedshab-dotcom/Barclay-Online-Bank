@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { useI18n } from '../lib/i18nContext';
 
 interface BrandLogoProps {
   variant?: 'horizontal' | 'stacked' | 'emblem';
@@ -18,6 +19,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   theme = 'light'
 }) => {
   const uid = useId().replace(/:/g, '');
+  const { t } = useI18n();
 
   const sizeMap = {
     xs: { emblemH: 26, emblemW: 28 },
@@ -119,7 +121,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   }
 
   const renderTypography = () => (
-    <div className="flex flex-col justify-center leading-none text-left">
+    <div className="flex flex-col justify-center leading-none text-start">
       <span
         className={`font-extrabold tracking-tight uppercase select-none ${
           isLight ? 'text-[#0A2540]' : 'text-white'
@@ -130,7 +132,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           lineHeight: 1.05
         }}
       >
-        BARCLAY
+        {t('brandShort')}
       </span>
 
       <span
@@ -143,7 +145,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           lineHeight: 1.1
         }}
       >
-        ONLINE BANK
+        {t('onlineBankSub')}
       </span>
 
       {showTagline && (
@@ -156,7 +158,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             letterSpacing: '0.03em'
           }}
         >
-          Private &amp; Corporate Banking
+          {t('privateCorpBanking')}
         </span>
       )}
     </div>
@@ -166,11 +168,11 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     if (!showBadges) return null;
     return (
       <div className={`mt-3 pt-2 border-t ${isLight ? 'border-[#E2E8F0] text-[#475569]' : 'border-white/15 text-slate-300'} flex items-center justify-between gap-3 text-[11px] font-medium`}>
-        <span>Secure</span>
+        <span>{t('secureBadge')}</span>
         <span aria-hidden="true">·</span>
-        <span>Global</span>
+        <span>{t('globalBadge')}</span>
         <span aria-hidden="true">·</span>
-        <span>Regulated</span>
+        <span>{t('regulatedBadge')}</span>
       </div>
     );
   };

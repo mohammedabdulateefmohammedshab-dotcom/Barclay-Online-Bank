@@ -14,6 +14,7 @@ import {
 import { store, formatFriendlyAuthError } from '../lib/store';
 import { AdminRoleRecord, UserProfile } from '../types';
 import { BrandLogo } from './BrandLogo';
+import { useI18n } from '../lib/i18nContext';
 
 interface AdminLoginPageProps {
   initialView?: 'login' | 'setup';
@@ -26,6 +27,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
   onSuccess,
   onBackToSite,
 }) => {
+  const { t } = useI18n();
   const [view, setView] = useState<'login' | 'setup'>(initialView);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -164,8 +166,8 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
     <div className="min-h-screen bg-[#050811] text-white flex flex-col justify-between p-4 sm:p-8 relative overflow-hidden">
       {/* Subtle Ambient Background */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-blue-600/10 blur-3xl" />
-        <div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-cyan-500/10 blur-3xl" />
+        <div className="absolute -top-40 -end-40 w-96 h-96 rounded-full bg-blue-600/10 blur-3xl" />
+        <div className="absolute -bottom-40 -start-40 w-96 h-96 rounded-full bg-cyan-500/10 blur-3xl" />
       </div>
 
       {/* Top Navigation Bar */}
@@ -178,8 +180,8 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
           onClick={onBackToSite}
           className="px-4 py-2 rounded-xl bg-[#0e1526] hover:bg-[#15203a] border border-white/10 text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Return to Main Website</span>
+          <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+          <span>{t('returnToMainSite')}</span>
         </button>
       </div>
 
@@ -189,15 +191,13 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
           <div className="px-6 pt-6 pb-5 bg-[#070b15] border-b border-white/[0.08]">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 text-[10px] font-black uppercase tracking-wider mb-3">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Barclay Online Bank • Admin Portal</span>
+              <span>{t('adminPortalTitle')}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              {view === 'login' ? 'Administrator Login' : 'One-Time Password Setup'}
+              {view === 'login' ? t('adminLoginTitle') : t('adminSetupTitle')}
             </h1>
             <p className="text-xs text-slate-400 mt-1">
-              {view === 'login'
-                ? 'Sign in with your authorized administrator credentials to access the Barclay Admin Portal.'
-                : 'Create a one-time password for an uninitialized owner administrator email, or request a reset link.'}
+              {view === 'login' ? t('adminLoginSub') : t('adminSetupSub')}
             </p>
           </div>
 
@@ -223,18 +223,19 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
                     htmlFor="admin-email"
                     className="block text-xs font-semibold text-slate-300 mb-1.5"
                   >
-                    Administrator Email Address
+                    {t('adminEmailLabel')}
                   </label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
+                    <Mail className="absolute start-3 top-3 w-4 h-4 text-slate-400" />
                     <input
                       id="admin-email"
                       type="email"
+                      dir="ltr"
                       autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="Enter administrator email address"
-                      className="w-full bg-[#071122] border border-[#1a2944] rounded-xl pl-9 pr-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+                      placeholder={t('enterAdminEmailPlaceholder')}
+                      className="w-full bg-[#071122] border border-[#1a2944] rounded-xl ps-9 pe-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
                       required
                     />
                   </div>
@@ -245,25 +246,26 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
                     htmlFor="admin-password"
                     className="block text-xs font-semibold text-slate-300 mb-1.5"
                   >
-                    Administrator Password
+                    {t('adminPasswordLabel')}
                   </label>
                   <div className="relative">
-                    <Lock className="absolute left-3 top-3 w-4 h-4 text-slate-400" />
+                    <Lock className="absolute start-3 top-3 w-4 h-4 text-slate-400" />
                     <input
                       id="admin-password"
                       type={showPassword ? 'text' : 'password'}
+                      dir="ltr"
                       autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter administrator password"
-                      className="w-full bg-[#071122] border border-[#1a2944] rounded-xl pl-9 pr-10 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+                      placeholder={t('enterAdminPasswordPlaceholder')}
+                      className="w-full bg-[#071122] border border-[#1a2944] rounded-xl ps-9 pe-10 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-3 top-3 text-slate-400 hover:text-white cursor-pointer"
+                      className="absolute end-3 top-3 text-slate-400 hover:text-white cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -275,13 +277,13 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
                   disabled={loading}
                   className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:opacity-95 text-white font-black text-sm tracking-wider uppercase shadow-lg shadow-cyan-500/20 flex items-center justify-center transition-all disabled:opacity-50 cursor-pointer"
                 >
-                  {loading ? 'Authenticating...' : 'LOGIN'}
+                  {loading ? t('authenticating') : t('adminLoginBtn')}
                 </button>
 
                 <div className="relative flex items-center py-1">
                   <div className="flex-grow border-t border-white/10" />
                   <span className="shrink mx-3 text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
-                    Or Authorized Google SSO
+                    {t('orAuthorizedGoogleSso')}
                   </span>
                   <div className="flex-grow border-t border-white/10" />
                 </div>
@@ -298,7 +300,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
                     <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
                     <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
                   </svg>
-                  <span>Sign In with Google (Admin)</span>
+                  <span>{t('signInGoogleAdmin')}</span>
                 </button>
 
                 <div className="text-center pt-1">
@@ -312,7 +314,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
                     }}
                     className="text-[11px] text-slate-400 hover:text-cyan-300 transition-colors cursor-pointer"
                   >
-                    Need password reset or setup?
+                    {t('needPasswordResetSetup')}
                   </button>
                 </div>
               </form>
@@ -320,16 +322,17 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
               <form onSubmit={handleOneTimeSetup} className="space-y-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Administrator Email Address
+                    {t('adminEmailLabel')}
                   </label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                    <Mail className="absolute start-3 top-2.5 w-4 h-4 text-slate-400" />
                     <input
                       type="email"
+                      dir="ltr"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="Enter authorized owner email"
-                      className="w-full bg-[#071122] border border-[#1a2944] rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+                      placeholder={t('enterAuthorizedOwnerEmailPlaceholder')}
+                      className="w-full bg-[#071122] border border-[#1a2944] rounded-xl ps-9 pe-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
                       required
                     />
                   </div>
@@ -337,22 +340,23 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    New Administrator Password
+                    {t('newAdminPasswordLabel')}
                   </label>
                   <div className="relative">
-                    <KeyRound className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                    <KeyRound className="absolute start-3 top-2.5 w-4 h-4 text-slate-400" />
                     <input
                       type={showPassword ? 'text' : 'password'}
+                      dir="ltr"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="At least 8 characters with letters, numbers & symbol"
-                      className="w-full bg-[#071122] border border-[#1a2944] rounded-xl pl-9 pr-10 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+                      placeholder={t('newAdminPasswordPlaceholder')}
+                      className="w-full bg-[#071122] border border-[#1a2944] rounded-xl ps-9 pe-10 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-2.5 text-slate-400 hover:text-white cursor-pointer"
+                      className="absolute end-3 top-2.5 text-slate-400 hover:text-white cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
@@ -361,13 +365,14 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Confirm Administrator Password
+                    {t('confirmAdminPasswordLabel')}
                   </label>
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    dir="ltr"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Re-enter administrator password"
+                    placeholder={t('reenterAdminPasswordPlaceholder')}
                     className="w-full bg-[#071122] border border-[#1a2944] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
                     required
                   />
@@ -375,16 +380,16 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
 
                 <div className="p-2.5 rounded-xl bg-[#071324] border border-[#1E293B] grid grid-cols-2 gap-1 text-[10px]">
                   <span className={`flex items-center gap-1 ${hasLetters ? 'text-emerald-400' : 'text-slate-400'}`}>
-                    <CheckCircle2 className="w-3 h-3" /> Letters (a-z, A-Z)
+                    <CheckCircle2 className="w-3 h-3" /> {t('reqLetters')}
                   </span>
                   <span className={`flex items-center gap-1 ${hasNumbers ? 'text-emerald-400' : 'text-slate-400'}`}>
-                    <CheckCircle2 className="w-3 h-3" /> Numbers (0-9)
+                    <CheckCircle2 className="w-3 h-3" /> {t('reqNumbers')}
                   </span>
                   <span className={`flex items-center gap-1 ${hasSpecial ? 'text-emerald-400' : 'text-slate-400'}`}>
-                    <CheckCircle2 className="w-3 h-3" /> Special character
+                    <CheckCircle2 className="w-3 h-3" /> {t('reqSpecial')}
                   </span>
                   <span className={`flex items-center gap-1 ${password.length >= 8 ? 'text-emerald-400' : 'text-slate-400'}`}>
-                    <CheckCircle2 className="w-3 h-3" /> Minimum 8 chars
+                    <CheckCircle2 className="w-3 h-3" /> {t('minimum8Chars')}
                   </span>
                 </div>
 
@@ -393,7 +398,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
                   disabled={loading || !isPasswordStrong || password !== confirmPassword}
                   className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
                 >
-                  {loading ? 'Processing...' : 'Complete One-Time Setup'}
+                  {loading ? t('processing') : t('completeOneTimeSetup')}
                 </button>
 
                 <button
@@ -406,7 +411,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
                       : 'bg-[#0e172a] border-white/10 text-slate-300 hover:text-white'
                   }`}
                 >
-                  Send Password Reset Email Instead
+                  {t('sendPasswordResetEmailInstead')}
                 </button>
 
                 <div className="text-center pt-1">
@@ -420,7 +425,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
                     }}
                     className="text-xs text-cyan-400 hover:text-cyan-300 font-semibold cursor-pointer"
                   >
-                    Back to Administrator Login
+                    {t('backToAdminLogin')}
                   </button>
                 </div>
               </form>
@@ -428,7 +433,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
 
             <div className="pt-2 border-t border-white/[0.06] flex items-center gap-2 text-[11px] text-slate-500">
               <ShieldAlert className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span>Protected by encrypted authentication & role-isolated access control.</span>
+              <span>{t('protectedEncryptedAuth')}</span>
             </div>
           </div>
         </div>
@@ -436,7 +441,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
 
       {/* Footer Note */}
       <div className="relative z-10 text-center text-[11px] text-slate-500 font-mono">
-        Barclay Online Bank • Authorized Administrative Access
+        {t('barclayAdminFooter')}
       </div>
     </div>
   );

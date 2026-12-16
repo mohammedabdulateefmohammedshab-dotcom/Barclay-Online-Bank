@@ -14,6 +14,7 @@ import { UserProfile, FinancialSettings, PaymentMethod } from '../types';
 import { store, formatFriendlyAppError } from '../lib/store';
 import { uploadMediaFile } from '../lib/firebase';
 import { BrandLogo } from './BrandLogo';
+import { useI18n } from '../lib/i18nContext';
 
 interface SwiftCodeModalProps {
   isOpen: boolean;
@@ -28,9 +29,10 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
   currentUser,
   settings
 }) => {
+  const { t } = useI18n();
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('BTC');
   const [txHash, setTxHash] = useState('');
-  const [notes, setNotes] = useState('');
+  const [notes] = useState('');
   const [proofImage, setProofImage] = useState<string>('');
   const [uploadingProof, setUploadingProof] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -69,7 +71,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
-      setErrorMessage('Image size must be under 5MB.');
+      setErrorMessage(t('fileSizeUnder5Mb'));
       return;
     }
 
@@ -79,7 +81,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
       const uploaded = await uploadMediaFile(file, `swift_proofs/${currentUser.uid}`);
       setProofImage(uploaded.url);
     } catch (err: unknown) {
-      setErrorMessage(formatFriendlyAppError(err, 'Unable to upload payment proof image.'));
+      setErrorMessage(formatFriendlyAppError(err, t('unableSubmitSwift')));
     } finally {
       setUploadingProof(false);
     }
@@ -90,7 +92,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
     setErrorMessage('');
 
     if (!txHash.trim()) {
-      setErrorMessage('Please provide the transaction hash or payment reference.');
+      setErrorMessage(t('provideTxHashRequired'));
       return;
     }
 
@@ -106,7 +108,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
 
       setSuccess(true);
     } catch (err: unknown) {
-      setErrorMessage(formatFriendlyAppError(err, 'Unable to submit SWIFT verification request. Please try again.'));
+      setErrorMessage(formatFriendlyAppError(err, t('unableSubmitSwift')));
     } finally {
       setIsSubmitting(false);
     }
@@ -119,18 +121,18 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
         <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <BrandLogo variant="emblem" size="sm" theme="dark" />
-            <div className="border-l border-white/20 pl-3">
+            <div className="border-s border-white/20 ps-3">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300 block">
-                International Wire Clearance
+                {t('intlWireClearance')}
               </span>
-              <h3 className="text-sm font-bold text-white">SWIFT Code Verification</h3>
+              <h3 className="text-sm font-bold text-white">{t('swiftCodeVerificationTitle')}</h3>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close"
+            aria-label={t('close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -143,37 +145,35 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
               <div className="w-12 h-12 mx-auto rounded-full bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center text-[#047857]">
                 <CheckCircle2 className="w-7 h-7" />
               </div>
-              <h3 className="text-lg font-bold text-[#0A2540]">Verification Request Submitted</h3>
+              <h3 className="text-lg font-bold text-[#0A2540]">{t('swiftVerificationSubmitted')}</h3>
               <p className="text-xs text-[#475569] leading-relaxed max-w-md mx-auto">
-                Your SWIFT authorization deposit proof of <span className="font-bold text-[#047857]">$2,500.00 USD</span> has been submitted for review by our operations desk (<span className="font-mono text-[#0052CC]">barclaysbanking47@gmail.com</span>).
+                {t('swiftVerificationDesc', { email: 'barclaysbanking47@gmail.com' })}
               </p>
-              <div className="p-4 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-left text-xs space-y-2">
+              <div className="p-4 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-start text-xs space-y-2">
                 <div className="flex justify-between text-[#64748B]">
-                  <span>Customer Account:</span>
-                  <span className="font-mono text-[#0A2540] font-bold">{currentUser.accountNumber}</span>
+                  <span>{t('customerAccountColon')}</span>
+                  <span dir="ltr" className="font-mono text-[#0A2540] font-bold">{currentUser.accountNumber}</span>
                 </div>
                 <div className="flex justify-between text-[#64748B]">
-                  <span>Payment Gateway:</span>
+                  <span>{t('paymentGatewayColon')}</span>
                   <span className="font-semibold text-[#0A2540]">
                     {selectedMethod === 'BTC'
-                      ? 'Bitcoin Network (Native)'
-                      : settings.networkLabel || 'USDT Stablecoin'}
+                      ? t('bitcoinNetworkNative')
+                      : settings.networkLabel || t('usdtStablecoin')}
                   </span>
                 </div>
                 <div className="flex justify-between text-[#64748B]">
-                  <span>Verification Status:</span>
-                  <span className="text-amber-700 font-semibold">Pending Barclay Review</span>
+                  <span>{t('verificationStatusColon')}</span>
+                  <span className="text-amber-700 font-semibold">{t('pendingBarclayReview')}</span>
                 </div>
               </div>
-              <p className="text-[11px] text-[#64748B]">
-                Once compliance verification is approved, international transfer clearance will activate and authorize using your 4-digit security PIN.
-              </p>
+              <p className="text-[11px] text-[#64748B]">{t('swiftApprovalActivationNote')}</p>
               <button
                 type="button"
                 onClick={onClose}
                 className="w-full py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs transition-colors cursor-pointer"
               >
-                Return to Dashboard
+                {t('returnToDashboard')}
               </button>
             </div>
           ) : (
@@ -182,16 +182,14 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
               <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] flex items-center justify-between gap-3">
                 <div>
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-[#0052CC] block">
-                    International Transfer Clearance
+                    {t('intlWireClearance')}
                   </span>
-                  <h4 className="text-sm font-bold text-[#0A2540] mt-0.5">SWIFT Authorization Fee</h4>
-                  <p className="text-[11px] text-[#475569] mt-0.5">
-                    Required for cross-border wire transfers across 30+ countries.
-                  </p>
+                  <h4 className="text-sm font-bold text-[#0A2540] mt-0.5">{t('swiftAuthFeeTitle')}</h4>
+                  <p className="text-[11px] text-[#475569] mt-0.5">{t('swiftAuthFeeDesc')}</p>
                 </div>
-                <div className="text-right shrink-0">
-                  <span className="text-xl font-bold font-mono tabular-nums text-[#0A2540]">$2,500</span>
-                  <span className="text-[10px] block text-[#64748B]">USD One-Time</span>
+                <div className="text-end shrink-0">
+                  <span dir="ltr" className="text-xl font-bold font-mono tabular-nums text-[#0A2540]">$2,500</span>
+                  <span className="text-[10px] block text-[#64748B]">{t('usdOneTime')}</span>
                 </div>
               </div>
 
@@ -204,13 +202,13 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-[#1E293B] mb-2">
-                  Select Clearing Deposit Method:
+                  {t('selectClearingMethod')}
                 </label>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setSelectedMethod('BTC')}
-                    className={`p-3 rounded-lg border text-left flex items-center gap-3 transition-colors cursor-pointer ${
+                    className={`p-3 rounded-lg border text-start flex items-center gap-3 transition-colors cursor-pointer ${
                       selectedMethod === 'BTC'
                         ? 'bg-[#F8FAFC] border-[#0A2540] ring-1 ring-[#0A2540]'
                         : 'bg-white border-[#CBD5E1] hover:border-[#94A3B8]'
@@ -220,15 +218,15 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
                       ₿
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-[#0A2540] leading-tight">Bitcoin</p>
-                      <p className="text-[10px] text-[#64748B]">BTC Native</p>
+                      <p className="text-xs font-bold text-[#0A2540] leading-tight">{t('bitcoinLabel')}</p>
+                      <p className="text-[10px] text-[#64748B]">{t('btcNative')}</p>
                     </div>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setSelectedMethod('USDT_ERC20')}
-                    className={`p-3 rounded-lg border text-left flex items-center gap-3 transition-colors cursor-pointer ${
+                    className={`p-3 rounded-lg border text-start flex items-center gap-3 transition-colors cursor-pointer ${
                       selectedMethod === 'USDT_ERC20'
                         ? 'bg-[#F8FAFC] border-[#0A2540] ring-1 ring-[#0A2540]'
                         : 'bg-white border-[#CBD5E1] hover:border-[#94A3B8]'
@@ -238,9 +236,9 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
                       ₮
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-[#0A2540] leading-tight">Tether USD</p>
+                      <p className="text-xs font-bold text-[#0A2540] leading-tight">{t('tetherUsd')}</p>
                       <p className="text-[10px] text-[#64748B]">
-                        {settings.networkLabel || 'Ethereum ERC-20'}
+                        {settings.networkLabel || t('ethereumErc20')}
                       </p>
                     </div>
                   </button>
@@ -249,9 +247,9 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
 
               <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#64748B] font-medium">Designated Settlement Address:</span>
+                  <span className="text-[#64748B] font-medium">{t('designatedSettlementAddr')}</span>
                   <span className="text-[10px] px-2 py-0.5 rounded bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] font-semibold">
-                    Active Address
+                    {t('activeAddressBadge')}
                   </span>
                 </div>
 
@@ -264,7 +262,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="p-2.5 rounded-lg bg-white border border-[#CBD5E1] font-mono text-xs text-[#0A2540] break-all select-all leading-relaxed">
+                    <div dir="ltr" className="p-2.5 rounded-lg bg-white border border-[#CBD5E1] font-mono text-xs text-[#0A2540] break-all select-all leading-relaxed text-left">
                       {currentAddress}
                     </div>
                     <button
@@ -273,7 +271,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
                       className="mt-2 text-xs font-semibold text-[#0052CC] hover:underline flex items-center gap-1.5 cursor-pointer"
                     >
                       {copiedAddress ? <Check className="w-3.5 h-3.5 text-[#047857]" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedAddress ? 'Address Copied' : 'Copy Settlement Address'}</span>
+                      <span>{copiedAddress ? t('addressCopied') : t('copySettlementAddress')}</span>
                     </button>
                   </div>
                 </div>
@@ -281,13 +279,14 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-[#1E293B] mb-1">
-                  Transaction Hash / Payment Reference <span className="text-[#0052CC]">*</span>
+                  {t('txHashPaymentRefLabel')} <span className="text-[#0052CC]">*</span>
                 </label>
                 <input
                   type="text"
+                  dir="ltr"
                   value={txHash}
                   onChange={(e) => setTxHash(e.target.value)}
-                  placeholder="e.g. 0x3f98a2... or transaction ID"
+                  placeholder={t('txHashPlaceholder')}
                   className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3.5 py-2.5 text-xs text-[#1E293B] placeholder-[#94A3B8] font-mono focus:outline-none focus:border-[#0052CC]"
                   required
                 />
@@ -295,7 +294,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-[#1E293B] mb-1">
-                  Upload Payment Proof / Receipt Screenshot (Optional)
+                  {t('uploadProofReceiptOptional')}
                 </label>
                 <div className="relative border-2 border-dashed border-[#CBD5E1] hover:border-[#0052CC] rounded-lg p-3 text-center bg-[#F8FAFC] transition-colors">
                   <input
@@ -307,20 +306,20 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
                   {uploadingProof ? (
                     <div className="flex items-center justify-center gap-2 text-xs text-[#0052CC] py-1">
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Uploading proof screenshot...</span>
+                      <span>{t('uploadingProofScreenshot')}</span>
                     </div>
                   ) : proofImage ? (
                     <div className="flex items-center justify-center gap-3">
-                      <img src={proofImage} alt="Receipt preview" className="w-12 h-12 object-cover rounded border border-[#CBD5E1]" />
-                      <div className="text-left">
-                        <p className="text-xs font-semibold text-[#047857]">Proof image attached</p>
-                        <p className="text-[10px] text-[#64748B]">Click to replace image</p>
+                      <img src={proofImage} alt={t('proofAttached')} className="w-12 h-12 object-cover rounded border border-[#CBD5E1]" />
+                      <div className="text-start">
+                        <p className="text-xs font-semibold text-[#047857]">{t('proofAttached')}</p>
+                        <p className="text-[10px] text-[#64748B]">{t('clickReplaceImage')}</p>
                       </div>
                     </div>
                   ) : (
                     <div className="flex items-center justify-center gap-2 text-xs text-[#475569]">
                       <Upload className="w-4 h-4 text-[#0052CC]" />
-                      <span>Attach transfer screenshot (PNG, JPG up to 5MB)</span>
+                      <span>{t('attachScreenshotPrompt')}</span>
                     </div>
                   )}
                 </div>
@@ -331,13 +330,11 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
                 disabled={isSubmitting || uploadingProof || !txHash.trim()}
                 className="w-full py-3 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
               >
-                <span>{isSubmitting ? 'Submitting for Review...' : 'Confirm Clearing Deposit ($2,500)'}</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>{isSubmitting ? t('submittingForReview') : t('confirmClearingDeposit')}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
               </button>
 
-              <p className="text-[11px] text-center text-[#64748B]">
-                Notice: The $2,500 authorization fee enables international wire clearing and is not credited to your available balance.
-              </p>
+              <p className="text-[11px] text-center text-[#64748B]">{t('swiftFeeNotice')}</p>
             </form>
           )}
         </div>

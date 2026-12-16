@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Copy, Check, Landmark } from 'lucide-react';
 import { UserProfile, FinancialSettings } from '../types';
+import { useI18n } from '../lib/i18nContext';
 
 interface AccountInfoModalProps {
   isOpen: boolean;
@@ -15,6 +16,7 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
   currentUser,
   settings
 }) => {
+  const { t } = useI18n();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -26,21 +28,22 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
   };
 
   const bankingDetails = [
-    { label: 'Account Holder Legal Name', value: `${currentUser.fullName} ${currentUser.surname}`, key: 'name' },
-    { label: '10-Digit Account Number', value: currentUser.accountNumber, key: 'acc' },
+    { label: t('holderLegalName'), value: `${currentUser.fullName} ${currentUser.surname}`, key: 'name', ltr: false },
+    { label: t('tenDigitAccountLabel'), value: currentUser.accountNumber, key: 'acc', ltr: true },
     {
-      label: 'Routing / SWIFT BIC Code',
+      label: t('routingSwiftCodeFull'),
       value:
         settings.clearingSwiftCode && settings.clearingSwiftCode.toUpperCase() !== 'AEGSGB2L'
           ? settings.clearingSwiftCode
           : 'BRCLGB2L',
       key: 'swift',
+      ltr: true,
     },
-    { label: 'Inbound Payment Reference', value: `AEG-${currentUser.accountNumber}`, key: 'ref' },
-    { label: 'Settlement Currency', value: `${currentUser.currency || 'USD'}`, key: 'curr' },
-    { label: 'Account Tier', value: currentUser.tier, key: 'tier' },
-    { label: 'Account Status', value: currentUser.status === 'suspended' ? 'Restricted' : 'Active', key: 'status' },
-    { label: 'Registered Country', value: currentUser.country || 'International', key: 'country' }
+    { label: t('inboundPaymentRef'), value: `AEG-${currentUser.accountNumber}`, key: 'ref', ltr: true },
+    { label: t('settlementCurrency'), value: `${currentUser.currency || 'USD'}`, key: 'curr', ltr: true },
+    { label: t('tier'), value: currentUser.tier, key: 'tier', ltr: true },
+    { label: t('accountStatusLabel'), value: currentUser.status === 'suspended' ? t('restricted') : t('active'), key: 'status', ltr: false },
+    { label: t('registeredCountry'), value: currentUser.country || 'International', key: 'country', ltr: false }
   ];
 
   return (
@@ -53,8 +56,8 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
               <Landmark className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-white">Account Information</h3>
-              <p className="text-[11px] text-slate-300">Premier Checking &amp; Wire Settlement Details</p>
+              <h3 className="text-sm sm:text-base font-bold text-white">{t('accountInfoTitle')}</h3>
+              <p className="text-[11px] text-slate-300">{t('accountInfoSubtitle')}</p>
             </div>
           </div>
 
@@ -62,7 +65,7 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close"
+            aria-label={t('close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -86,14 +89,14 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
               <p className="text-xs font-bold text-[#0A2540] truncate">
                 {currentUser.fullName} {currentUser.surname}
               </p>
-              <p className="text-[11px] font-mono text-[#64748B] tabular-nums">
-                Acc: {currentUser.accountNumber} &middot; {currentUser.tier}
+              <p dir="ltr" className="text-[11px] font-mono text-[#64748B] tabular-nums">
+                {currentUser.accountNumber} &middot; {currentUser.tier}
               </p>
             </div>
           </div>
 
           <p className="text-xs text-[#475569] leading-relaxed">
-            Use your 10-digit account number, SWIFT code, and payment reference when submitting deposits or receiving account settlements.
+            {t('accountInfoDesc')}
           </p>
 
           <div className="space-y-2">
@@ -102,11 +105,14 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
                 key={item.key}
                 className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between text-xs"
               >
-                <div className="min-w-0 pr-3">
+                <div className="min-w-0 pe-3">
                   <span className="text-[10px] text-[#64748B] uppercase tracking-wider block font-semibold">
                     {item.label}
                   </span>
-                  <span className="font-mono text-[#0A2540] font-semibold text-xs sm:text-sm mt-0.5 block break-all">
+                  <span
+                    dir={item.ltr ? 'ltr' : undefined}
+                    className="font-mono text-[#0A2540] font-semibold text-xs sm:text-sm mt-0.5 block break-all"
+                  >
                     {item.value}
                   </span>
                 </div>
@@ -116,7 +122,7 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
                     type="button"
                     onClick={() => handleCopy(item.value, item.key)}
                     className="p-2 rounded bg-white hover:bg-[#EEF2F6] border border-[#CBD5E1] text-[#0A2540] transition-colors shrink-0 cursor-pointer"
-                    title={`Copy ${item.label}`}
+                    title={`${t('copy')} ${item.label}`}
                   >
                     {copiedKey === item.key ? (
                       <Check className="w-4 h-4 text-[#047857]" />
@@ -134,7 +140,7 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
             onClick={onClose}
             className="w-full py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs transition-colors cursor-pointer"
           >
-            Done
+            {t('done')}
           </button>
         </div>
       </div>

@@ -1,11 +1,23 @@
-export type SupportedLanguage = 'en' | 'fr' | 'es' | 'de' | 'ar' | 'zh' | 'ru' | 'pt';
+import type { SupportedLanguage } from '../types';
+import { enTranslations, type TranslationKey } from './locales/en';
+import { frTranslations } from './locales/fr';
+import { esTranslations } from './locales/es';
+import { deTranslations } from './locales/de';
+import { arTranslations } from './locales/ar';
+import { zhTranslations } from './locales/zh';
+import { ruTranslations } from './locales/ru';
+import { ptTranslations } from './locales/pt';
+
+export type { SupportedLanguage, TranslationKey };
+
+export const LANGUAGE_STORAGE_KEY = 'barclay_preferred_language';
 
 export interface LanguageOption {
   code: SupportedLanguage;
   label: string;
   native: string;
   flag: string;
-  dir?: 'ltr' | 'rtl';
+  dir: 'ltr' | 'rtl';
 }
 
 export const LANGUAGES: LanguageOption[] = [
@@ -16,224 +28,131 @@ export const LANGUAGES: LanguageOption[] = [
   { code: 'ar', label: 'Arabic', native: 'العربية', flag: '🇦🇪', dir: 'rtl' },
   { code: 'zh', label: 'Chinese', native: '简体中文', flag: '🇨🇳', dir: 'ltr' },
   { code: 'ru', label: 'Russian', native: 'Русский', flag: '🇷🇺', dir: 'ltr' },
-  { code: 'pt', label: 'Portuguese', native: 'Português', flag: '🇵🇹', dir: 'ltr' }
+  { code: 'pt', label: 'Portuguese', native: 'Português', flag: '🇵🇹', dir: 'ltr' },
 ];
 
-export const TRANSLATIONS: Record<SupportedLanguage, Record<string, string>> = {
-  en: {
-    brand: 'Barclay Online Bank',
-    tagline: 'Premier International Digital Banking & Institutional Security',
-    login: 'Login',
-    createAccount: 'Create Account',
-    aboutUs: 'About Us',
-    contactSupport: 'Contact Support',
-    managementPortal: 'Management Portal',
-    accountNumber: 'Account Number',
-    balance: 'Available Balance',
-    tier: 'Account Tier',
-    deposit: 'Deposit',
-    withdrawal: 'Withdrawal',
-    transfer: 'Bank Transfer',
-    history: 'Transaction History',
-    receipts: 'Transaction Receipts',
-    notifications: 'Notifications',
-    settings: 'Account Settings',
-    logout: 'Logout',
-    swiftVerification: 'SWIFT Verification',
-    cryptoPayments: 'Cryptocurrency Payments',
-    pending: 'Pending',
-    completed: 'Completed',
-    reversed: 'Reversed',
-    cancelled: 'Cancelled',
-    madePayment: 'I Have Made the Payment'
-  },
-  fr: {
-    brand: 'Barclay Online Bank',
-    tagline: 'Banque Numérique Internationale de Premier Ordre',
-    login: 'Connexion',
-    createAccount: 'Ouvrir un compte',
-    aboutUs: 'À Propos',
-    contactSupport: 'Support Client',
-    managementPortal: 'Portail de Gestion',
-    accountNumber: 'Numéro de Compte',
-    balance: 'Solde Disponible',
-    tier: 'Niveau de Compte',
-    deposit: 'Dépôt',
-    withdrawal: 'Retrait',
-    transfer: 'Virement Bancaire',
-    history: 'Historique des Transactions',
-    receipts: 'Reçus de Virement',
-    notifications: 'Notifications',
-    settings: 'Paramètres du Compte',
-    logout: 'Déconnexion',
-    swiftVerification: 'Vérification SWIFT',
-    cryptoPayments: 'Paiements Cryptomonnaie',
-    pending: 'En attente',
-    completed: 'Terminé',
-    reversed: 'Remboursé',
-    cancelled: 'Annulé',
-    madePayment: "J'ai effectué le paiement"
-  },
-  es: {
-    brand: 'Barclay Online Bank',
-    tagline: 'Banca Digital Internacional de Primer Nivel',
-    login: 'Iniciar Sesión',
-    createAccount: 'Crear Cuenta',
-    aboutUs: 'Sobre Nosotros',
-    contactSupport: 'Soporte al Cliente',
-    managementPortal: 'Portal de Gestión',
-    accountNumber: 'Número de Cuenta',
-    balance: 'Saldo Disponible',
-    tier: 'Nivel de Cuenta',
-    deposit: 'Depósito',
-    withdrawal: 'Retiro',
-    transfer: 'Transferencia Bancaria',
-    history: 'Historial de Transacciones',
-    receipts: 'Recibos de Transferencia',
-    notifications: 'Notificaciones',
-    settings: 'Ajustes de Cuenta',
-    logout: 'Cerrar Sesión',
-    swiftVerification: 'Verificación SWIFT',
-    cryptoPayments: 'Pagos en Criptomoneda',
-    pending: 'Pendiente',
-    completed: 'Completado',
-    reversed: 'Revertido',
-    cancelled: 'Cancelado',
-    madePayment: 'He Realizado el Pago'
-  },
-  de: {
-    brand: 'Barclay Online Bank',
-    tagline: 'Erstklassiges internationales Online-Banking & Sicherheit',
-    login: 'Anmelden',
-    createAccount: 'Konto Eröffnen',
-    aboutUs: 'Über Uns',
-    contactSupport: 'Kundenservice',
-    managementPortal: 'Verwaltungsportal',
-    accountNumber: 'Kontonummer',
-    balance: 'Verfügbares Guthaben',
-    tier: 'Kontostufe',
-    deposit: 'Einzahlung',
-    withdrawal: 'Auszahlung',
-    transfer: 'Überweisung',
-    history: 'Transaktionsverlauf',
-    receipts: 'Transaktionsbelege',
-    notifications: 'Benachrichtigungen',
-    settings: 'Kontoeinstellungen',
-    logout: 'Abmelden',
-    swiftVerification: 'SWIFT-Verifizierung',
-    cryptoPayments: 'Krypto-Zahlungen',
-    pending: 'Ausstehend',
-    completed: 'Abgeschlossen',
-    reversed: 'Storniert',
-    cancelled: 'Abgebrochen',
-    madePayment: 'Ich habe die Zahlung geleistet'
-  },
-  ar: {
-    brand: 'بنك باركلي الإلكتروني',
-    tagline: 'الخدمات المصرفية الرقمية الدولية الرائدة والأمان المؤسسي',
-    login: 'تسجيل الدخول',
-    createAccount: 'فتح حساب',
-    aboutUs: 'من نحن',
-    contactSupport: 'الدعم والمساعدة',
-    managementPortal: 'بوابة الإدارة',
-    accountNumber: 'رقم الحساب',
-    balance: 'الرصيد المتاح',
-    tier: 'مستوى الحساب',
-    deposit: 'إيداع',
-    withdrawal: 'سحب',
-    transfer: 'تحويل بنكي',
-    history: 'سجل المعاملات',
-    receipts: 'إيصالات التحويل',
-    notifications: 'الإشعارات',
-    settings: 'إعدادات الحساب',
-    logout: 'تسجيل الخروج',
-    swiftVerification: 'رمز سويفت',
-    cryptoPayments: 'مدفوعات العملات الرقمية',
-    pending: 'قيد الانتظار',
-    completed: 'مكتمل',
-    reversed: 'مسترد',
-    cancelled: 'ملغي',
-    madePayment: 'لقد قمت بالدفع'
-  },
-  zh: {
-    brand: 'Barclay在线银行',
-    tagline: '卓越国际数字银行与机构级资产安全',
-    login: '登录',
-    createAccount: '开立账户',
-    aboutUs: '关于我们',
-    contactSupport: '联系支持',
-    managementPortal: '管理后台',
-    accountNumber: '银行账号',
-    balance: '可用余额',
-    tier: '账户等级',
-    deposit: '存入资金',
-    withdrawal: '提取资金',
-    transfer: '银行转账',
-    history: '交易明细',
-    receipts: '转账回执单',
-    notifications: '系统通知',
-    settings: '账户设置',
-    logout: '退出登录',
-    swiftVerification: 'SWIFT代码验证',
-    cryptoPayments: '加密货币支付',
-    pending: '审核中',
-    completed: '已完成',
-    reversed: '已冲正退回',
-    cancelled: '已取消',
-    madePayment: '我已完成付款'
-  },
-  ru: {
-    brand: 'Barclay Online Bank',
-    tagline: 'Премиальный международный цифровой банкинг',
-    login: 'Вход',
-    createAccount: 'Открыть счет',
-    aboutUs: 'О нас',
-    contactSupport: 'Служба поддержки',
-    managementPortal: 'Панель управления',
-    accountNumber: 'Номер счета',
-    balance: 'Доступный баланс',
-    tier: 'Уровень счета',
-    deposit: 'Пополнение',
-    withdrawal: 'Вывод средств',
-    transfer: 'Банковский перевод',
-    history: 'История операций',
-    receipts: 'Квитанции',
-    notifications: 'Уведомления',
-    settings: 'Настройки',
-    logout: 'Выйти',
-    swiftVerification: 'Проверка SWIFT',
-    cryptoPayments: 'Криптовалютные платежи',
-    pending: 'В обработке',
-    completed: 'Завершено',
-    reversed: 'Возвращено',
-    cancelled: 'Отменено',
-    madePayment: 'Я совершил платеж'
-  },
-  pt: {
-    brand: 'Barclay Online Bank',
-    tagline: 'Banco Digital Internacional de Primeira Linha',
-    login: 'Entrar',
-    createAccount: 'Criar Conta',
-    aboutUs: 'Sobre Nós',
-    contactSupport: 'Apoio ao Cliente',
-    managementPortal: 'Portal de Gestão',
-    accountNumber: 'Número de Conta',
-    balance: 'Saldo Disponível',
-    tier: 'Nível da Conta',
-    deposit: 'Depósito',
-    withdrawal: 'Levantamento',
-    transfer: 'Transferência Bancária',
-    history: 'Histórico de Transações',
-    receipts: 'Recibos de Transferência',
-    notifications: 'Notificações',
-    settings: 'Definições de Conta',
-    logout: 'Terminar Sessão',
-    swiftVerification: 'Verificação SWIFT',
-    cryptoPayments: 'Pagamentos em Criptomoeda',
-    pending: 'Pendente',
-    completed: 'Concluído',
-    reversed: 'Revertido',
-    cancelled: 'Cancelado',
-    madePayment: 'Efetuei o Pagamento'
-  }
+export const TRANSLATIONS: Record<SupportedLanguage, Record<TranslationKey, string>> = {
+  en: enTranslations,
+  fr: frTranslations,
+  es: esTranslations,
+  de: deTranslations,
+  ar: arTranslations,
+  zh: zhTranslations,
+  ru: ruTranslations,
+  pt: ptTranslations,
 };
+
+const SUPPORTED_CODES = new Set<string>(LANGUAGES.map((l) => l.code));
+
+export function isSupportedLanguage(val: unknown): val is SupportedLanguage {
+  return typeof val === 'string' && SUPPORTED_CODES.has(val.trim().toLowerCase());
+}
+
+export function normalizeSupportedLanguage(val: unknown): SupportedLanguage | null {
+  if (typeof val !== 'string') return null;
+  const code = val.trim().toLowerCase();
+  return SUPPORTED_CODES.has(code) ? (code as SupportedLanguage) : null;
+}
+
+export function detectBrowserLanguage(): SupportedLanguage {
+  if (typeof navigator === 'undefined') return 'en';
+  const candidates = Array.isArray(navigator.languages) && navigator.languages.length > 0
+    ? navigator.languages
+    : [navigator.language];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const base = raw.split('-')[0].toLowerCase();
+    if (isSupportedLanguage(base)) {
+      return base;
+    }
+  }
+  return 'en';
+}
+
+export function getStoredLanguage(): SupportedLanguage | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    return normalizeSupportedLanguage(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredLanguage(lang: SupportedLanguage): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+export function getInitialLanguage(): SupportedLanguage {
+  return getStoredLanguage() || detectBrowserLanguage() || 'en';
+}
+
+export function getLanguageDirection(lang: SupportedLanguage): 'ltr' | 'rtl' {
+  return lang === 'ar' ? 'rtl' : 'ltr';
+}
+
+export function translate(
+  lang: SupportedLanguage,
+  key: TranslationKey | string,
+  vars?: Record<string, string | number>
+): string {
+  const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
+  const template =
+    (dict as Record<string, string>)[key] ??
+    (TRANSLATIONS.en as Record<string, string>)[key] ??
+    key;
+
+  if (!vars) return template;
+  return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, k) =>
+    vars[k] !== undefined ? String(vars[k]) : `{${k}}`
+  );
+}
+
+export function translateStatus(status: string | undefined, lang: SupportedLanguage): string {
+  if (!status) return '';
+  const norm = status.trim().toLowerCase();
+  const map: Record<string, TranslationKey> = {
+    pending: 'pending',
+    'pending review': 'pendingReview',
+    'pending barclay review': 'pendingBarclayReview',
+    completed: 'completed',
+    reversed: 'reversed',
+    cancelled: 'cancelled',
+    approved: 'approved',
+    rejected: 'rejected',
+    credited: 'credited',
+    active: 'active',
+    inactive: 'inactive',
+    blocked: 'blocked',
+    restricted: 'restricted',
+    verified: 'verified',
+    unissued: 'unissued',
+    frozen: 'frozen',
+    available: 'available',
+    'kyc verified': 'kycVerified',
+    'kyc pending': 'kycPending',
+  };
+  const key = map[norm];
+  return key ? translate(lang, key) : status;
+}
+
+export function translatePaymentMethod(method: string | undefined, lang: SupportedLanguage): string {
+  if (!method) return '';
+  switch (method) {
+    case 'Bank_Wire':
+      return translate(lang, 'intlWireBankTransfer');
+    case 'Card_Token':
+      return translate(lang, 'methodSavedCard');
+    case 'BTC':
+      return 'BTC';
+    case 'USDT_ERC20':
+      return 'USDT ERC-20';
+    default:
+      return method.replace(/_/g, ' ');
+  }
+}

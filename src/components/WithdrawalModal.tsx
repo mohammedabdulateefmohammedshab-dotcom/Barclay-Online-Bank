@@ -12,6 +12,7 @@ import {
 import { UserProfile, FinancialSettings, BankTransaction } from '../types';
 import { store, formatFriendlyAppError } from '../lib/store';
 import { BrandLogo } from './BrandLogo';
+import { useI18n } from '../lib/i18nContext';
 
 interface WithdrawalModalProps {
   isOpen: boolean;
@@ -27,6 +28,7 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
   currentUser,
   onWithdrawalSubmitted
 }) => {
+  const { t } = useI18n();
   const [method, setMethod] = useState<'bank' | 'crypto'>('bank');
   const [amount, setAmount] = useState('');
   const [destination, setDestination] = useState('');
@@ -87,8 +89,8 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="absolute right-4 top-4 p-1.5 rounded-md text-[#64748B] hover:text-[#0A2540] cursor-pointer"
-            aria-label="Close"
+            className="absolute end-4 top-4 p-1.5 rounded-md text-[#64748B] hover:text-[#0A2540] cursor-pointer"
+            aria-label={t('close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -99,13 +101,13 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
 
           <div>
             <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-700 block">
-              Security Compliance Alert
+              {t('securityComplianceAlert')}
             </span>
-            <h3 className="text-lg font-bold text-[#0A2540] mt-1">Account Suspension Active</h3>
+            <h3 className="text-lg font-bold text-[#0A2540] mt-1">{t('accountSuspensionActive')}</h3>
           </div>
 
           <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900 leading-relaxed font-medium">
-            Your account has been suspended. Please contact client support for assistance.
+            {t('accountSuspendedDesc')}
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-1">
@@ -114,14 +116,14 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
               onClick={onClose}
               className="w-full sm:w-1/2 py-2.5 rounded-lg bg-[#F8FAFC] hover:bg-[#EEF2F6] border border-[#CBD5E1] text-xs font-semibold text-[#475569] cursor-pointer"
             >
-              Close
+              {t('close')}
             </button>
             <a
               href={mailtoUrl}
               className="w-full sm:w-1/2 py-2.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-xs font-semibold text-white flex items-center justify-center gap-2 transition-colors"
             >
               <Mail className="w-4 h-4" />
-              <span>Contact Support</span>
+              <span>{t('contactSupport')}</span>
             </a>
           </div>
         </div>
@@ -193,16 +195,16 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
             <BrandLogo variant="emblem" size="sm" theme="dark" />
             <div>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300 block">
-                Online Banking Disbursements
+                {t('onlineDisbursements')}
               </span>
-              <h3 className="text-sm sm:text-base font-bold text-white">Request Withdrawal</h3>
+              <h3 className="text-sm sm:text-base font-bold text-white">{t('requestWithdrawalTitle')}</h3>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close"
+            aria-label={t('close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -210,8 +212,8 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
 
         {/* Balance Preview */}
         <div className="px-6 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between text-xs">
-          <span className="text-[#64748B]">Available Balance:</span>
-          <span className="font-bold text-[#047857] font-mono tabular-nums">
+          <span className="text-[#64748B]">{t('availableBalanceColon')}</span>
+          <span dir="ltr" className="font-bold text-[#047857] font-mono tabular-nums">
             ${currentUser.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })} USD
           </span>
         </div>
@@ -221,9 +223,9 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
             <div className="w-12 h-12 rounded-full bg-[#ECFDF5] text-[#047857] mx-auto flex items-center justify-center border border-[#A7F3D0]">
               <CheckCircle2 className="w-7 h-7" />
             </div>
-            <h4 className="text-base font-bold text-[#0A2540]">Withdrawal Request Submitted</h4>
+            <h4 className="text-base font-bold text-[#0A2540]">{t('withdrawalSubmittedTitle')}</h4>
             <p className="text-xs text-[#475569] leading-relaxed">
-              Your withdrawal has been recorded as <strong>Pending</strong> with reserved balance protection. If cancelled during review, funds return automatically to your available balance.
+              {t('withdrawalPendingDesc')}
             </p>
           </div>
         ) : (
@@ -243,7 +245,7 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
                   method === 'bank' ? 'bg-[#0A2540] text-white' : 'text-[#475569] hover:text-[#0A2540]'
                 }`}
               >
-                Bank Account (ACH / Wire)
+                {t('bankAccountAchWire')}
               </button>
               <button
                 type="button"
@@ -252,13 +254,13 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
                   method === 'crypto' ? 'bg-[#0A2540] text-white' : 'text-[#475569] hover:text-[#0A2540]'
                 }`}
               >
-                External Address (BTC / USDT)
+                {t('externalAddressCrypto')}
               </button>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[#1E293B] mb-1">
-                Beneficiary Full Name *
+                {t('beneficiaryFullNameRequired')}
               </label>
               <input
                 type="text"
@@ -274,7 +276,7 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">
-                    Destination Bank Name
+                    {t('destBankNameLabel')}
                   </label>
                   <input
                     type="text"
@@ -286,10 +288,11 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">
-                    SWIFT / BIC (Optional)
+                    {t('swiftBicOptional')}
                   </label>
                   <input
                     type="text"
+                    dir="ltr"
                     value={swiftCode}
                     onChange={(e) => setSwiftCode(e.target.value.toUpperCase())}
                     placeholder="e.g. MIDLGB22"
@@ -301,13 +304,14 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-[#1E293B] mb-1">
-                {method === 'bank' ? 'Destination Account Number / IBAN *' : 'Destination Settlement Address *'}
+                {method === 'bank' ? t('destAccountIbanRequired') : t('destSettlementAddrRequired')}
               </label>
               <input
                 type="text"
+                dir="ltr"
                 value={destination}
                 onChange={(e) => setDestination(e.target.value)}
-                placeholder={method === 'bank' ? 'e.g. GB29 ... or Account #' : 'e.g. bc1q... or 0x...'}
+                placeholder={method === 'bank' ? 'e.g. GB29 ...' : 'e.g. bc1q... or 0x...'}
                 className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] font-mono focus:outline-none focus:border-[#0052CC]"
                 required
               />
@@ -315,19 +319,20 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-[#1E293B] mb-1">
-                Withdrawal Amount ($ USD) *
+                {t('withdrawalAmountUsd')}
               </label>
               <div className="relative">
-                <DollarSign className="absolute left-3 top-2.5 w-4 h-4 text-[#64748B]" />
+                <DollarSign className="absolute start-3 top-2.5 w-4 h-4 text-[#64748B]" />
                 <input
                   type="number"
+                  dir="ltr"
                   step="any"
                   min="1"
                   max={currentUser.balance}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="0.00"
-                  className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg pl-9 pr-3 py-2 text-xs text-[#0A2540] placeholder-[#94A3B8] font-semibold tabular-nums focus:outline-none focus:border-[#0052CC]"
+                  className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg ps-9 pe-3 py-2 text-xs text-[#0A2540] placeholder-[#94A3B8] font-semibold tabular-nums focus:outline-none focus:border-[#0052CC]"
                   required
                 />
               </div>
@@ -335,17 +340,18 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-[#1E293B] mb-1">
-                Enter Your 4-Digit Secure PIN *
+                {t('enter4DigitSecurePin')}
               </label>
               <div className="relative">
-                <KeyRound className="absolute left-3 top-2.5 w-4 h-4 text-[#64748B]" />
+                <KeyRound className="absolute start-3 top-2.5 w-4 h-4 text-[#64748B]" />
                 <input
                   type="password"
+                  dir="ltr"
                   maxLength={4}
                   value={pin}
                   onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
                   placeholder="••••"
-                  className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg pl-9 pr-3 py-2 text-xs text-[#0A2540] font-mono tracking-widest text-center focus:outline-none focus:border-[#0052CC]"
+                  className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg ps-9 pe-3 py-2 text-xs text-[#0A2540] font-mono tracking-widest text-center focus:outline-none focus:border-[#0052CC]"
                   required
                 />
               </div>
@@ -353,18 +359,18 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
 
             <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5 text-xs">
               <div className="flex items-center justify-between text-[#475569]">
-                <span>Withdrawal Amount:</span>
-                <span className="font-mono tabular-nums font-semibold text-[#0A2540]">
+                <span>{t('withdrawalAmountColon')}</span>
+                <span dir="ltr" className="font-mono tabular-nums font-semibold text-[#0A2540]">
                   ${(parseFloat(amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} USD
                 </span>
               </div>
               <div className="flex items-center justify-between text-[#475569]">
-                <span>Disbursement Fee:</span>
-                <span className="font-mono text-[#047857] font-semibold">$0.00 (Standard)</span>
+                <span>{t('disbursementFeeColon')}</span>
+                <span className="font-mono text-[#047857] font-semibold">{t('feeStandardFree')}</span>
               </div>
               <div className="border-t border-[#E2E8F0] pt-1.5 flex items-center justify-between text-xs font-bold">
-                <span className="text-[#0A2540]">Net Payout to Beneficiary:</span>
-                <span className="font-mono tabular-nums text-[#0A2540] text-sm">
+                <span className="text-[#0A2540]">{t('netPayoutBeneficiary')}</span>
+                <span dir="ltr" className="font-mono tabular-nums text-[#0A2540] text-sm">
                   ${(parseFloat(amount) || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} USD
                 </span>
               </div>
@@ -375,8 +381,8 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
               disabled={loading}
               className="w-full py-3 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
             >
-              <span>{loading ? 'Reserving Funds & Submitting...' : 'Submit Withdrawal Request'}</span>
-              <ArrowRight className="w-4 h-4" />
+              <span>{loading ? t('reservingFundsSubmitting') : t('submitWithdrawalRequest')}</span>
+              <ArrowRight className="w-4 h-4 rtl:rotate-180" />
             </button>
           </form>
         )}

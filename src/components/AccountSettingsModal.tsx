@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Settings, CheckCircle2, AlertCircle, Save } from 'lucide-react';
 import { UserProfile } from '../types';
 import { store, formatFriendlyAppError } from '../lib/store';
+import { useI18n } from '../lib/i18nContext';
 
 interface AccountSettingsModalProps {
   isOpen: boolean;
@@ -14,6 +15,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
   onClose,
   currentUser
 }) => {
+  const { t } = useI18n();
   const [currency, setCurrency] = useState(currentUser.currency || 'USD');
   const [emailAlerts, setEmailAlerts] = useState(true);
   const [wireAlerts, setWireAlerts] = useState(true);
@@ -65,8 +67,8 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
               <Settings className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-white">Account Settings</h3>
-              <p className="text-[11px] text-slate-300">Currency &amp; Notification Preferences</p>
+              <h3 className="text-sm sm:text-base font-bold text-white">{t('settings')}</h3>
+              <p className="text-[11px] text-slate-300">{t('accountSettingsSub')}</p>
             </div>
           </div>
 
@@ -74,7 +76,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close"
+            aria-label={t('close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -85,7 +87,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
           {saved && (
             <div className="p-3 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#047857] shrink-0" />
-              <span>Account preferences updated successfully.</span>
+              <span>{t('preferencesSavedSuccess')}</span>
             </div>
           )}
 
@@ -98,7 +100,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
 
           <div className="space-y-1.5">
             <label className="block text-xs font-semibold text-[#1E293B]">
-              Primary Display Currency
+              {t('primaryDisplayCurrency')}
             </label>
             <select
               value={currency}
@@ -113,13 +115,13 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
 
           <div className="space-y-2.5 pt-2 border-t border-[#E2E8F0]">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] block">
-              Communication &amp; Security Alerts
+              {t('commSecurityAlerts')}
             </span>
 
             <label className="flex items-center justify-between p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer">
               <div>
-                <p className="text-xs font-semibold text-[#0A2540]">Deposit &amp; Settlement Notifications</p>
-                <p className="text-[11px] text-[#64748B]">Instant alerts when funds are cleared</p>
+                <p className="text-xs font-semibold text-[#0A2540]">{t('depositSettlementNotifs')}</p>
+                <p className="text-[11px] text-[#64748B]">{t('depositSettlementNotifsDesc')}</p>
               </div>
               <input
                 type="checkbox"
@@ -131,8 +133,8 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
 
             <label className="flex items-center justify-between p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer">
               <div>
-                <p className="text-xs font-semibold text-[#0A2540]">Outbound Wire Confirmations</p>
-                <p className="text-[11px] text-[#64748B]">Receive notices on international transfers</p>
+                <p className="text-xs font-semibold text-[#0A2540]">{t('outboundWireConfirmations')}</p>
+                <p className="text-[11px] text-[#64748B]">{t('outboundWireConfirmationsDesc')}</p>
               </div>
               <input
                 type="checkbox"
@@ -144,8 +146,8 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
 
             <label className="flex items-center justify-between p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer">
               <div>
-                <p className="text-xs font-semibold text-[#0A2540]">High-Value Transaction Guards</p>
-                <p className="text-[11px] text-[#64748B]">Automated protection monitoring threshold</p>
+                <p className="text-xs font-semibold text-[#0A2540]">{t('highValueTxGuards')}</p>
+                <p className="text-[11px] text-[#64748B]">{t('highValueTxGuardsDesc')}</p>
               </div>
               <input
                 type="checkbox"
@@ -162,7 +164,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
             className="w-full py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
-            <span>{saving ? 'Saving Preferences...' : 'Save Preferences'}</span>
+            <span>{saving ? t('savingPreferences') : t('savePreferences')}</span>
           </button>
         </form>
       </div>

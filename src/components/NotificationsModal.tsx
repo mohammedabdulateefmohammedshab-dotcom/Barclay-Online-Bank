@@ -10,6 +10,7 @@ import {
 import { BankNotification, UserProfile } from '../types';
 import { store } from '../lib/store';
 import { BrandLogo } from './BrandLogo';
+import { useI18n } from '../lib/i18nContext';
 
 interface NotificationsModalProps {
   isOpen: boolean;
@@ -26,6 +27,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   userId,
   currentUser
 }) => {
+  const { t } = useI18n();
   if (!isOpen) return null;
 
   const handleMarkAllRead = () => {
@@ -73,9 +75,9 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
               <BrandLogo variant="horizontal" size="sm" theme="dark" />
             )}
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-white">Account Notifications</h3>
+              <h3 className="text-sm font-bold text-white">{t('accountNotificationsTitle')}</h3>
               <p className="text-[11px] text-slate-300 truncate">
-                Security alerts, transfer updates &amp; compliance notices
+                {t('accountNotificationsSub')}
               </p>
             </div>
           </div>
@@ -84,7 +86,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close"
+            aria-label={t('close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -93,7 +95,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
         {/* Action bar */}
         <div className="px-6 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between text-xs">
           <span className="text-[#64748B]">
-            Total Notifications: <strong className="text-[#0A2540] tabular-nums">{notifications.length}</strong>
+            {t('totalNotificationsColon')} <strong className="text-[#0A2540] tabular-nums">{notifications.length}</strong>
           </span>
           <div className="flex items-center gap-3">
             <button
@@ -101,7 +103,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
               onClick={handleMarkAllRead}
               className="text-[#0052CC] hover:underline font-semibold cursor-pointer"
             >
-              Mark all read
+              {t('markAllRead')}
             </button>
             <span className="text-[#CBD5E1]">|</span>
             <button
@@ -109,7 +111,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
               onClick={handleClearAll}
               className="text-rose-700 hover:underline font-semibold cursor-pointer"
             >
-              Clear all
+              {t('clearAll')}
             </button>
           </div>
         </div>
@@ -119,15 +121,15 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
           {notifications.length === 0 ? (
             <div className="py-12 text-center text-[#64748B] text-xs">
               <Bell className="w-8 h-8 text-[#CBD5E1] mx-auto mb-2" />
-              <p className="font-semibold text-[#0A2540]">No new notifications</p>
-              <p className="text-[11px] text-[#64748B] mt-0.5">You have no alerts or notices at this time.</p>
+              <p className="font-semibold text-[#0A2540]">{t('noNewNotifications')}</p>
+              <p className="text-[11px] text-[#64748B] mt-0.5">{t('noNewNotificationsSub')}</p>
             </div>
           ) : (
             notifications.map((notif) => (
               <div
                 key={notif.id}
                 onClick={() => store.markNotificationAsRead(notif.id)}
-                className={`p-3.5 rounded-xl border text-left cursor-pointer transition-colors ${
+                className={`p-3.5 rounded-xl border text-start cursor-pointer transition-colors ${
                   notif.read
                     ? 'bg-[#F8FAFC] border-[#E2E8F0] opacity-80'
                     : 'bg-[#F0F7FF] border-[#BFDBFE]'
@@ -138,7 +140,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="text-xs font-bold text-[#0A2540] truncate">{notif.title}</h4>
-                      <span className="text-[10px] text-[#64748B] font-mono shrink-0">
+                      <span dir="ltr" className="text-[10px] text-[#64748B] font-mono shrink-0">
                         {new Date(notif.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>

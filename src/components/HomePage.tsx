@@ -15,7 +15,8 @@ import {
   Send,
   ArrowRight
 } from 'lucide-react';
-import { SupportedLanguage, TRANSLATIONS } from '../lib/languages';
+import { SupportedLanguage } from '../lib/languages';
+import { useI18n } from '../lib/i18nContext';
 import { FinancialSettings } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { BankingFooter } from './BankingFooter';
@@ -30,7 +31,7 @@ interface HomePageProps {
   onOpenAdminAuth?: () => void;
   onOpenAbout: () => void;
   onOpenSupport: () => void;
-  currentLang: SupportedLanguage;
+  currentLang?: SupportedLanguage;
   settings?: FinancialSettings;
 }
 
@@ -38,10 +39,9 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenAuth,
   onOpenAbout,
   onOpenSupport,
-  currentLang,
   settings
 }) => {
-  const t = TRANSLATIONS[currentLang] || TRANSLATIONS.en;
+  const { t, dir } = useI18n();
 
   const [activeExpTab, setActiveExpTab] = useState<'skills' | 'mission' | 'profile'>('skills');
   const [newsletterEmail, setNewsletterEmail] = useState('');
@@ -77,62 +77,37 @@ export const HomePage: React.FC<HomePageProps> = ({
 
   const experienceContent = {
     skills: {
-      headline: 'Responsible finance and disciplined liquidity built for long-term value.',
-      paragraphs: [
-        'Barclay Online Bank operates multi-jurisdictional payment routing, real-time account synchronization, and dedicated client specialists. Our platform delivers immediate liquidity, instant 10-digit account issuance, and verifiable international wire settlements.',
-        'We serve individual account holders and institutional businesses with structured accounts, Platinum Debit card controls, and multi-tier verification scaled to your growth.'
-      ]
+      headline: t('expSkillsHeadline'),
+      paragraphs: [t('expSkillsP1'), t('expSkillsP2')]
     },
     mission: {
-      headline: 'Client stewardship and clarity at every stage.',
-      paragraphs: [
-        'Our mission at Barclay Online Bank is to provide accessible, transparent financial infrastructure for individuals, executives, and corporate enterprises without hidden complexity.',
-        'Every transaction posts cleanly in real time with electronic advices, itemized audit trails, and responsive client support across global banking corridors.'
-      ]
+      headline: t('expMissionHeadline'),
+      paragraphs: [t('expMissionP1'), t('expMissionP2')]
     },
     profile: {
-      headline: 'A modern corporate banking portal engineered around security.',
-      paragraphs: [
-        'Designed to simplify cross-border cash management, Barclay Online Bank unifies checking governance, SWIFT clearing, and virtual card controls under a single institutional portal.',
-        'From Tier 1 accounts to Tier 3 high-volume global transfer limits, every client balance is safeguarded with multi-layered verification.'
-      ]
+      headline: t('expProfileHeadline'),
+      paragraphs: [t('expProfileP1'), t('expProfileP2')]
     }
   }[activeExpTab];
 
   const progressMetrics = [
-    { label: 'Core Settlement Availability', value: 98 },
-    { label: 'Network Encryption & Controls', value: 96 },
-    { label: 'Security & Asset Segregation', value: 99 }
+    { label: t('metricSettlement'), value: 98 },
+    { label: t('metricEncryption'), value: 96 },
+    { label: t('metricSegregation'), value: 99 }
   ];
 
   const actionSteps = [
-    {
-      icon: Users,
-      title: '1. Open Your Account',
-      desc: 'Complete onboarding with your essential details and receive a permanent 10-digit Premier Checking account number.'
-    },
-    {
-      icon: Wallet,
-      title: '2. Fund Your Ledger',
-      desc: 'Deposit funds via verified bank wire settlements or approved treasury channels with instant status tracking.'
-    },
-    {
-      icon: HandCoins,
-      title: '3. Transfer Globally',
-      desc: 'Execute domestic and international SWIFT wire transfers across 30+ countries with printable electronic receipts.'
-    },
-    {
-      icon: Building2,
-      title: '4. Commercial & Property Treasury',
-      desc: 'Access structured financing guidance and higher tier limits supported by our banking specialists seven days a week.'
-    }
+    { icon: Users, title: t('step1Title'), desc: t('step1Desc') },
+    { icon: Wallet, title: t('step2Title'), desc: t('step2Desc') },
+    { icon: HandCoins, title: t('step3Title'), desc: t('step3Desc') },
+    { icon: Building2, title: t('step4Title'), desc: t('step4Desc') }
   ];
 
   const keyStats = [
-    { value: '9K+', label: 'Private & Corporate Clients' },
-    { value: '1.2K+', label: 'Banking Specialists' },
-    { value: '$77M+', label: 'Settled Annual Volume' },
-    { value: '80+', label: 'Supported Jurisdictions' }
+    { value: '9K+', label: t('statClients') },
+    { value: '1.2K+', label: t('statSpecialists') },
+    { value: '$77M+', label: t('statVolume') },
+    { value: '80+', label: t('statJurisdictions') }
   ];
 
   return (
@@ -141,7 +116,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       <section className="relative overflow-hidden bg-[#0A2540] text-white border-b border-[#163859]">
         <img
           src={heroAdvisorImg}
-          alt="Barclay Online Bank corporate advisory"
+          alt={t('brand')}
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover object-center opacity-25"
         />
@@ -152,16 +127,16 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="inline-flex items-center gap-2.5 text-slate-200">
               <BrandLogo variant="emblem" size="xs" theme="dark" />
               <span className="text-xs font-semibold tracking-[0.16em] uppercase text-slate-200">
-                Barclay Online Bank &middot; Private &amp; Corporate Banking
+                {t('heroEyebrow')}
               </span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.15]">
-              Institutional Online Banking Built for Clarity and Control
+              {t('heroHeadline')}
             </h1>
 
             <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-xl">
-              Manage premier checking balances, international SWIFT wire settlements, and virtual Platinum Debit cards in one secure corporate portal.
+              {t('heroSubtext')}
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -170,22 +145,22 @@ export const HomePage: React.FC<HomePageProps> = ({
                 onClick={() => onOpenAuth('register')}
                 className="px-6 py-3 rounded-md bg-[#0052CC] hover:bg-[#0747A6] text-white font-semibold text-sm transition-colors inline-flex items-center gap-2 cursor-pointer"
               >
-                <span>Open an Account</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>{t('openAnAccount')}</span>
+                <ArrowRight className={`w-4 h-4 ${dir === 'rtl' ? 'rotate-180' : ''}`} />
               </button>
               <button
                 type="button"
                 onClick={() => onOpenAuth('login')}
                 className="px-6 py-3 rounded-md bg-white/10 hover:bg-white/15 border border-white/25 text-white font-semibold text-sm transition-colors cursor-pointer"
               >
-                {t.login || 'Client Sign In'}
+                {t('login')}
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('services-section')}
                 className="px-4 py-3 text-sm font-medium text-slate-200 hover:text-white underline-offset-4 hover:underline cursor-pointer"
               >
-                Explore Services
+                {t('exploreServices')}
               </button>
             </div>
           </div>
@@ -196,12 +171,12 @@ export const HomePage: React.FC<HomePageProps> = ({
       <section className="bg-white border-b border-[#E2E8F0]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-            {keyStats.map((stat) => (
+            {keyStats.map((stat, idx) => (
               <div
-                key={stat.label}
+                key={idx}
                 className="p-4 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]"
               >
-                <span className="text-2xl sm:text-3xl font-bold text-[#0A2540] tabular-nums block">
+                <span dir="ltr" className="text-2xl sm:text-3xl font-bold text-[#0A2540] tabular-nums inline-block">
                   {stat.value}
                 </span>
                 <span className="text-xs font-medium text-[#64748B] mt-1 block">
@@ -221,7 +196,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="rounded-xl overflow-hidden border border-[#E2E8F0] bg-white shadow-xs">
                 <img
                   src={hologramGlobeImg}
-                  alt="Global settlement and corporate banking network"
+                  alt={t('whoWeAreHeadline')}
                   referrerPolicy="no-referrer"
                   className="w-full h-64 sm:h-80 object-cover"
                 />
@@ -231,34 +206,22 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="lg:col-span-6 space-y-5">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#0052CC] block">
-                  Who We Are
+                  {t('whoWeAre')}
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-bold text-[#0A2540] tracking-tight mt-1">
-                  Global Personal &amp; Commercial Banking Infrastructure
+                  {t('whoWeAreHeadline')}
                 </h2>
               </div>
 
               <p className="text-sm text-[#475569] leading-relaxed">
-                Barclay Online Bank combines institutional cash management with straightforward digital access. Deposit funds via verified wire channels, manage card limits in real time, and issue electronic advices with transparent oversight.
+                {t('whoWeAreDesc')}
               </p>
 
               <ul className="space-y-3">
-                <CheckItem
-                  title="Direct Clearing & Settlement:"
-                  text="Real-time ledger updates with printable electronic advices and reference tracking."
-                />
-                <CheckItem
-                  title="Multi-Tier Governance:"
-                  text="Structured Tier 1, Tier 2, and Tier 3 transaction allowances aligned to verified identity."
-                />
-                <CheckItem
-                  title="Cross-Border Coverage:"
-                  text="International wire origination across major global banking corridors."
-                />
-                <CheckItem
-                  title="Continuous Safeguards:"
-                  text="256-bit encrypted sessions and 4-digit PIN authorization on outbound movements."
-                />
+                <CheckItem title={t('checkDirectTitle')} text={t('checkDirectText')} />
+                <CheckItem title={t('checkTierTitle')} text={t('checkTierText')} />
+                <CheckItem title={t('checkCrossBorderTitle')} text={t('checkCrossBorderText')} />
+                <CheckItem title={t('checkSafeguardsTitle')} text={t('checkSafeguardsText')} />
               </ul>
 
               <div className="pt-2">
@@ -267,7 +230,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   onClick={onOpenAbout}
                   className="px-5 py-2.5 rounded-md bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs transition-colors cursor-pointer"
                 >
-                  About Barclay Online Bank
+                  {t('aboutBarclay')}
                 </button>
               </div>
             </div>
@@ -281,10 +244,10 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-[#0052CC] block">
-                Institutional Standards
+                {t('institutionalStandards')}
               </span>
               <h2 className="text-2xl sm:text-3xl font-bold text-[#0A2540] tracking-tight mt-1">
-                Built for Dependable Account Stewardship
+                {t('builtForStewardship')}
               </h2>
             </div>
 
@@ -298,7 +261,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     : 'text-[#475569] hover:text-[#0A2540]'
                 }`}
               >
-                Capabilities
+                {t('tabCapabilities')}
               </button>
               <button
                 type="button"
@@ -309,7 +272,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     : 'text-[#475569] hover:text-[#0A2540]'
                 }`}
               >
-                Our Mission
+                {t('tabMission')}
               </button>
               <button
                 type="button"
@@ -320,7 +283,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     : 'text-[#475569] hover:text-[#0A2540]'
                 }`}
               >
-                Client Focus
+                {t('tabClientFocus')}
               </button>
             </div>
           </div>
@@ -336,11 +299,11 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             <div className="lg:col-span-6 space-y-5 bg-[#F8FAFC] p-6 rounded-xl border border-[#E2E8F0]">
-              {progressMetrics.map((metric) => (
-                <div key={metric.label} className="space-y-1.5">
+              {progressMetrics.map((metric, idx) => (
+                <div key={idx} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-semibold">
                     <span className="text-[#0A2540]">{metric.label}</span>
-                    <span className="text-[#0052CC] font-mono tabular-nums">{metric.value}%</span>
+                    <span dir="ltr" className="text-[#0052CC] font-mono tabular-nums">{metric.value}%</span>
                   </div>
                   <div className="w-full h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
                     <div
@@ -355,11 +318,11 @@ export const HomePage: React.FC<HomePageProps> = ({
 
           {/* 4 Onboarding Steps */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 pt-4">
-            {actionSteps.map((step) => {
+            {actionSteps.map((step, idx) => {
               const Icon = step.icon;
               return (
                 <div
-                  key={step.title}
+                  key={idx}
                   onClick={() => onOpenAuth('register')}
                   className="p-5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#0052CC]/40 transition-colors space-y-3 cursor-pointer"
                 >
@@ -380,50 +343,26 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="max-w-2xl space-y-2">
             <span className="text-xs font-bold uppercase tracking-wider text-[#0052CC] block">
-              {t.services || 'Banking Services'}
+              {t('services')}
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#0A2540] tracking-tight">
-              Personal &amp; Commercial Banking Tailored To You
+              {t('servicesHeadline')}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[
-              {
-                icon: ShieldCheck,
-                title: 'Premier Checking Accounts',
-                desc: 'Digital current accounts built for daily liquidity with a permanent 10-digit account number and instant ledger tracking.'
-              },
-              {
-                icon: RefreshCw,
-                title: 'Personal Credit & Lending',
-                desc: 'Structured credit facilities tailored to personal cashflow goals, property financing, and vehicle acquisitions.'
-              },
-              {
-                icon: PiggyBank,
-                title: 'Money Markets & Treasury Reserves',
-                desc: 'Dedicated reserve accounts to organize savings by purpose with real-time balance visibility and fixed-term plans.'
-              },
-              {
-                icon: Landmark,
-                title: 'Corporate Business Banking',
-                desc: 'Multi-currency corporate checking, treasury operations, and international contractor payouts for global enterprises.'
-              },
-              {
-                icon: Briefcase,
-                title: 'Commercial & Trade Finance',
-                desc: 'Working capital facilities, equipment lines, and acquisition financing with disciplined underwriting review.'
-              },
-              {
-                icon: Lock,
-                title: 'Protected Custody & Card Controls',
-                desc: '256-bit session protection, instant Platinum Debit freeze controls, online payment switches, and PIN verification.'
-              }
-            ].map((srv) => {
+              { icon: ShieldCheck, title: t('srv1Title'), desc: t('srv1Desc') },
+              { icon: RefreshCw, title: t('srv2Title'), desc: t('srv2Desc') },
+              { icon: PiggyBank, title: t('srv3Title'), desc: t('srv3Desc') },
+              { icon: Landmark, title: t('srv4Title'), desc: t('srv4Desc') },
+              { icon: Briefcase, title: t('srv5Title'), desc: t('srv5Desc') },
+              { icon: Lock, title: t('srv6Title'), desc: t('srv6Desc') }
+            ].map((srv, idx) => {
               const Icon = srv.icon;
               return (
                 <div
-                  key={srv.title}
+                  key={idx}
                   className="p-6 rounded-xl bg-white border border-[#E2E8F0] shadow-xs space-y-4"
                 >
                   <div className="w-11 h-11 rounded-lg bg-[#0A2540] text-white flex items-center justify-center">
@@ -443,47 +382,27 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="space-y-2">
             <span className="text-xs font-bold uppercase tracking-wider text-[#0052CC] block">
-              Banking Platforms
+              {t('bankingPlatformsEyebrow')}
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#0A2540] tracking-tight">
-              Digital Treasury &amp; Payment Solutions
+              {t('solutionsHeadline')}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {[
-              {
-                img: solutionDigitalImg,
-                alt: 'Business Online Banking interface',
-                title: 'Business Online Banking',
-                desc: 'Manage corporate balances, virtual Platinum Debit cards, and real-time account statements from one structured portal.'
-              },
-              {
-                img: solutionWireImg,
-                alt: 'Remote Deposit Capture and Mobile Banking',
-                title: 'Remote Deposit Verification',
-                desc: 'Submit verified bank wire proofs and treasury deposit instructions with real-time review status updates.'
-              },
-              {
-                img: hologramGlobeImg,
-                alt: 'Automated Treasury Settlement',
-                title: 'Global Treasury Settlement',
-                desc: 'Streamline multi-currency payouts and international operational cashflow through verifiable clearing workflows.'
-              },
-              {
-                img: heroAdvisorImg,
-                alt: 'Wire Transfer Origination',
-                title: 'SWIFT Wire Origination',
-                desc: 'Initiate domestic and international wire transfers with electronic advices and transparent clearing records.'
-              }
-            ].map((sol) => (
+              { img: solutionDigitalImg, title: t('sol1Title'), desc: t('sol1Desc') },
+              { img: solutionWireImg, title: t('sol2Title'), desc: t('sol2Desc') },
+              { img: hologramGlobeImg, title: t('sol3Title'), desc: t('sol3Desc') },
+              { img: heroAdvisorImg, title: t('sol4Title'), desc: t('sol4Desc') }
+            ].map((sol, idx) => (
               <div
-                key={sol.title}
+                key={idx}
                 className="rounded-xl overflow-hidden border border-[#E2E8F0] bg-[#F8FAFC] flex flex-col"
               >
                 <img
                   src={sol.img}
-                  alt={sol.alt}
+                  alt={sol.title}
                   referrerPolicy="no-referrer"
                   className="w-full h-52 sm:h-60 object-cover border-b border-[#E2E8F0]"
                 />
@@ -501,7 +420,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       <section className="relative overflow-hidden bg-[#102A43] text-white border-t border-[#1D3B58]">
         <img
           src={footerSkyscrapersImg}
-          alt="Financial district architecture"
+          alt={t('brand')}
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover object-center opacity-15"
         />
@@ -510,13 +429,13 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="lg:col-span-7 space-y-3">
               <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-300">
                 <Mail className="w-4 h-4" />
-                <span>Client Advisory &amp; Market Briefings</span>
+                <span>{t('advisoryEyebrow')}</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-bold text-white">
-                Partner With Our Banking &amp; Treasury Desk
+                {t('advisoryHeadline')}
               </h2>
               <p className="text-sm text-slate-300 max-w-xl leading-relaxed">
-                Receive account updates or speak directly with our client relations specialists regarding premier checking, SWIFT wire limits, or corporate treasury.
+                {t('advisoryDesc')}
               </p>
               <div className="pt-2">
                 <button
@@ -524,7 +443,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   onClick={onOpenSupport}
                   className="px-5 py-2.5 rounded-md bg-white text-[#0A2540] hover:bg-slate-100 font-semibold text-xs transition-colors cursor-pointer"
                 >
-                  Contact Client Support
+                  {t('contactClientSupport')}
                 </button>
               </div>
             </div>
@@ -532,35 +451,34 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="lg:col-span-5">
               <div className="p-5 rounded-xl bg-[#0A2540]/90 border border-[#244B73] space-y-3">
                 <h3 className="text-sm font-semibold text-white">
-                  Subscribe to Banking Updates
+                  {t('subscribeUpdates')}
                 </h3>
                 <form onSubmit={handleNewsletterSubmit} className="flex items-center gap-2">
                   <input
+                    dir="ltr"
                     type="email"
                     value={newsletterEmail}
                     onChange={(e) => {
                       setNewsletterEmail(e.target.value);
                       if (newsletterStatus !== 'idle') setNewsletterStatus('idle');
                     }}
-                    placeholder="Your email address"
+                    placeholder={t('yourEmailPlaceholder')}
                     className="flex-1 bg-white/10 border border-white/20 rounded-md px-3 py-2 text-xs text-white placeholder-slate-300 focus:outline-none focus:border-sky-300 min-w-0"
                   />
                   <button
                     type="submit"
-                    aria-label="Subscribe to updates"
+                    aria-label={t('subscribeBtn')}
                     className="px-3.5 py-2 rounded-md bg-[#0052CC] hover:bg-[#0747A6] text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>Subscribe</span>
+                    <span>{t('subscribeBtn')}</span>
                   </button>
                 </form>
                 {newsletterStatus === 'error' && (
-                  <p className="text-xs text-rose-300">Please enter a valid email address.</p>
+                  <p className="text-xs text-rose-300">{t('subscribeError')}</p>
                 )}
                 {newsletterStatus === 'subscribed' && (
-                  <p className="text-xs text-emerald-300">
-                    Thank you. You are subscribed to Barclay Online Bank briefings.
-                  </p>
+                  <p className="text-xs text-emerald-300">{t('subscribeSuccess')}</p>
                 )}
               </div>
             </div>

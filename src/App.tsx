@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { store } from './lib/store';
 import {
   UserProfile,
@@ -18,7 +18,8 @@ import {
   AuthRole,
   SwiftRequest,
 } from './types';
-import { SupportedLanguage } from './lib/languages';
+import { SupportedLanguage, getStoredLanguage } from './lib/languages';
+import { useI18n } from './lib/i18nContext';
 import { Header } from './components/Header';
 import { HomePage } from './components/HomePage';
 import { UserDashboard } from './components/UserDashboard';
@@ -123,7 +124,9 @@ export default function App() {
     return false;
   });
 
-  const [currentLang, setCurrentLang] = useState<SupportedLanguage>('en');
+  const { currentLang, setLanguage, t } = useI18n();
+  const lastSyncedLangUidRef = useRef<string | null>(null);
+  const pendingLocalLangRef = useRef<SupportedLanguage | null>(null);
 
   // Modals state
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -194,6 +197,52 @@ export default function App() {
     const unsubscribe = store.subscribe(syncState);
     return unsubscribe;
   }, []);
+
+  // Synchronize preferredLanguage between Firestore profile/banking_info, localStorage, and UI
+  const activeUid = currentUser?.uid || activeAdmin?.uid || null;
+  const activeFirestoreLang = activeUid ? store.getFirestorePreferredLanguage(activeUid) : null;
+
+  useEffect(() => {
+    if (!authReady) return;
+    if (!activeUid) {
+      lastSyncedLangUidRef.current = null;
+      pendingLocalLangRef.current = null;
+      return;
+    }
+
+    if (activeFirestoreLang) {
+      if (pendingLocalLangRef.current && pendingLocalLangRef.current !== activeFirestoreLang) {
+        return;
+      }
+      pendingLocalLangRef.current = null;
+      if (activeFirestoreLang !== currentLang) {
+        setLanguage(activeFirestoreLang);
+      }
+      lastSyncedLangUidRef.current = activeUid;
+    } else if (lastSyncedLangUidRef.current !== activeUid) {
+      lastSyncedLangUidRef.current = activeUid;
+      const stored = getStoredLanguage();
+      if (stored) {
+        if (stored !== currentLang) {
+          setLanguage(stored);
+        }
+        void store.savePreferredLanguage(stored);
+      }
+    }
+  }, [authReady, activeUid, activeFirestoreLang, currentLang, setLanguage]);
+
+  const handleChangeLanguage = useCallback(
+    (lang: SupportedLanguage) => {
+      pendingLocalLangRef.current = lang;
+      setLanguage(lang);
+      void store.savePreferredLanguage(lang).finally(() => {
+        if (pendingLocalLangRef.current === lang) {
+          pendingLocalLangRef.current = null;
+        }
+      });
+    },
+    [setLanguage]
+  );
 
   // Route listener for dedicated Admin Login page (/admin, #/admin, #admin, ?admin=true)
   useEffect(() => {
@@ -277,7 +326,7 @@ export default function App() {
         <BrandLogo variant="emblem" size="md" theme="light" />
         <div className="w-7 h-7 border-2 border-[#0A2540] border-t-transparent rounded-full animate-spin" />
         <p className="text-xs font-semibold text-[#64748B] tracking-wider uppercase">
-          Restoring Secure Session...
+          {t('restoringSession')}
         </p>
       </div>
     );
@@ -295,9 +344,9 @@ export default function App() {
           <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 mx-auto flex items-center justify-center font-bold text-lg">
             403
           </div>
-          <h1 className="text-xl font-bold text-[#0A2540]">Access Restricted</h1>
+          <h1 className="text-xl font-bold text-[#0A2540]">{t('accessRestricted')}</h1>
           <p className="text-xs text-[#475569] leading-relaxed">
-            Your account (<span className="font-mono text-[#0A2540] font-semibold">{currentUser.email}</span>) does not have permission to view this page. Your customer banking session has been preserved.
+            {t('accessRestrictedDesc', { email: currentUser.email })}
           </p>
           <div className="pt-2">
             <button
@@ -311,7 +360,7 @@ export default function App() {
               }}
               className="w-full py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs tracking-wide cursor-pointer transition-colors"
             >
-              Return to My Customer Dashboard
+              {t('returnToDashboard')}
             </button>
           </div>
         </div>
@@ -365,7 +414,7 @@ export default function App() {
         unreadNotificationsCount={unreadCount}
         onOpenNotifications={() => setNotificationsModalOpen(true)}
         currentLang={currentLang}
-        onChangeLang={setCurrentLang}
+        onChangeLang={handleChangeLanguage}
         onOpenAbout={() => setAboutModalOpen(true)}
         onOpenSupport={() => setSupportModalOpen(true)}
         onOpenCustomerDrawer={() => {

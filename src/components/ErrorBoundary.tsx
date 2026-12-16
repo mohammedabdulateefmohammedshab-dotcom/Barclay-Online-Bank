@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShieldAlert, RotateCcw } from 'lucide-react';
+import { getInitialLanguage, translate } from '../lib/languages';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -25,6 +26,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   render() {
     if (this.state.hasError) {
+      const lang = getInitialLanguage();
       return (
         <div className="min-h-screen bg-[#F4F6F9] text-[#1E293B] flex items-center justify-center p-6 font-sans">
           <div className="w-full max-w-md rounded-xl bg-white border border-[#E2E8F0] p-8 text-center space-y-5 shadow-sm">
@@ -32,9 +34,9 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               <ShieldAlert className="w-6 h-6" />
             </div>
             <div className="space-y-2">
-              <h1 className="text-xl font-bold text-[#0A2540]">Something went wrong</h1>
+              <h1 className="text-xl font-bold text-[#0A2540]">{translate(lang, 'errorTitle')}</h1>
               <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
-                We couldn&apos;t load this screen right now. Please refresh the page to continue using Barclay Online Bank.
+                {translate(lang, 'errorDesc')}
               </p>
             </div>
             <button
@@ -43,7 +45,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               className="w-full py-2.5 px-5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              <span>Reload Page</span>
+              <span>{translate(lang, 'reloadPage')}</span>
             </button>
           </div>
         </div>

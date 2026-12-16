@@ -14,6 +14,7 @@ import { UserProfile, FinancialSettings } from '../types';
 import { store, formatFriendlyAppError } from '../lib/store';
 import { uploadMediaFile } from '../lib/firebase';
 import { BrandLogo } from './BrandLogo';
+import { useI18n } from '../lib/i18nContext';
 
 interface TierUpgradeModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
   currentUser,
   settings
 }) => {
+  const { t } = useI18n();
   const [selectedTargetTier, setSelectedTargetTier] = useState<'Tier 2' | 'Tier 3'>(
     currentUser.tier === 'Tier 1' ? 'Tier 2' : 'Tier 3'
   );
@@ -50,7 +52,7 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      setErrorMessage('File size must be less than 5MB.');
+      setErrorMessage(t('fileSizeUnder5Mb'));
       return;
     }
 
@@ -60,7 +62,7 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
       const res = await uploadMediaFile(file, `kyc_docs/${currentUser.uid}`);
       setMediaData(res.url);
     } catch (err: unknown) {
-      setErrorMessage(formatFriendlyAppError(err, 'Unable to upload verification document. Please try again.'));
+      setErrorMessage(formatFriendlyAppError(err, t('verificationSubmitFailed')));
     } finally {
       setUploadingMedia(false);
     }
@@ -75,7 +77,7 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
         videoRef.current.srcObject = stream;
       }
     } catch {
-      setErrorMessage('Camera access was not granted or is not available. Please upload a clear photo instead.');
+      setErrorMessage(t('cameraUnavailableUpload'));
       setUseCamera(false);
     }
   };
@@ -108,7 +110,7 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
         );
       }
       const stream = videoRef.current.srcObject as MediaStream;
-      stream?.getTracks().forEach((t) => t.stop());
+      stream?.getTracks().forEach((track) => track.stop());
       setUseCamera(false);
     }
   };
@@ -120,8 +122,8 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
     if (!mediaData) {
       setErrorMessage(
         selectedTargetTier === 'Tier 2'
-          ? 'Please capture or upload a clear biometric photograph of your face.'
-          : 'Please upload a photograph or scan of your government-issued ID.'
+          ? t('uploadBiometricFaceRequired')
+          : t('uploadGovIdRequired')
       );
       return;
     }
@@ -148,7 +150,7 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
         }, 2500);
       }
     } catch (err: unknown) {
-      setErrorMessage(formatFriendlyAppError(err, 'Verification submission failed. Please try again.'));
+      setErrorMessage(formatFriendlyAppError(err, t('verificationSubmitFailed')));
     } finally {
       setLoading(false);
     }
@@ -166,16 +168,16 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
             <BrandLogo variant="emblem" size="sm" theme="dark" />
             <div>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300 block">
-                Account Verification &amp; KYC
+                {t('accountVerificationKyc')}
               </span>
-              <h3 className="text-sm sm:text-base font-bold text-white">Upgrade Account Limits</h3>
+              <h3 className="text-sm sm:text-base font-bold text-white">{t('upgradeLimitsTitle')}</h3>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close"
+            aria-label={t('close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -186,48 +188,68 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
             <button
               type="button"
               onClick={() => setSelectedTargetTier('Tier 2')}
-              className={`p-3.5 rounded-lg border text-left transition-colors cursor-pointer ${
+              className={`p-3.5 rounded-lg border text-start transition-colors cursor-pointer ${
                 selectedTargetTier === 'Tier 2'
                   ? 'bg-[#F8FAFC] border-[#0A2540] ring-1 ring-[#0A2540]'
                   : 'bg-white border-[#CBD5E1] hover:border-[#94A3B8]'
               }`}
             >
               <div className="flex items-center justify-between mb-1.5 gap-1">
-                <span className="text-xs font-bold text-[#0A2540]">Tier 2: Premier</span>
+                <span className="text-xs font-bold text-[#0A2540]">{t('tier2PremierLabel')}</span>
                 <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#E6F0FA] text-[#0052CC] border border-[#BFDBFE]">
-                  ${settings.tier2UpgradeFee} Fee
+                  {t('feeBadge', { fee: settings.tier2UpgradeFee })}
                 </span>
               </div>
               <p className="text-[11px] text-[#475569]">
-                <strong>Requires:</strong> Facial Verification
+                <strong>{t('requiresPrefix')}</strong> {t('facialVerification')}
               </p>
               <div className="mt-2 text-[11px] text-[#64748B] space-y-0.5">
-                <p>Daily Limit: <strong className="text-[#0A2540] tabular-nums">${settings.tier2DailyLimit.toLocaleString()}</strong></p>
-                <p>Monthly Limit: <strong className="text-[#0A2540] tabular-nums">${settings.tier2MonthlyLimit.toLocaleString()}</strong></p>
+                <p>
+                  {t('dailyLimitColonLabel')}{' '}
+                  <strong dir="ltr" className="text-[#0A2540] tabular-nums">
+                    ${settings.tier2DailyLimit.toLocaleString('en-US')}
+                  </strong>
+                </p>
+                <p>
+                  {t('monthlyLimitColonLabel')}{' '}
+                  <strong dir="ltr" className="text-[#0A2540] tabular-nums">
+                    ${settings.tier2MonthlyLimit.toLocaleString('en-US')}
+                  </strong>
+                </p>
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => setSelectedTargetTier('Tier 3')}
-              className={`p-3.5 rounded-lg border text-left transition-colors cursor-pointer ${
+              className={`p-3.5 rounded-lg border text-start transition-colors cursor-pointer ${
                 selectedTargetTier === 'Tier 3'
                   ? 'bg-[#F8FAFC] border-[#0A2540] ring-1 ring-[#0A2540]'
                   : 'bg-white border-[#CBD5E1] hover:border-[#94A3B8]'
               }`}
             >
               <div className="flex items-center justify-between mb-1.5 gap-1">
-                <span className="text-xs font-bold text-[#0A2540]">Tier 3: Private</span>
+                <span className="text-xs font-bold text-[#0A2540]">{t('tier3PrivateLabel')}</span>
                 <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                  ${settings.tier3UpgradeFee} Fee
+                  {t('feeBadge', { fee: settings.tier3UpgradeFee })}
                 </span>
               </div>
               <p className="text-[11px] text-[#475569]">
-                <strong>Requires:</strong> Government-Issued ID
+                <strong>{t('requiresPrefix')}</strong> {t('governmentIssuedId')}
               </p>
               <div className="mt-2 text-[11px] text-[#64748B] space-y-0.5">
-                <p>Daily Limit: <strong className="text-[#0A2540] tabular-nums">${settings.tier3DailyLimit.toLocaleString()}</strong></p>
-                <p>Monthly Limit: <strong className="text-[#0A2540] tabular-nums">${settings.tier3MonthlyLimit.toLocaleString()}</strong></p>
+                <p>
+                  {t('dailyLimitColonLabel')}{' '}
+                  <strong dir="ltr" className="text-[#0A2540] tabular-nums">
+                    ${settings.tier3DailyLimit.toLocaleString('en-US')}
+                  </strong>
+                </p>
+                <p>
+                  {t('monthlyLimitColonLabel')}{' '}
+                  <strong dir="ltr" className="text-[#0A2540] tabular-nums">
+                    ${settings.tier3MonthlyLimit.toLocaleString('en-US')}
+                  </strong>
+                </p>
               </div>
             </button>
           </div>
@@ -237,10 +259,8 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
               <div className="w-12 h-12 rounded-full bg-[#ECFDF5] text-[#047857] mx-auto flex items-center justify-center border border-[#A7F3D0]">
                 <CheckCircle2 className="w-7 h-7" />
               </div>
-              <h5 className="text-base font-bold text-[#0A2540]">Verification Submitted</h5>
-              <p className="text-xs text-[#475569]">
-                Your request has been submitted for compliance review with status: <strong>Pending Review</strong>.
-              </p>
+              <h5 className="text-base font-bold text-[#0A2540]">{t('verificationSubmitted')}</h5>
+              <p className="text-xs text-[#475569]">{t('verificationPendingReviewDesc')}</p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -255,10 +275,10 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
                 <div className="p-4 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#0A2540]">
                     <UserCheck className="w-4 h-4 text-[#0052CC]" />
-                    <span>Facial Photograph Capture / Upload</span>
+                    <span>{t('facialPhotoCaptureTitle')}</span>
                   </div>
                   <p className="text-xs text-[#475569] leading-relaxed">
-                    Please upload or capture a clear photograph of your face looking directly into the camera.
+                    {t('facialPhotoCaptureDesc')}
                   </p>
 
                   {useCamera ? (
@@ -272,29 +292,30 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
                           onClick={captureWebcamSnapshot}
                           className="flex-1 py-2 bg-[#047857] hover:bg-[#065F46] text-white rounded-md text-xs font-semibold cursor-pointer"
                         >
-                          Snap Photo
+                          {t('snapPhoto')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setUseCamera(false)}
                           className="px-3 py-2 bg-[#E2E8F0] hover:bg-[#CBD5E1] text-[#1E293B] rounded-md text-xs font-semibold cursor-pointer"
                         >
-                          Cancel
+                          {t('cancel')}
                         </button>
                       </div>
                     </div>
                   ) : uploadingMedia ? (
                     <div className="p-6 text-center text-[#0052CC] flex flex-col items-center gap-2 bg-white rounded-lg border border-[#CBD5E1]">
                       <Loader2 className="w-5 h-5 animate-spin" />
-                      <span className="text-xs font-medium">Uploading verification image...</span>
+                      <span className="text-xs font-medium">{t('uploadingVerificationImg')}</span>
                     </div>
                   ) : mediaData ? (
                     <div className="relative p-2 bg-white rounded-lg border border-[#CBD5E1]">
-                      <img src={mediaData} alt="Facial preview" className="max-h-40 mx-auto rounded object-cover" />
+                      <img src={mediaData} alt={t('facialVerification')} className="max-h-40 mx-auto rounded object-cover" />
                       <button
                         type="button"
                         onClick={() => setMediaData('')}
-                        className="absolute top-3 right-3 p-1 rounded-full bg-rose-100 text-rose-700 hover:bg-rose-200 cursor-pointer"
+                        className="absolute top-3 end-3 p-1 rounded-full bg-rose-100 text-rose-700 hover:bg-rose-200 cursor-pointer"
+                        aria-label={t('close')}
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -307,13 +328,13 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
                         className="p-4 rounded-lg border border-dashed border-[#CBD5E1] hover:border-[#0052CC] bg-white flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <Camera className="w-5 h-5 text-[#0052CC]" />
-                        <span className="text-xs font-semibold text-[#0A2540]">Use Webcam</span>
-                        <span className="text-[11px] text-[#64748B]">Live snap</span>
+                        <span className="text-xs font-semibold text-[#0A2540]">{t('useWebcam')}</span>
+                        <span className="text-[11px] text-[#64748B]">{t('liveSnap')}</span>
                       </button>
 
                       <label className="cursor-pointer p-4 rounded-lg border border-dashed border-[#CBD5E1] hover:border-[#0052CC] bg-white flex flex-col items-center justify-center gap-1.5 transition-colors">
                         <Upload className="w-5 h-5 text-[#0052CC]" />
-                        <span className="text-xs font-semibold text-[#0A2540]">Upload Photo</span>
+                        <span className="text-xs font-semibold text-[#0A2540]">{t('uploadPhoto')}</span>
                         <span className="text-[11px] text-[#64748B]">PNG / JPG</span>
                         <input
                           type="file"
@@ -329,34 +350,35 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
                 <div className="p-4 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#0A2540]">
                     <FileText className="w-4 h-4 text-[#0052CC]" />
-                    <span>Government-Issued Identification Document</span>
+                    <span>{t('govIdTitle')}</span>
                   </div>
                   <p className="text-xs text-[#475569] leading-relaxed">
-                    Upload an accepted government-issued ID (Passport, National Identity Card, or Driver&apos;s License) to unlock Tier 3 Private Client limits.
+                    {t('govIdDesc')}
                   </p>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">
-                        Document Type *
+                        {t('documentTypeLabel')}
                       </label>
                       <select
                         value={documentType}
                         onChange={(e) => setDocumentType(e.target.value)}
                         className="w-full bg-white border border-[#CBD5E1] rounded-lg px-2.5 py-1.5 text-xs text-[#1E293B]"
                       >
-                        <option value="Passport">International Passport</option>
-                        <option value="National ID">National Identity Card</option>
-                        <option value="Driver's License">Driver&apos;s License</option>
+                        <option value="Passport">{t('docPassport')}</option>
+                        <option value="National ID">{t('docNationalId')}</option>
+                        <option value="Driver's License">{t('docDriversLicense')}</option>
                       </select>
                     </div>
 
                     <div>
                       <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">
-                        Document / ID Number
+                        {t('documentNumberLabel')}
                       </label>
                       <input
                         type="text"
+                        dir="ltr"
                         value={documentNumber}
                         onChange={(e) => setDocumentNumber(e.target.value)}
                         placeholder="e.g. A9281034"
@@ -368,15 +390,16 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
                   {uploadingMedia ? (
                     <div className="p-6 text-center text-[#0052CC] flex flex-col items-center gap-2 bg-white rounded-lg border border-[#CBD5E1]">
                       <Loader2 className="w-5 h-5 animate-spin" />
-                      <span className="text-xs font-medium">Uploading verification document...</span>
+                      <span className="text-xs font-medium">{t('uploadingVerificationDoc')}</span>
                     </div>
                   ) : mediaData ? (
                     <div className="relative p-2 bg-white rounded-lg border border-[#CBD5E1]">
-                      <img src={mediaData} alt="ID Document" className="max-h-40 mx-auto rounded object-contain" />
+                      <img src={mediaData} alt={t('governmentIssuedId')} className="max-h-40 mx-auto rounded object-contain" />
                       <button
                         type="button"
                         onClick={() => setMediaData('')}
-                        className="absolute top-3 right-3 p-1 rounded-full bg-rose-100 text-rose-700 hover:bg-rose-200 cursor-pointer"
+                        className="absolute top-3 end-3 p-1 rounded-full bg-rose-100 text-rose-700 hover:bg-rose-200 cursor-pointer"
+                        aria-label={t('close')}
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -384,8 +407,8 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
                   ) : (
                     <label className="cursor-pointer block border-2 border-dashed border-[#CBD5E1] rounded-lg p-4 text-center bg-white hover:border-[#0052CC] transition-colors">
                       <Upload className="w-5 h-5 text-[#0052CC] mx-auto mb-1" />
-                      <span className="text-xs text-[#0A2540] font-semibold">Click to upload document photo or scan</span>
-                      <p className="text-[11px] text-[#64748B]">High resolution image under 5MB</p>
+                      <span className="text-xs text-[#0A2540] font-semibold">{t('clickUploadDocScan')}</span>
+                      <p className="text-[11px] text-[#64748B]">{t('highResLimit')}</p>
                       <input
                         type="file"
                         accept="image/*"
@@ -399,20 +422,22 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
 
               <div>
                 <label className="block text-[11px] font-semibold text-[#1E293B] mb-1">
-                  Compliance Notes (Optional)
+                  {t('complianceNotesOptional')}
                 </label>
                 <input
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Optional verification notes..."
+                  placeholder={t('optionalVerificationNotes')}
                   className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3 py-2 text-xs text-[#1E293B]"
                 />
               </div>
 
               <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between text-xs">
-                <span className="text-[#475569]">Configured Upgrade Processing Fee:</span>
-                <span className="font-bold text-[#0A2540] tabular-nums">${currentFee.toLocaleString()} USD</span>
+                <span className="text-[#475569]">{t('configuredUpgradeFee')}</span>
+                <span dir="ltr" className="font-bold text-[#0A2540] tabular-nums">
+                  ${currentFee.toLocaleString('en-US')} {t('usdUnit')}
+                </span>
               </div>
 
               <button
@@ -420,8 +445,12 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
                 disabled={loading || uploadingMedia || !mediaData}
                 className="w-full py-3 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
               >
-                <span>{loading ? 'Submitting to Compliance Queue...' : `Submit for ${selectedTargetTier} Review`}</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>
+                  {loading
+                    ? t('submittingComplianceQueue')
+                    : t('submitForTierReview', { tier: selectedTargetTier })}
+                </span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
               </button>
             </form>
           )}

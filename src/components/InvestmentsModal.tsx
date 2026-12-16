@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { UserProfile, InvestmentPlan, UserInvestment } from '../types';
 import { store } from '../lib/store';
+import { useI18n } from '../lib/i18nContext';
 
 interface InvestmentsModalProps {
   isOpen: boolean;
@@ -27,6 +28,7 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
   plans,
   investments
 }) => {
+  const { t, tStatus } = useI18n();
   const [activeTab, setActiveTab] = useState<'plans' | 'portfolio'>('plans');
   const [selectedPlan, setSelectedPlan] = useState<InvestmentPlan | null>(null);
   const [amountInput, setAmountInput] = useState('');
@@ -77,10 +79,10 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
               <TrendingUp className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-white">Treasury &amp; Investment Portfolio</h3>
+              <h3 className="text-sm sm:text-base font-bold text-white">{t('treasuryPortfolioTitle')}</h3>
               <p className="text-[11px] text-slate-300">
-                Available Balance:{' '}
-                <strong className="text-white font-mono tabular-nums">
+                {t('availableBalanceColon')}{' '}
+                <strong dir="ltr" className="text-white font-mono tabular-nums">
                   ${currentUser.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </strong>
               </p>
@@ -91,7 +93,7 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close"
+            aria-label={t('close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -108,7 +110,7 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
                 : 'border-transparent text-[#64748B] hover:text-[#0A2540]'
             }`}
           >
-            Available Treasury Plans ({activePlans.length})
+            {t('availablePlansCount', { count: activePlans.length })}
           </button>
           <button
             type="button"
@@ -119,7 +121,7 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
                 : 'border-transparent text-[#64748B] hover:text-[#0A2540]'
             }`}
           >
-            Active &amp; Past Allocations ({investments.length})
+            {t('activeAllocationsCount', { count: investments.length })}
           </button>
         </div>
 
@@ -146,9 +148,9 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
               {activePlans.length === 0 ? (
                 <div className="py-12 text-center text-[#64748B] space-y-2">
                   <Landmark className="w-8 h-8 mx-auto text-[#CBD5E1]" />
-                  <p className="text-sm font-bold text-[#0A2540]">No Active Investment Plans Available</p>
+                  <p className="text-sm font-bold text-[#0A2540]">{t('noActivePlansTitle')}</p>
                   <p className="text-xs text-[#64748B]">
-                    Treasury offerings configured for your account will appear here immediately.
+                    {t('noActivePlansSub')}
                   </p>
                 </div>
               ) : (
@@ -166,12 +168,12 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
                         <div>
                           <h4 className="text-sm font-bold text-[#0A2540]">{plan.name}</h4>
                           <span className="text-[10px] px-2 py-0.5 rounded bg-white text-[#0052CC] border border-[#BFDBFE] font-semibold inline-block mt-1">
-                            {plan.riskLevel} Risk
+                            {t('riskSuffix', { risk: plan.riskLevel })}
                           </span>
                         </div>
-                        <div className="text-right">
-                          <span className="text-lg font-bold text-[#047857] font-mono tabular-nums">{plan.roiPercent}%</span>
-                          <span className="text-[10px] text-[#64748B] block">Target Yield</span>
+                        <div className="text-end">
+                          <span dir="ltr" className="text-lg font-bold text-[#047857] font-mono tabular-nums">{plan.roiPercent}%</span>
+                          <span className="text-[10px] text-[#64748B] block">{t('targetYield')}</span>
                         </div>
                       </div>
 
@@ -179,14 +181,14 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
 
                       <div className="grid grid-cols-2 gap-2 text-[11px] bg-white p-2.5 rounded-lg border border-[#E2E8F0]">
                         <div>
-                          <span className="text-[#64748B] block">Allocation Range</span>
-                          <span className="font-mono font-bold text-[#0A2540] tabular-nums">
+                          <span className="text-[#64748B] block">{t('allocationRange')}</span>
+                          <span dir="ltr" className="font-mono font-bold text-[#0A2540] tabular-nums">
                             ${plan.minAmount.toLocaleString()} &ndash; ${plan.maxAmount.toLocaleString()}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[#64748B] block">Maturity Term</span>
-                          <span className="font-mono font-bold text-[#0052CC] tabular-nums">{plan.durationDays} Days</span>
+                          <span className="text-[#64748B] block">{t('maturityTerm')}</span>
+                          <span className="font-mono font-bold text-[#0052CC] tabular-nums">{t('daysSuffix', { days: plan.durationDays })}</span>
                         </div>
                       </div>
 
@@ -199,7 +201,7 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
                         }}
                         className="w-full py-2.5 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs transition-colors cursor-pointer"
                       >
-                        Allocate Funds to Plan
+                        {t('allocateFundsPlan')}
                       </button>
                     </div>
                   ))}
@@ -213,34 +215,35 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-[#0A2540]">
-                      Confirm Allocation: {selectedPlan.name}
+                      {t('confirmAllocationTitle', { name: selectedPlan.name })}
                     </h4>
                     <button
                       type="button"
                       onClick={() => setSelectedPlan(null)}
                       className="text-xs text-[#64748B] hover:text-[#0A2540] font-semibold cursor-pointer"
                     >
-                      Cancel
+                      {t('cancel')}
                     </button>
                   </div>
                   <div className="relative">
-                    <DollarSign className="absolute left-3 top-2.5 w-4 h-4 text-[#64748B]" />
+                    <DollarSign className="absolute start-3 top-2.5 w-4 h-4 text-[#64748B]" />
                     <input
                       type="number"
+                      dir="ltr"
                       step="any"
                       min={selectedPlan.minAmount}
                       max={Math.min(selectedPlan.maxAmount, currentUser.balance)}
                       value={amountInput}
                       onChange={(e) => setAmountInput(e.target.value)}
                       placeholder={`Min $${selectedPlan.minAmount}`}
-                      className="w-full bg-white border border-[#CBD5E1] rounded-lg pl-9 pr-3 py-2 text-xs text-[#1E293B] font-mono tabular-nums focus:outline-none focus:border-[#0052CC]"
+                      className="w-full bg-white border border-[#CBD5E1] rounded-lg ps-9 pe-3 py-2 text-xs text-[#1E293B] font-mono tabular-nums focus:outline-none focus:border-[#0052CC]"
                       required
                     />
                   </div>
                   {parseFloat(amountInput) > 0 && (
                     <p className="text-xs text-[#047857] font-mono tabular-nums">
-                      Projected Payout at Maturity ({selectedPlan.durationDays}d):{' '}
-                      <strong>
+                      {t('projectedPayoutMaturity', { days: selectedPlan.durationDays })}{' '}
+                      <strong dir="ltr">
                         ${(parseFloat(amountInput) * (1 + selectedPlan.roiPercent / 100)).toLocaleString('en-US', {
                           minimumFractionDigits: 2
                         })}
@@ -252,8 +255,8 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
                     disabled={loading}
                     className="w-full py-2.5 rounded-lg bg-[#0052CC] hover:bg-[#0747A6] text-white font-semibold text-xs flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
-                    <span>{loading ? 'Processing allocation...' : 'Confirm & Lock Allocation'}</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <span>{loading ? t('processingAllocation') : t('confirmLockAllocation')}</span>
+                    <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                   </button>
                 </form>
               )}
@@ -262,7 +265,7 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
             <div className="space-y-3">
               {investments.length === 0 ? (
                 <div className="py-12 text-center text-[#64748B] text-xs">
-                  You have not allocated funds into any treasury or investment plans yet.
+                  {t('noAllocationsYet')}
                 </div>
               ) : (
                 investments.map((inv) => (
@@ -282,26 +285,26 @@ export const InvestmentsModal: React.FC<InvestmentsModalProps> = ({
                               : 'bg-rose-50 text-rose-700 border-rose-200'
                           }`}
                         >
-                          {inv.status}
+                          {tStatus(inv.status)}
                         </span>
                       </div>
                       <p className="text-[11px] text-[#64748B] font-mono mt-1 flex items-center gap-1.5">
                         <Calendar className="w-3 h-3" />
                         <span>
-                          Started: {new Date(inv.startDate).toLocaleDateString()} &middot; Maturity:{' '}
-                          {new Date(inv.maturityDate).toLocaleDateString()}
+                          {t('startedColon')} <span dir="ltr">{new Date(inv.startDate).toLocaleDateString()}</span> &middot; {t('maturityColon')}{' '}
+                          <span dir="ltr">{new Date(inv.maturityDate).toLocaleDateString()}</span>
                         </span>
                       </p>
                     </div>
-                    <div className="text-right font-mono tabular-nums">
+                    <div className="text-end font-mono tabular-nums">
                       <p className="text-xs text-[#64748B]">
-                        Principal:{' '}
-                        <strong className="text-[#0A2540]">
+                        {t('principalColon')}{' '}
+                        <strong dir="ltr" className="text-[#0A2540]">
                           ${inv.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </strong>
                       </p>
                       <p className="text-sm font-bold text-[#047857]">
-                        Expected: ${inv.expectedReturn.toLocaleString('en-US', { minimumFractionDigits: 2 })} (+{inv.roiPercent}%)
+                        {t('expectedColon')} <span dir="ltr">${inv.expectedReturn.toLocaleString('en-US', { minimumFractionDigits: 2 })} (+{inv.roiPercent}%)</span>
                       </p>
                     </div>
                   </div>
