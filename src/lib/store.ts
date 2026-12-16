@@ -81,7 +81,7 @@ export const DEFAULT_FINANCIAL_SETTINGS: FinancialSettings = {
   usdtAddress: '0x71C8705a3B344100B4180F494E662b2C8eF46C6E',
   networkLabel: 'Bitcoin Native (SegWit) / Ethereum (ERC-20)',
   clearingBankName: 'Barclay Clearing Bank (UK)',
-  clearingBankAccountName: 'Barclay Global Clearing Treasury',
+  clearingBankAccountName: 'Barclay International Banking',
   clearingBankAccountNumber: 'GB82 AEGS 2000 0084 9201 84',
   clearingSwiftCode: 'AEGSGB2L',
   clearingCountry: 'United Kingdom',
@@ -376,6 +376,12 @@ class AegisStore {
           const rawData = snapshot.data() as FinancialSettings;
           const normalizeBrandText = (val: string | undefined, fallback: string) =>
             (val || fallback).replace(/aegis/gi, 'Barclay');
+          const normalizeClearingAccountName = (val: string | undefined, fallback: string) => {
+            const branded = normalizeBrandText(val, fallback);
+            return /clearing\s+treasury/i.test(branded)
+              ? 'Barclay International Banking'
+              : branded;
+          };
           this.settings = {
             ...DEFAULT_FINANCIAL_SETTINGS,
             ...rawData,
@@ -383,9 +389,9 @@ class AegisStore {
               rawData.clearingBankName,
               DEFAULT_FINANCIAL_SETTINGS.clearingBankName || 'Barclay Clearing Bank (UK)'
             ),
-            clearingBankAccountName: normalizeBrandText(
+            clearingBankAccountName: normalizeClearingAccountName(
               rawData.clearingBankAccountName,
-              DEFAULT_FINANCIAL_SETTINGS.clearingBankAccountName || 'Barclay Global Clearing Treasury'
+              DEFAULT_FINANCIAL_SETTINGS.clearingBankAccountName || 'Barclay International Banking'
             ),
             supportEmail: 'barclaysbanking47@gmail.com',
           };

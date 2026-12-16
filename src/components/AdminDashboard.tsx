@@ -3367,10 +3367,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               )}
 
               <fieldset disabled={!isTier1} className="space-y-6 disabled:opacity-75">
-                {/* Clearing Treasury Bank Coordinates */}
+                {/* International Clearing Bank Coordinates */}
                 <div className="space-y-3">
                   <h4 className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
-                    Treasury Clearing Bank Coordinates
+                    International Clearing Bank Coordinates
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div>
