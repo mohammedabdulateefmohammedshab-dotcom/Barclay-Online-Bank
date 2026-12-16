@@ -79,11 +79,11 @@ export const Header: React.FC<HeaderProps> = ({
           type="button"
           onClick={() => handleNavClick('home')}
           className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50 rounded-md"
-          title="Aegis Online Bank"
+          title="Barclay Online Bank"
         >
           <BrandLogo variant="emblem" size="xs" theme="dark" />
           <span className="text-base sm:text-lg font-bold tracking-tight uppercase text-white">
-            AEGISBANK
+            BARCLAY BANK
           </span>
         </button>
 

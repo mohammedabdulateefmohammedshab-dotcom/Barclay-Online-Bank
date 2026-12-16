@@ -20,13 +20,13 @@ export const BankingFooter: React.FC<BankingFooterProps> = ({
 
   const supportEmail = 'barclaysbanking47@gmail.com';
   const swiftCode = settings?.clearingSwiftCode || 'AEGSGB2L';
-  const clearingBank = settings?.clearingBankName || 'Aegis Clearing Bank (UK)';
+  const clearingBank = settings?.clearingBankName || 'Barclay Clearing Bank (UK)';
 
   const legalContent: Record<Exclude<LegalTopic, null>, { title: string; body: string[] }> = {
     privacy: {
       title: 'Client Privacy & Data Protection Notice',
       body: [
-        'Aegis Online Bank processes client identification, account balances, and international settlement records solely to operate retail and corporate banking services and satisfy compliance obligations.',
+        'Barclay Online Bank processes client identification, account balances, and international settlement records solely to operate retail and corporate banking services and satisfy compliance obligations.',
         'Personal details, card token summaries, and electronic transfer advices are protected under strict access controls and never sold or disclosed to unaffiliated marketing third parties.',
         `For privacy or data access requests, write to our client support desk at ${supportEmail}.`
       ]
@@ -35,14 +35,14 @@ export const BankingFooter: React.FC<BankingFooterProps> = ({
       title: 'Online Security & Session Protection',
       body: [
         'All online banking sessions are protected by 256-bit transport encryption, role-based access enforcement, and 4-digit transaction authorization PIN confirmation for outbound wires and card adjustments.',
-        'Never share your login password, transaction PIN, or one-time clearance codes with anyone. Aegis representatives will never ask for your full password by email or telephone.',
+        'Never share your login password, transaction PIN, or one-time clearance codes with anyone. Barclay representatives will never ask for your full password by email or telephone.',
         `Report suspicious activity immediately to ${supportEmail}.`
       ]
     },
     terms: {
       title: 'Account Terms & Deposit Safeguards',
       body: [
-        'Premier Checking / Current Accounts, digital debit cards, and cross-border wire settlements are governed by Aegis Online Bank account terms, tiered KYC verification limits, and international anti-money-laundering standards.',
+        'Premier Checking / Current Accounts, digital debit cards, and cross-border wire settlements are governed by Barclay Online Bank account terms, tiered KYC verification limits, and international anti-money-laundering standards.',
         'Client account balances and transaction ledgers are segregated per individual 10-digit account identifier with real-time electronic audit trails and printable transaction advices.'
       ]
     }
@@ -59,7 +59,7 @@ export const BankingFooter: React.FC<BankingFooterProps> = ({
                 <BrandLogo variant="emblem" size="sm" theme="dark" />
                 <div>
                   <span className="text-sm font-bold tracking-wide uppercase text-white block">
-                    Aegis Online Bank
+                    Barclay Online Bank
                   </span>
                   <span className="text-[11px] text-slate-300">
                     Corporate Retail &amp; Private Banking
@@ -149,7 +149,7 @@ export const BankingFooter: React.FC<BankingFooterProps> = ({
                       onClick={onOpenAbout}
                       className="hover:text-white hover:underline cursor-pointer text-left"
                     >
-                      About Aegis Online Bank
+                      About Barclay Online Bank
                     </button>
                   </li>
                 )}
@@ -162,12 +162,12 @@ export const BankingFooter: React.FC<BankingFooterProps> = ({
             <div className="flex items-start gap-2.5 text-[11px] text-slate-300 leading-relaxed">
               <ShieldCheck className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" />
               <p>
-                Regulatory &amp; Deposit Protection Notice: Client funds held with Aegis Online Bank are maintained in segregated account ledgers protected by 256-bit TLS encryption, mandatory multi-tier identity verification, and continuous transaction monitoring. International transfers are subject to SWIFT clearing verification and applicable jurisdictional compliance checks.
+                Regulatory &amp; Deposit Protection Notice: Client funds held with Barclay Online Bank are maintained in segregated account ledgers protected by 256-bit TLS encryption, mandatory multi-tier identity verification, and continuous transaction monitoring. International transfers are subject to SWIFT clearing verification and applicable jurisdictional compliance checks.
               </p>
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-400">
-              <p>Aegis Online Bank &copy; 2026. All rights reserved.</p>
+              <p>Barclay Online Bank &copy; 2026. All rights reserved.</p>
               <div className="flex items-center gap-3">
                 <span className="inline-flex items-center gap-1 text-slate-300">
                   <Lock className="w-3 h-3 text-emerald-400" />

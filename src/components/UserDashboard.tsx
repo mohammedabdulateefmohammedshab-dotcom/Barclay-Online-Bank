@@ -128,7 +128,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
 
   const isCardIssued = !!currentUser.card;
   const swiftCode = settings.clearingSwiftCode || 'AEGSGB2L';
-  const clearingBank = settings.clearingBankName || 'Aegis Clearing Bank (UK)';
+  const clearingBank = settings.clearingBankName || 'Barclay Clearing Bank (UK)';
 
   const card: CardDetails = currentUser.card || {
     id: `card_pending_${currentUser.uid}`,
@@ -136,11 +136,11 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
     cardHolder: `${currentUser.fullName} ${currentUser.surname}`.toUpperCase(),
     expiryDate: '12/30',
     cvv: '•••',
-    cardType: 'Aegis Platinum Digital Debit',
-    brand: 'aegis',
+    cardType: 'Barclay Platinum Digital Debit',
+    brand: 'barclay',
     status: 'inactive',
     activationCode: currentUser.pin || '1234',
-    issuerName: 'Aegis Card Services',
+    issuerName: 'Barclay Card Services',
     dailyLimit: 2500,
     monthlyLimit: 25000,
     issuedAt: currentUser.createdAt,
@@ -438,8 +438,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                   <span>{showBalance ? 'Hide Balance' : 'Show Balance'}</span>
                 </button>
               </div>
-              <div className="flex items-baseline gap-2.5 flex-wrap">
-                <span className="text-3xl sm:text-4xl font-bold text-[#0A2540] tabular-nums tracking-tight">
+              <div className="flex items-baseline gap-2.5 flex-wrap min-w-0">
+                <span className="text-2xl sm:text-4xl font-bold text-[#0A2540] tabular-nums tracking-tight break-all max-w-full">
                   {showBalance
                     ? `$${currentUser.balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                     : '••••••••'}
@@ -651,7 +651,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               <div className="flex items-start justify-between relative z-10">
                 <div>
                   <span className="text-xs font-bold tracking-wider uppercase text-white block leading-none">
-                    Aegis Bank
+                    Barclay Bank
                   </span>
                   <span className="text-[9px] text-slate-300 tracking-wide uppercase mt-1 block">
                     Private &amp; Corporate

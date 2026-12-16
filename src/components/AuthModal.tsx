@@ -302,7 +302,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </span>
 
             <h3 className="text-2xl font-bold text-[#0A2540] mt-3">
-              Welcome to Aegis Online Bank
+              Welcome to Barclay Online Bank
             </h3>
 
             <p className="text-sm text-[#475569] mt-2 leading-relaxed">

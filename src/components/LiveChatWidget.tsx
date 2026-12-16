@@ -86,7 +86,7 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          aria-label="Open Aegis Client Support Chat"
+          aria-label="Open Barclay Client Support Chat"
           className="relative w-12 h-12 sm:w-13 sm:h-13 rounded-full bg-[#0A2540] hover:bg-[#13385D] text-white shadow-lg border border-[#1E4976] flex items-center justify-center transition-colors cursor-pointer"
         >
           <MessageSquare className="w-5 h-5 text-white" />
@@ -108,7 +108,7 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
                 <Headphones className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-white">Aegis Client Support</h4>
+                <h4 className="text-xs font-bold text-white">Barclay Client Support</h4>
                 <p className="text-[11px] text-slate-300">24/7 Banking &amp; Operations Desk</p>
               </div>
             </div>
@@ -147,7 +147,7 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
                 <div>
                   <p className="font-bold text-[#0A2540] text-xs">How can we assist you today?</p>
                   <p className="text-[11px] text-[#64748B] mt-1 max-w-[240px] mx-auto leading-relaxed">
-                    Send a message below to connect directly with an Aegis Online Bank specialist.
+                    Send a message below to connect directly with a Barclay Online Bank specialist.
                   </p>
                 </div>
               </div>

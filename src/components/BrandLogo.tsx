@@ -41,15 +41,15 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={`aegisNavy_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#123D6B" />
+        <linearGradient id={`barclayNavy_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#0F4C97" />
           <stop offset="55%" stopColor="#0A2540" />
           <stop offset="100%" stopColor="#061729" />
         </linearGradient>
 
-        <linearGradient id={`aegisHighlight_${uid}`} x1="0%" y1="0%" x2="100%" y2="40%">
-          <stop offset="0%" stopColor="#1D4ED8" />
-          <stop offset="100%" stopColor="#0A2540" />
+        <linearGradient id={`barclayBlue_${uid}`} x1="0%" y1="0%" x2="100%" y2="60%">
+          <stop offset="0%" stopColor="#1D6FE8" />
+          <stop offset="100%" stopColor="#0A3A7A" />
         </linearGradient>
 
         <linearGradient id={`swooshSilver_${uid}`} x1="0%" y1="100%" x2="100%" y2="0%">
@@ -70,53 +70,41 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         </linearGradient>
       </defs>
 
+      {/* Rounded Institutional Crest Base */}
+      <rect x="16" y="10" width="128" height="130" rx="28" fill={`url(#barclayNavy_${uid})`} stroke="#1E4B85" strokeWidth="2.5" />
+
+      {/* Bold Architectural "B" Monogram */}
       <path
-        d="M 80 10 L 138 38 C 138 92, 110 128, 80 148 C 50 128, 22 92, 22 38 Z"
-        fill={`url(#aegisNavy_${uid})`}
+        d="M 42 26 H 88 C 110 26, 124 37, 124 54 C 124 65, 117 73, 106 76 C 120 80, 128 90, 128 103 C 128 121, 112 132, 88 132 H 42 Z"
+        fill={`url(#barclayBlue_${uid})`}
       />
 
-      <path
-        d="M 80 18 L 130 42 C 130 88, 106 120, 80 138 C 54 120, 30 88, 30 42 Z"
-        fill={`url(#aegisHighlight_${uid})`}
-        opacity="0.92"
-      />
+      {/* Recessed Inner Vault Window */}
+      <rect x="48" y="42" width="54" height="68" rx="8" fill="#071B33" opacity="0.92" />
 
-      <path
-        d="M 80 26 L 122 47 C 122 82, 102 110, 80 126 C 58 110, 38 82, 38 47 Z"
-        fill="#0A2540"
-      />
+      {/* Neoclassical Bank Colonnade */}
+      <g transform="translate(46, 46)">
+        <polygon points="30,3 4,17 56,17" fill={`url(#templeSilver_${uid})`} stroke="#071B33" strokeWidth="1" />
+        <rect x="6" y="17" width="48" height="4.5" rx="1" fill={`url(#templeSilver_${uid})`} />
 
-      <g transform="translate(44, 46)">
-        <polygon points="36,4 4,20 68,20" fill={`url(#templeSilver_${uid})`} stroke="#0A2540" strokeWidth="1" />
-        <rect x="6" y="20" width="60" height="5" rx="1" fill={`url(#templeSilver_${uid})`} stroke="#0A2540" strokeWidth="0.8" />
+        <rect x="10" y="23" width="6" height="24" rx="1.2" fill={`url(#templeSilver_${uid})`} />
+        <rect x="21" y="23" width="6" height="24" rx="1.2" fill={`url(#templeSilver_${uid})`} />
+        <rect x="33" y="23" width="6" height="24" rx="1.2" fill={`url(#templeSilver_${uid})`} />
+        <rect x="44" y="23" width="6" height="24" rx="1.2" fill={`url(#templeSilver_${uid})`} />
 
-        <rect x="11" y="27" width="7" height="28" rx="1.5" fill={`url(#templeSilver_${uid})`} />
-        <rect x="9" y="25" width="11" height="3" rx="0.5" fill="#FFFFFF" />
-        <rect x="9" y="54" width="11" height="3" rx="0.5" fill={`url(#templeSilver_${uid})`} />
-
-        <rect x="25" y="27" width="7" height="28" rx="1.5" fill={`url(#templeSilver_${uid})`} />
-        <rect x="23" y="25" width="11" height="3" rx="0.5" fill="#FFFFFF" />
-        <rect x="23" y="54" width="11" height="3" rx="0.5" fill={`url(#templeSilver_${uid})`} />
-
-        <rect x="39" y="27" width="7" height="28" rx="1.5" fill={`url(#templeSilver_${uid})`} />
-        <rect x="37" y="25" width="11" height="3" rx="0.5" fill="#FFFFFF" />
-        <rect x="37" y="54" width="11" height="3" rx="0.5" fill={`url(#templeSilver_${uid})`} />
-
-        <rect x="53" y="27" width="7" height="28" rx="1.5" fill={`url(#templeSilver_${uid})`} />
-        <rect x="51" y="25" width="11" height="3" rx="0.5" fill="#FFFFFF" />
-        <rect x="51" y="54" width="11" height="3" rx="0.5" fill={`url(#templeSilver_${uid})`} />
-
-        <rect x="4" y="57" width="64" height="4" rx="1" fill={`url(#templeSilver_${uid})`} stroke="#0A2540" strokeWidth="0.8" />
-        <rect x="1" y="61" width="70" height="5" rx="1" fill={`url(#templeSilver_${uid})`} />
+        <rect x="4" y="49" width="52" height="3.5" rx="1" fill={`url(#templeSilver_${uid})`} />
+        <rect x="1" y="53" width="58" height="4.5" rx="1" fill={`url(#templeSilver_${uid})`} />
       </g>
 
+      {/* Chrome Silver Lower Swoosh */}
       <path
-        d="M 12 102 C 24 134, 52 148, 80 148 C 114 148, 142 122, 150 96 C 132 114, 106 124, 78 122 C 50 120, 28 108, 12 102 Z"
+        d="M 10 104 C 30 128, 66 136, 102 124 C 126 116, 142 98, 150 78 C 136 96, 114 108, 86 112 C 58 116, 30 112, 10 104 Z"
         fill={`url(#swooshSilver_${uid})`}
       />
 
+      {/* Azure Upper Wing Swoosh */}
       <path
-        d="M 50 96 C 80 88, 122 66, 142 32 C 150 20, 152 12, 152 8 C 150 14, 138 36, 118 56 C 96 76, 68 90, 50 96 Z"
+        d="M 46 102 C 80 94, 120 72, 144 34 C 149 26, 152 18, 152 14 C 146 24, 134 44, 114 64 C 92 84, 66 96, 46 102 Z"
         fill={`url(#swooshAzure_${uid})`}
       />
     </svg>
@@ -142,7 +130,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           lineHeight: 1.05
         }}
       >
-        AEGIS
+        BARCLAY
       </span>
 
       <span

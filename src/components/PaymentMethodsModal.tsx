@@ -65,7 +65,13 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
     if (saved) {
       setBankAccountName(saved.bankAccountName || `${currentUser.fullName} ${currentUser.surname}`);
       setBankAccountNumber(saved.bankAccountNumber || currentUser.accountNumber);
-      setBankName(saved.bankName && saved.bankName !== 'Aegis Online Bank' ? saved.bankName : '');
+      setBankName(
+        saved.bankName &&
+          saved.bankName !== 'Aegis Online Bank' &&
+          saved.bankName !== 'Barclay Online Bank'
+          ? saved.bankName
+          : ''
+      );
       setSwiftBicCode(saved.swiftBicCode && saved.swiftBicCode !== 'AEGSGB2L' ? saved.swiftBicCode : '');
       setBankCountry(saved.bankCountry || currentUser.country);
       setPreferredMethod(saved.preferredMethod || 'Bank_Wire');

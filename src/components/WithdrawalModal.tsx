@@ -46,7 +46,14 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
       if (method === 'bank') {
         if (!beneficiaryName && saved.bankAccountName) setBeneficiaryName(saved.bankAccountName);
         if (!destination && saved.bankAccountNumber) setDestination(saved.bankAccountNumber);
-        if (!bankName && saved.bankName && saved.bankName !== 'Aegis Online Bank') setBankName(saved.bankName);
+        if (
+          !bankName &&
+          saved.bankName &&
+          saved.bankName !== 'Aegis Online Bank' &&
+          saved.bankName !== 'Barclay Online Bank'
+        ) {
+          setBankName(saved.bankName);
+        }
         if (!swiftCode && saved.swiftBicCode && saved.swiftBicCode !== 'AEGSGB2L') setSwiftCode(saved.swiftBicCode);
       } else {
         const savedWallet = saved.btcPayoutAddress || saved.usdtPayoutAddress || '';

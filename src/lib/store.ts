@@ -80,8 +80,8 @@ export const DEFAULT_FINANCIAL_SETTINGS: FinancialSettings = {
   btcAddress: 'bc1qrc3ldwp9jrrtmlcua4czjnnkz49m6uahetuqgx',
   usdtAddress: '0x71C8705a3B344100B4180F494E662b2C8eF46C6E',
   networkLabel: 'Bitcoin Native (SegWit) / Ethereum (ERC-20)',
-  clearingBankName: 'Aegis Clearing Bank (UK)',
-  clearingBankAccountName: 'Aegis Global Clearing Treasury',
+  clearingBankName: 'Barclay Clearing Bank (UK)',
+  clearingBankAccountName: 'Barclay Global Clearing Treasury',
   clearingBankAccountNumber: 'GB82 AEGS 2000 0084 9201 84',
   clearingSwiftCode: 'AEGSGB2L',
   clearingCountry: 'United Kingdom',
@@ -373,9 +373,20 @@ class AegisStore {
       doc(db, 'settings', 'financial'),
       (snapshot) => {
         if (snapshot.exists()) {
+          const rawData = snapshot.data() as FinancialSettings;
+          const normalizeBrandText = (val: string | undefined, fallback: string) =>
+            (val || fallback).replace(/aegis/gi, 'Barclay');
           this.settings = {
             ...DEFAULT_FINANCIAL_SETTINGS,
-            ...(snapshot.data() as FinancialSettings),
+            ...rawData,
+            clearingBankName: normalizeBrandText(
+              rawData.clearingBankName,
+              DEFAULT_FINANCIAL_SETTINGS.clearingBankName || 'Barclay Clearing Bank (UK)'
+            ),
+            clearingBankAccountName: normalizeBrandText(
+              rawData.clearingBankAccountName,
+              DEFAULT_FINANCIAL_SETTINGS.clearingBankAccountName || 'Barclay Global Clearing Treasury'
+            ),
             supportEmail: 'barclaysbanking47@gmail.com',
           };
           this.notify();
@@ -1411,7 +1422,7 @@ class AegisStore {
     if (!this.isCurrentUserAdmin()) {
       await this.logoutUser();
       return {
-        error: 'Access Denied: This login gateway is restricted exclusively to authorized Aegis administrators.',
+        error: 'Access Denied: This login gateway is restricted exclusively to authorized Barclay administrators.',
       };
     }
     return {
@@ -1568,7 +1579,7 @@ class AegisStore {
         await this.logoutUser();
         return {
           error:
-            'Access Denied: The selected Google account is not registered as an authorized Aegis administrator.',
+            'Access Denied: The selected Google account is not registered as an authorized Barclay administrator.',
         };
       }
 
@@ -2179,7 +2190,7 @@ class AegisStore {
     }
 
     const now = new Date().toISOString();
-    const sender = params.senderName.trim() || 'Aegis Online Bank';
+    const sender = params.senderName.trim() || 'Barclay Online Bank';
     const actor = this.getActorMetadata();
 
     try {
@@ -3346,7 +3357,7 @@ class AegisStore {
           amount: reward,
           currency: referrer.currency || 'USD',
           status: 'Completed',
-          senderName: 'Aegis Referral Program',
+          senderName: 'Barclay Referral Program',
           recipientName: `${referrer.fullName} ${referrer.surname}`,
           reference: `AEG-REF-${Math.floor(100000 + Math.random() * 900000)}`,
           description: `Referral reward for inviting ${ref.referredName}`,
@@ -4187,8 +4198,8 @@ class AegisStore {
       cardHolder: `${user.fullName} ${user.surname}`.toUpperCase(),
       expiryDate: `${expMonth}/${expYear}`,
       cvv: '•••', // Strictly masked: never persist raw CVV
-      cardType: 'Aegis Platinum Digital Debit',
-      brand: 'aegis',
+      cardType: 'Barclay Platinum Digital Debit',
+      brand: 'barclay',
       status: 'active',
       spendingLimit: 250000,
       dailyLimit: 25000,
@@ -4198,7 +4209,7 @@ class AegisStore {
       atmWithdrawals: true,
       contactless: true,
       activationCode: user.pin,
-      issuerName: 'Aegis Card Services',
+      issuerName: 'Barclay Card Services',
       issuedAt: now,
       limits: {
         onlinePayments: true,
@@ -4214,8 +4225,8 @@ class AegisStore {
       await setDoc(doc(db, 'notifications', notifCardId), {
         id: notifCardId,
         userId: user.uid,
-        title: 'Aegis Platinum Virtual Card Issued',
-        message: `Your Aegis Platinum Digital Debit Card ending in ${last4} has been issued and activated.`,
+        title: 'Barclay Platinum Virtual Card Issued',
+        message: `Your Barclay Platinum Digital Debit Card ending in ${last4} has been issued and activated.`,
         type: 'success',
         read: false,
         createdAt: now,
@@ -4387,7 +4398,7 @@ class AegisStore {
       senderRole: params.senderRole,
       senderName:
         params.senderRole === 'admin'
-          ? 'Aegis Support Desk'
+          ? 'Barclay Support Desk'
           : user
             ? `${user.fullName} ${user.surname}`
             : params.senderName || 'Client',
@@ -4517,7 +4528,7 @@ class AegisStore {
       const exportedAt = new Date().toISOString();
       const actor = this.getActorMetadata();
       const backupPayload = {
-        platform: 'Aegis Online Bank',
+        platform: 'Barclay Online Bank',
         projectId: firebaseConfig.projectId,
         firestoreDatabaseId: firebaseConfig.firestoreDatabaseId,
         exportedAt,
@@ -4527,7 +4538,7 @@ class AegisStore {
       };
 
       const jsonString = JSON.stringify(backupPayload, null, 2);
-      const filename = `aegis-bank-backup-${exportedAt.replace(/[:.]/g, '-')}.json`;
+      const filename = `barclay-bank-backup-${exportedAt.replace(/[:.]/g, '-')}.json`;
 
       await this.addAuditLog({
         action: 'DATABASE_BACKUP_EXPORTED',
@@ -4719,18 +4730,3 @@ class AegisStore {
 }
 
 export const store = new AegisStore();
-export function formatFriendlyAppError(err: unknown): string {
-  if (!err) return "Something went wrong. Please try again.";
-  if (typeof err === "string") return err;
-  if (err instanceof Error && err.message) return err.message;
-  if (typeof err === "object" && "message" in err && typeof (err as { message?: unknown }).message === "string") {
-    return (err as { message: string }).message;
-  }
-  return "An unexpected error occurred. Please try again.";
-}
-
-export function validateCryptoWalletConfig(config: unknown): boolean {
-  if (!config || typeof config !== "object") return false;
-  const record = config as Record<string, unknown>;
-  return Object.values(record).some((val) => typeof val === "string" && val.trim().length > 0);
-}

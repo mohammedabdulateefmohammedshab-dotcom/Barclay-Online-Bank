@@ -41,7 +41,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
   };
 
   // Sanitize sender and description text
-  const cleanSenderName = (transaction.senderName || 'Aegis Online Bank')
+  const cleanSenderName = (transaction.senderName || 'Barclay Online Bank')
     .replace(/\(Welcome Credit\)/gi, '')
     .trim();
 
@@ -62,7 +62,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
         };
       case 'Pending':
         return {
-          label: 'PENDING AEGIS REVIEW',
+          label: 'PENDING BARCLAY REVIEW',
           bg: 'bg-amber-50 border-amber-500 text-amber-950',
           badgeBg: 'bg-amber-600 text-white',
           desc: 'Transaction is currently awaiting verification and review.',
@@ -129,7 +129,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
           {/* Subtle Security Watermark */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.025] select-none">
             <span className="font-extrabold text-7xl uppercase tracking-widest text-slate-900 rotate-[-30deg]">
-              AEGIS BANK
+              BARCLAY BANK
             </span>
           </div>
 
@@ -165,7 +165,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             <div className="pt-3 border-t border-slate-200 text-xs text-slate-600 space-y-1">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                 <p className="font-bold text-slate-900">
-                  Aegis Online Bank • Electronic Transfer Advice
+                  Barclay Online Bank • Electronic Transfer Advice
                 </p>
                 <span className="text-[11px] font-mono text-slate-500">
                   Date: {formattedDate}
@@ -225,7 +225,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
                     {transaction.accountNumber || transaction.senderAccountNumber || '—'}
                   </p>
                   <p className="text-[11px] text-slate-600">
-                    Issuing Platform: <strong>Aegis Online Bank</strong>
+                    Issuing Platform: <strong>Barclay Online Bank</strong>
                   </p>
                 </div>
               </div>
@@ -247,7 +247,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
                   <div>
                     <span className="text-[10px] text-slate-500 uppercase block font-semibold">Beneficiary Bank</span>
                     <p className="font-semibold text-slate-900 text-xs">
-                      {transaction.recipientBank || 'Aegis Online Bank'}
+                      {transaction.recipientBank || 'Barclay Online Bank'}
                     </p>
                   </div>
                 </div>
@@ -354,7 +354,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
                   VERIFIED ELECTRONIC ADVICE
                 </p>
                 <p className="text-[10px] text-slate-500">
-                  Electronic receipt issued by Aegis Online Bank
+                  Electronic receipt issued by Barclay Online Bank
                 </p>
               </div>
             </div>
@@ -362,7 +362,7 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
             {/* Official Stamp / Seal */}
             <div className="border-2 border-dashed border-[#00264d] px-3.5 py-2 rounded-xl text-center select-none bg-slate-50/50 transform -rotate-1 self-start sm:self-auto">
               <span className="text-[10px] uppercase font-black text-[#00264d] tracking-widest block">
-                AEGIS ONLINE BANK
+                BARCLAY ONLINE BANK
               </span>
               <span className="text-[9px] font-mono font-bold text-slate-600 block">
                 REF: {transaction.reference}

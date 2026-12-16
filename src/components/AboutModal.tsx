@@ -18,7 +18,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
           <div className="flex items-center gap-3">
             <BrandLogo variant="horizontal" size="sm" theme="dark" showTagline={false} />
             <div>
-              <h3 className="text-sm font-bold text-white">About Aegis Online Bank</h3>
+              <h3 className="text-sm font-bold text-white">About Barclay Online Bank</h3>
               <p className="text-[11px] text-slate-300">Private &amp; Corporate Banking Services</p>
             </div>
           </div>
@@ -40,7 +40,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
               <span>Institutional Global Digital Banking</span>
             </h4>
             <p>
-              Aegis Online Bank provides digital account management for personal and corporate account holders. Manage USD settlement balances, submit verified wire and treasury deposits, download official statements, manage virtual debit cards, and initiate international SWIFT transfers from one unified portal.
+              Barclay Online Bank provides digital account management for personal and corporate account holders. Manage USD settlement balances, submit verified wire and treasury deposits, download official statements, manage virtual debit cards, and initiate international SWIFT transfers from one unified portal.
             </p>
           </div>
 
@@ -80,7 +80,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
 
           <div className="border-t border-[#E2E8F0] pt-3 text-[11px] text-[#64748B]">
             <p>
-              Aegis Online Bank &middot; Client Support: barclaysbanking47@gmail.com
+              Barclay Online Bank &middot; Client Support: barclaysbanking47@gmail.com
             </p>
           </div>
         </div>

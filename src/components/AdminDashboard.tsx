@@ -153,7 +153,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Direct deposit funds form state
   const [depositAmount, setDepositAmount] = useState('');
-  const [depositSenderName, setDepositSenderName] = useState('Aegis Clearing London');
+  const [depositSenderName, setDepositSenderName] = useState('Barclay Clearing London');
   const [depositNote, setDepositNote] = useState('');
   const [depositLoading, setDepositLoading] = useState(false);
   const [depositSuccessMsg, setDepositSuccessMsg] = useState('');
@@ -725,7 +725,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const counts: Record<string, number> = res.counts || {};
       const exportedAt = res.exportedAt || new Date().toISOString();
       const filename =
-        res.filename || `aegis-bank-backup-${exportedAt.replace(/[:.]/g, '-').slice(0, 19)}.json`;
+        res.filename || `barclay-bank-backup-${exportedAt.replace(/[:.]/g, '-').slice(0, 19)}.json`;
       const blob = new Blob([res.jsonString], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -1979,7 +1979,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           type="text"
                           value={depositSenderName}
                           onChange={(e) => setDepositSenderName(e.target.value)}
-                          placeholder="e.g. Aegis Clearing London"
+                          placeholder="e.g. Barclay Clearing London"
                           className="w-full bg-[#001020] border border-[#003866] rounded-xl px-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400"
                           required
                         />
@@ -2524,7 +2524,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             {tx.recipientName || tx.senderName}
                           </p>
                           <p className="text-[10px] text-slate-400">
-                            {tx.recipientBank || tx.recipientCountry || 'Aegis Clearing'}
+                            {tx.recipientBank || tx.recipientCountry || 'Barclay Clearing'}
                           </p>
                         </td>
                         <td className="py-3 px-3 text-slate-400 font-mono text-[11px]">

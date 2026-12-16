@@ -148,7 +148,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({
             <div className="space-y-1.5 max-w-sm">
               <h4 className="text-sm font-bold text-[#0A2540]">Authenticated Support Thread</h4>
               <p className="text-xs text-[#64748B] leading-relaxed">
-                Sign in to your Aegis Online Bank account to message our client support specialists directly with automatic identity verification.
+                Sign in to your Barclay Online Bank account to message our client support specialists directly with automatic identity verification.
               </p>
             </div>
             {onOpenAuth && (
@@ -177,7 +177,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({
                   <MessageSquare className="w-8 h-8 mx-auto text-[#CBD5E1]" />
                   <p className="text-xs font-semibold text-[#0A2540]">Start a conversation</p>
                   <p className="text-[11px] text-[#64748B] max-w-xs mx-auto">
-                    Send a message below. Your inquiry is routed securely to the Aegis Client Support desk.
+                    Send a message below. Your inquiry is routed securely to the Barclay Client Support desk.
                   </p>
                 </div>
               ) : (
@@ -186,7 +186,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({
                   return (
                     <div key={m.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
                       <span className="text-[10px] text-[#64748B] mb-1 px-1">
-                        {isUser ? displayName : m.senderName || 'Aegis Support Officer'} &middot;{' '}
+                        {isUser ? displayName : m.senderName || 'Barclay Support Officer'} &middot;{' '}
                         {new Date(m.timestamp).toLocaleString([], {
                           month: 'short',
                           day: 'numeric',
@@ -225,7 +225,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({
                 type="text"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                placeholder="Type your message to Aegis Client Support..."
+                placeholder="Type your message to Barclay Client Support..."
                 className="flex-1 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg px-3.5 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC]"
               />
               <button

@@ -60,7 +60,7 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
   let currentStep = 'Preparing your virtual debit card profile...';
   let stepNumber = 1;
   if (elapsed >= 24) {
-    currentStep = 'Finalizing your Aegis Platinum Debit Card...';
+    currentStep = 'Finalizing your Barclay Platinum Debit Card...';
     stepNumber = 4;
   } else if (elapsed >= 16) {
     currentStep = 'Configuring spending controls and cardholder limits...';
@@ -78,7 +78,7 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
           <div className="flex items-center gap-2.5">
             <BrandLogo variant="emblem" size="sm" theme="dark" />
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-              Aegis Card Services
+              Barclay Card Services
             </span>
           </div>
           {elapsed >= totalDuration && (
@@ -98,7 +98,7 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
           <div className="relative mx-auto w-64 aspect-[1.586/1] rounded-xl bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#0A2540] border border-slate-700 shadow-lg p-4 flex flex-col justify-between overflow-hidden text-left text-white">
             <div className="flex justify-between items-start z-10">
               <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-200">
-                Aegis Bank
+                Barclay Bank
               </span>
               <span className="text-[9px] font-bold tracking-widest uppercase text-slate-300">
                 PLATINUM DEBIT
@@ -166,7 +166,7 @@ export const VirtualCardGeneratorModal: React.FC<VirtualCardGeneratorModalProps>
           </div>
 
           <p className="text-[11px] text-[#64748B]">
-            Aegis Card Services &middot; Protected Account Issuance
+            Barclay Card Services &middot; Protected Account Issuance
           </p>
         </div>
       </div>

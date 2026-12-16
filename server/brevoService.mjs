@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const DEFAULT_SENDER_EMAIL = 'barclaysbanking47@gmail.com';
-export const DEFAULT_SENDER_NAME = 'Aegis Online Bank';
+export const DEFAULT_SENDER_NAME = 'Barclay Online Bank';
 const BREVO_ENDPOINT = 'https://api.brevo.com/v3/smtp/email';
 const GOOGLE_SECURETOKEN_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
@@ -541,7 +541,7 @@ function buildInstitutionalEmailHtml(options) {
   const sender = getSenderConfig();
   const footerLine =
     options.footerNote ||
-    `This automated security and banking notice was sent by Aegis Online Bank. Never share verification codes or passwords with anyone. For assistance, contact ${sender.email}.`;
+    `This automated security and banking notice was sent by Barclay Online Bank. Never share verification codes or passwords with anyone. For assistance, contact ${sender.email}.`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -551,7 +551,7 @@ function buildInstitutionalEmailHtml(options) {
     <tr>
       <td style="background-color:#0A2540;padding:20px 28px;color:#FFFFFF;">
         <div style="font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#93C5FD;">${escapeHtml(options.eyebrow)}</div>
-        <div style="font-size:20px;font-weight:700;margin-top:4px;color:#FFFFFF;">Aegis Online Bank</div>
+        <div style="font-size:20px;font-weight:700;margin-top:4px;color:#FFFFFF;">Barclay Online Bank</div>
       </td>
     </tr>
     <tr>
@@ -698,7 +698,7 @@ export async function handleSendRecoveryCode(body) {
     heading: 'Password Recovery Verification Code',
     bodyHtml: `
       <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
-        We received a request to recover access to your Aegis Online Bank account (${escapeHtml(resolvedEmail)}).
+        We received a request to recover access to your Barclay Online Bank account (${escapeHtml(resolvedEmail)}).
       </p>
       <p style="margin:0 0 12px 0;font-size:13px;color:#475569;">Enter the 6-digit security verification code below to continue:</p>
       <div style="margin:18px 0;padding:18px;background-color:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;text-align:center;">
@@ -710,11 +710,11 @@ export async function handleSendRecoveryCode(body) {
     `,
   });
 
-  const textContent = `Aegis Online Bank - Password Recovery Verification Code\n\nYour 6-digit verification code is: ${code}\n\nThis code expires in 10 minutes and can only be used once.\nIf you did not request this, contact ${getSenderConfig().email}.`;
+  const textContent = `Barclay Online Bank - Password Recovery Verification Code\n\nYour 6-digit verification code is: ${code}\n\nThis code expires in 10 minutes and can only be used once.\nIf you did not request this, contact ${getSenderConfig().email}.`;
 
   const sendResult = await sendBrevoEmail({
     toEmail: resolvedEmail,
-    subject: 'Aegis Online Bank — Password Recovery Verification Code',
+    subject: 'Barclay Online Bank — Password Recovery Verification Code',
     htmlContent,
     textContent,
   });
@@ -970,10 +970,10 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
 
       const htmlContent = buildInstitutionalEmailHtml({
         eyebrow: 'Account Confirmation',
-        heading: 'Welcome to Aegis Online Bank',
+        heading: 'Welcome to Barclay Online Bank',
         bodyHtml: `
           <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
-            Dear ${escapeHtml(fullName)}, your permanent Aegis Online Bank profile has been successfully created and registered.
+            Dear ${escapeHtml(fullName)}, your permanent Barclay Online Bank profile has been successfully created and registered.
           </p>
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
             <tr>
@@ -991,12 +991,12 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
         `,
       });
 
-      const textContent = `Welcome to Aegis Online Bank, ${fullName}.\n\nYour permanent account has been registered.\nAccount Number: ${accountNumber}\nRegistered Email: ${toEmail}\n\nKeep your password and 4-digit security PIN confidential.`;
+      const textContent = `Welcome to Barclay Online Bank, ${fullName}.\n\nYour permanent account has been registered.\nAccount Number: ${accountNumber}\nRegistered Email: ${toEmail}\n\nKeep your password and 4-digit security PIN confidential.`;
 
       const res = await sendBrevoEmail({
         toEmail,
         toName: fullName,
-        subject: `Welcome to Aegis Online Bank — Account ${accountNumber} Confirmed`,
+        subject: `Welcome to Barclay Online Bank — Account ${accountNumber} Confirmed`,
         htmlContent,
         textContent,
       });
@@ -1065,7 +1065,7 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
         heading: 'Deposit Credited to Your Account',
         bodyHtml: `
           <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
-            Dear ${escapeHtml(fullName)}, your deposit has been verified and credited to your Aegis Online Bank account.
+            Dear ${escapeHtml(fullName)}, your deposit has been verified and credited to your Barclay Online Bank account.
           </p>
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
             <tr>
@@ -1091,12 +1091,12 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
             ${balanceRow}
           </table>
           <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
-            You can view and print your official settlement advice anytime inside your Aegis Online Bank dashboard.
+            You can view and print your official settlement advice anytime inside your Barclay Online Bank dashboard.
           </p>
         `,
       });
 
-      const textContent = `Aegis Online Bank — Deposit Confirmed\n\nDear ${fullName},\nYour deposit of $${formattedAmount} ${currency} has been confirmed and credited.\nTransaction Reference: ${reference}\nDate: ${formattedDate}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
+      const textContent = `Barclay Online Bank — Deposit Confirmed\n\nDear ${fullName},\nYour deposit of $${formattedAmount} ${currency} has been confirmed and credited.\nTransaction Reference: ${reference}\nDate: ${formattedDate}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
 
       const res = await sendBrevoEmail({
         toEmail,
@@ -1192,12 +1192,12 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
             </tr>
           </table>
           <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
-            Settlement Channel: ${escapeHtml(methodLabel)}. If you believe this decision requires review, please contact Aegis Client Support at ${escapeHtml(getSenderConfig().email)}.
+            Settlement Channel: ${escapeHtml(methodLabel)}. If you believe this decision requires review, please contact Barclay Client Support at ${escapeHtml(getSenderConfig().email)}.
           </p>
         `,
       });
 
-      const textContent = `Aegis Online Bank — Deposit ${normalizedStatus}\n\nDear ${fullName},\nYour deposit of $${formattedAmount} ${currency} (Ref: ${reference}) on ${formattedDate} has been marked as ${normalizedStatus}.\nReason: ${reason}\nAccount Number: ${accountNumber}`;
+      const textContent = `Barclay Online Bank — Deposit ${normalizedStatus}\n\nDear ${fullName},\nYour deposit of $${formattedAmount} ${currency} (Ref: ${reference}) on ${formattedDate} has been marked as ${normalizedStatus}.\nReason: ${reason}\nAccount Number: ${accountNumber}`;
 
       const res = await sendBrevoEmail({
         toEmail,
@@ -1264,7 +1264,7 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
         heading: 'Withdrawal Approved & Processed',
         bodyHtml: `
           <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
-            Dear ${escapeHtml(fullName)}, your withdrawal request has been authorized and disbursed from your Aegis Online Bank account.
+            Dear ${escapeHtml(fullName)}, your withdrawal request has been authorized and disbursed from your Barclay Online Bank account.
           </p>
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
             <tr>
@@ -1293,12 +1293,12 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
             </tr>
           </table>
           <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
-            If you did not authorize this disbursement, please contact Aegis Client Support immediately at ${escapeHtml(getSenderConfig().email)}.
+            If you did not authorize this disbursement, please contact Barclay Client Support immediately at ${escapeHtml(getSenderConfig().email)}.
           </p>
         `,
       });
 
-      const textContent = `Aegis Online Bank — Withdrawal Approved\n\nDear ${fullName},\nYour withdrawal of $${formattedAmount} ${currency} to ${destination} on ${formattedDate} has been approved and processed.\nReference: ${reference}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
+      const textContent = `Barclay Online Bank — Withdrawal Approved\n\nDear ${fullName},\nYour withdrawal of $${formattedAmount} ${currency} to ${destination} on ${formattedDate} has been approved and processed.\nReference: ${reference}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
 
       const res = await sendBrevoEmail({
         toEmail,
@@ -1404,12 +1404,12 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
             ${balanceRow}
           </table>
           <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
-            Account Number: ${escapeHtml(accountNumber || 'Primary Account')}. For assistance, contact Aegis Client Support at ${escapeHtml(getSenderConfig().email)}.
+            Account Number: ${escapeHtml(accountNumber || 'Primary Account')}. For assistance, contact Barclay Client Support at ${escapeHtml(getSenderConfig().email)}.
           </p>
         `,
       });
 
-      const textContent = `Aegis Online Bank — Withdrawal ${normalizedStatus}\n\nDear ${fullName},\nYour withdrawal of $${formattedAmount} ${currency} (Ref: ${reference}) on ${formattedDate} was marked as ${normalizedStatus}.\nReason: ${reason}\nAccount Number: ${accountNumber}`;
+      const textContent = `Barclay Online Bank — Withdrawal ${normalizedStatus}\n\nDear ${fullName},\nYour withdrawal of $${formattedAmount} ${currency} (Ref: ${reference}) on ${formattedDate} was marked as ${normalizedStatus}.\nReason: ${reason}\nAccount Number: ${accountNumber}`;
 
       const res = await sendBrevoEmail({
         toEmail,
@@ -1448,17 +1448,17 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
           </div>
           <p style="margin:12px 0 0 0;font-size:12px;line-height:1.6;color:#475569;">
             Timestamp: ${escapeHtml(new Date().toUTCString())}<br/>
-            If you did not authorize this change, please contact Aegis Client Support immediately at ${escapeHtml(getSenderConfig().email)}.
+            If you did not authorize this change, please contact Barclay Client Support immediately at ${escapeHtml(getSenderConfig().email)}.
           </p>
         `,
       });
 
-      const textContent = `Aegis Online Bank — ${title}\n\nDear ${fullName},\n\n${message}\n\nTimestamp: ${new Date().toUTCString()}\nIf you did not authorize this change, contact ${getSenderConfig().email} immediately.`;
+      const textContent = `Barclay Online Bank — ${title}\n\nDear ${fullName},\n\n${message}\n\nTimestamp: ${new Date().toUTCString()}\nIf you did not authorize this change, contact ${getSenderConfig().email} immediately.`;
 
       const res = await sendBrevoEmail({
         toEmail,
         toName: fullName,
-        subject: `Aegis Security Notice: ${title}`,
+        subject: `Barclay Security Notice: ${title}`,
         htmlContent,
         textContent,
       });

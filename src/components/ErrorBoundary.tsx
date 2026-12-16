@@ -34,7 +34,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             <div className="space-y-2">
               <h1 className="text-xl font-bold text-[#0A2540]">Something went wrong</h1>
               <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
-                We couldn&apos;t load this screen right now. Please refresh the page to continue using Aegis Online Bank.
+                We couldn&apos;t load this screen right now. Please refresh the page to continue using Barclay Online Bank.
               </p>
             </div>
             <button

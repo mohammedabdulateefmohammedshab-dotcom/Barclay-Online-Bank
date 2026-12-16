@@ -79,21 +79,21 @@ export const HomePage: React.FC<HomePageProps> = ({
     skills: {
       headline: 'Responsible finance and disciplined liquidity built for long-term value.',
       paragraphs: [
-        'Aegis Online Bank operates multi-jurisdictional payment routing, real-time account synchronization, and dedicated client specialists. Our platform delivers immediate liquidity, instant 10-digit account issuance, and verifiable international wire settlements.',
+        'Barclay Online Bank operates multi-jurisdictional payment routing, real-time account synchronization, and dedicated client specialists. Our platform delivers immediate liquidity, instant 10-digit account issuance, and verifiable international wire settlements.',
         'We serve individual account holders and institutional businesses with structured accounts, Platinum Debit card controls, and multi-tier verification scaled to your growth.'
       ]
     },
     mission: {
       headline: 'Client stewardship and clarity at every stage.',
       paragraphs: [
-        'Our mission at Aegis Online Bank is to provide accessible, transparent financial infrastructure for individuals, executives, and corporate enterprises without hidden complexity.',
+        'Our mission at Barclay Online Bank is to provide accessible, transparent financial infrastructure for individuals, executives, and corporate enterprises without hidden complexity.',
         'Every transaction posts cleanly in real time with electronic advices, itemized audit trails, and responsive client support across global banking corridors.'
       ]
     },
     profile: {
       headline: 'A modern corporate banking portal engineered around security.',
       paragraphs: [
-        'Designed to simplify cross-border cash management, Aegis Online Bank unifies checking governance, SWIFT clearing, and virtual card controls under a single institutional portal.',
+        'Designed to simplify cross-border cash management, Barclay Online Bank unifies checking governance, SWIFT clearing, and virtual card controls under a single institutional portal.',
         'From Tier 1 accounts to Tier 3 high-volume global transfer limits, every client balance is safeguarded with multi-layered verification.'
       ]
     }
@@ -141,7 +141,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       <section className="relative overflow-hidden bg-[#0A2540] text-white border-b border-[#163859]">
         <img
           src={heroAdvisorImg}
-          alt="Aegis Online Bank corporate advisory"
+          alt="Barclay Online Bank corporate advisory"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover object-center opacity-25"
         />
@@ -152,7 +152,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="inline-flex items-center gap-2.5 text-slate-200">
               <BrandLogo variant="emblem" size="xs" theme="dark" />
               <span className="text-xs font-semibold tracking-[0.16em] uppercase text-slate-200">
-                Aegis Online Bank &middot; Private &amp; Corporate Banking
+                Barclay Online Bank &middot; Private &amp; Corporate Banking
               </span>
             </div>
 
@@ -239,7 +239,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
 
               <p className="text-sm text-[#475569] leading-relaxed">
-                Aegis Online Bank combines institutional cash management with straightforward digital access. Deposit funds via verified wire channels, manage card limits in real time, and issue electronic advices with transparent oversight.
+                Barclay Online Bank combines institutional cash management with straightforward digital access. Deposit funds via verified wire channels, manage card limits in real time, and issue electronic advices with transparent oversight.
               </p>
 
               <ul className="space-y-3">
@@ -267,7 +267,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   onClick={onOpenAbout}
                   className="px-5 py-2.5 rounded-md bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-xs transition-colors cursor-pointer"
                 >
-                  About Aegis Online Bank
+                  About Barclay Online Bank
                 </button>
               </div>
             </div>
@@ -275,7 +275,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* 4. WHY CHOOSE AEGIS (Interactive Institutional Tabs + Metrics) */}
+      {/* 4. WHY CHOOSE BARCLAY (Interactive Institutional Tabs + Metrics) */}
       <section className="py-14 sm:py-20 bg-white border-y border-[#E2E8F0]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -559,7 +559,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 )}
                 {newsletterStatus === 'subscribed' && (
                   <p className="text-xs text-emerald-300">
-                    Thank you. You are subscribed to Aegis Online Bank briefings.
+                    Thank you. You are subscribed to Barclay Online Bank briefings.
                   </p>
                 )}
               </div>

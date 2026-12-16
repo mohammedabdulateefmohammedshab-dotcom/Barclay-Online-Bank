@@ -189,14 +189,14 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
           <div className="px-6 pt-6 pb-5 bg-[#070b15] border-b border-white/[0.08]">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 text-[10px] font-black uppercase tracking-wider mb-3">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Aegis Online Bank • Admin Portal</span>
+              <span>Barclay Online Bank • Admin Portal</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
               {view === 'login' ? 'Administrator Login' : 'One-Time Password Setup'}
             </h1>
             <p className="text-xs text-slate-400 mt-1">
               {view === 'login'
-                ? 'Sign in with your authorized administrator credentials to access the Aegis Admin Portal.'
+                ? 'Sign in with your authorized administrator credentials to access the Barclay Admin Portal.'
                 : 'Create a one-time password for an uninitialized owner administrator email, or request a reset link.'}
             </p>
           </div>
@@ -436,7 +436,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
 
       {/* Footer Note */}
       <div className="relative z-10 text-center text-[11px] text-slate-500 font-mono">
-        Aegis Online Bank • Authorized Administrative Access
+        Barclay Online Bank • Authorized Administrative Access
       </div>
     </div>
   );

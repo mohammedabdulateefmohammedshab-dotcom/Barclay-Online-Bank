@@ -162,7 +162,7 @@ export const SwiftCodeModal: React.FC<SwiftCodeModalProps> = ({
                 </div>
                 <div className="flex justify-between text-[#64748B]">
                   <span>Verification Status:</span>
-                  <span className="text-amber-700 font-semibold">Pending Aegis Review</span>
+                  <span className="text-amber-700 font-semibold">Pending Barclay Review</span>
                 </div>
               </div>
               <p className="text-[11px] text-[#64748B]">
