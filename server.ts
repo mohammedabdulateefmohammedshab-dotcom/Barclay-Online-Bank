@@ -5,8 +5,8 @@ import {
   handleAuthenticatedEmailSend,
   handleSendRecoveryCode,
   handleVerifyRecoveryCode,
-  isBrevoConfigured,
-  verifyBrevoConfiguration,
+  isGmailSmtpConfigured,
+  verifyGmailSmtpConfiguration,
 } from './server/brevoService.mjs';
 
 async function startServer() {
@@ -16,28 +16,26 @@ async function startServer() {
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', async (req, res) => {
-    const configured = isBrevoConfigured();
-    if (!configured) {
+    try {
+      const forceRefresh = req.query?.refresh === '1';
+      const configured = isGmailSmtpConfigured();
+      const status = await verifyGmailSmtpConfiguration(forceRefresh);
       res.json({
         ok: true,
-        emailConfigured: false,
-        brevoAuthenticated: false,
-        senderAuthorized: false,
+        provider: status.provider,
+        emailConfigured: configured && status.emailConfigured,
+        gmailUserConfigured: status.gmailUserConfigured,
+        gmailAppPasswordConfigured: status.gmailAppPasswordConfigured,
+        smtpVerified: status.smtpVerified,
+        senderAuthorized: status.senderAuthorized,
+        smtpHost: status.smtpHost,
+        smtpPort: status.smtpPort,
+        activeSenderDomain: status.activeSenderDomain,
+        ...(status.error ? { error: status.error } : {}),
       });
-      return;
+    } catch {
+      res.status(500).json({ ok: false, error: 'Unable to check transactional email configuration.' });
     }
-    const forceRefresh = req.query?.refresh === '1';
-    const status = await verifyBrevoConfiguration(forceRefresh);
-    res.json({
-      ok: true,
-      emailConfigured: status.emailConfigured,
-      brevoAuthenticated: status.brevoAuthenticated,
-      senderAuthorized: status.senderAuthorized,
-      keyScope: status.keyScope,
-      activeSenderDomain: status.activeSenderDomain,
-      deliverySummary: status.deliverySummary,
-      ...(status.error ? { error: status.error } : {}),
-    });
   });
 
   app.post('/api/auth/send-recovery-code', async (req, res) => {

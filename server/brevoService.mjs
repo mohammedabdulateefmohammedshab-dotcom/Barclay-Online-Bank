@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import nodemailer from 'nodemailer';
 
 export const DEFAULT_SENDER_EMAIL = 'barclaysbanking47@gmail.com';
 export const DEFAULT_SENDER_NAME = 'Barclay Online Bank';
-const BREVO_ENDPOINT = 'https://api.brevo.com/v3/smtp/email';
 const GOOGLE_SECURETOKEN_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -131,18 +131,38 @@ export async function verifyFirebaseIdToken(idToken) {
   };
 }
 
+export function isValidEmail(email) {
+  return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) && email.length <= 254;
+}
+
+function getGmailUser() {
+  const raw = (process.env.GMAIL_USER || '').trim();
+  if (!raw || raw === 'MY_GMAIL_USER') return '';
+  return raw;
+}
+
+function getGmailAppPassword() {
+  const raw = (process.env.GMAIL_APP_PASSWORD || '').trim();
+  if (!raw || raw === 'MY_GMAIL_APP_PASSWORD') return '';
+  return raw.replace(/\s+/g, '');
+}
+
 // Ephemeral fallback ensures HMAC works within a process if OTP_SIGNING_SECRET is omitted,
-// while deriving from BREVO_API_KEY + projectId keeps serverless cold instances aligned when configured.
+// while deriving from Gmail SMTP credentials + projectId keeps serverless cold instances aligned when configured.
 const EPHEMERAL_HMAC_SEED = crypto.randomBytes(32).toString('hex');
 
 function getHmacSecret() {
   if (process.env.OTP_SIGNING_SECRET?.trim()) {
     return process.env.OTP_SIGNING_SECRET.trim();
   }
-  const apiKey = process.env.BREVO_API_KEY?.trim();
+  const gmailUser = getGmailUser();
+  const gmailAppPass = getGmailAppPassword();
   const { projectId } = getFirebaseConfig();
-  if (apiKey) {
-    return crypto.createHash('sha256').update(`${apiKey}:${projectId}:aegis-otp-v1`).digest('hex');
+  if (gmailAppPass) {
+    return crypto
+      .createHash('sha256')
+      .update(`${gmailUser}:${gmailAppPass}:${projectId}:barclay-otp-v1`)
+      .digest('hex');
   }
   return EPHEMERAL_HMAC_SEED;
 }
@@ -172,309 +192,166 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-export function isValidEmail(email) {
-  return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) && email.length <= 254;
+export function isGmailSmtpConfigured() {
+  const user = getGmailUser();
+  const pass = getGmailAppPassword();
+  return Boolean(isValidEmail(user) && pass);
 }
 
 export function isBrevoConfigured() {
-  const key = (process.env.BREVO_API_KEY || '').trim();
-  return Boolean(key && key !== 'MY_BREVO_API_KEY');
+  return isGmailSmtpConfigured();
 }
 
 function getConfiguredSenderEmail() {
-  const rawEmail = (
-    process.env.BREVO_SENDER_EMAIL ||
-    process.env.SENDER_EMAIL ||
-    process.env.BREVO_FROM_EMAIL ||
-    DEFAULT_SENDER_EMAIL
-  ).trim();
-  return isValidEmail(rawEmail) ? rawEmail : DEFAULT_SENDER_EMAIL;
+  const gmailUser = getGmailUser();
+  if (isValidEmail(gmailUser)) {
+    return gmailUser.toLowerCase();
+  }
+  const fallback = (process.env.SENDER_EMAIL || DEFAULT_SENDER_EMAIL).trim();
+  return isValidEmail(fallback) ? fallback.toLowerCase() : DEFAULT_SENDER_EMAIL;
 }
 
-let cachedVerifiedSenderEmail = null;
-let cachedBrevoStatus = null;
-
 function getSenderConfig() {
-  const senderEmail = cachedVerifiedSenderEmail || getConfiguredSenderEmail();
-  const senderName = (process.env.BREVO_SENDER_NAME || DEFAULT_SENDER_NAME).trim() || DEFAULT_SENDER_NAME;
+  const senderEmail = getConfiguredSenderEmail();
+  const senderName =
+    (process.env.SENDER_NAME || process.env.GMAIL_SENDER_NAME || DEFAULT_SENDER_NAME).trim() ||
+    DEFAULT_SENDER_NAME;
   return { email: senderEmail, name: senderName };
 }
 
-async function fetchBrevoDeliverySummary(apiKey) {
-  const endDate = new Date().toISOString().slice(0, 10);
-  const startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const emailsUrl = `https://api.brevo.com/v3/smtp/emails?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}&limit=20`;
+let cachedTransporterKey = '';
+let cachedTransporter = null;
+let cachedSmtpStatus = null;
 
-  const [emailsRes, eventsRes] = await Promise.all([
-    fetch(emailsUrl, {
-      headers: { accept: 'application/json', 'api-key': apiKey },
-    }),
-    fetch('https://api.brevo.com/v3/smtp/statistics/events?limit=25', {
-      headers: { accept: 'application/json', 'api-key': apiKey },
-    }),
-  ]);
-
-  let recentEmailsCount = 0;
-  let errorMsg;
-
-  const emailsText = await emailsRes.text();
-  if (emailsRes.ok) {
-    try {
-      const parsed = emailsText ? JSON.parse(emailsText) : {};
-      recentEmailsCount = Array.isArray(parsed.transactionalEmails)
-        ? parsed.transactionalEmails.length
-        : Number(parsed.count || 0);
-    } catch {
-      recentEmailsCount = 0;
-    }
-  } else {
-    try {
-      const parsedErr = emailsText ? JSON.parse(emailsText) : {};
-      errorMsg = parsedErr.message || parsedErr.code || `HTTP ${emailsRes.status}`;
-    } catch {
-      errorMsg = `HTTP ${emailsRes.status}`;
-    }
+function getGmailTransporter() {
+  const user = getGmailUser();
+  const pass = getGmailAppPassword();
+  if (!isValidEmail(user) || !pass) {
+    return null;
   }
 
-  const eventCounts = {};
-  const senderDomainsSet = new Set();
-  let lastEvent;
-  let lastEventDate;
-  let lastBounceOrBlockReason;
-
-  const eventsText = await eventsRes.text();
-  if (eventsRes.ok) {
-    try {
-      const parsedEvents = eventsText ? JSON.parse(eventsText) : {};
-      const events = Array.isArray(parsedEvents.events) ? parsedEvents.events : [];
-      for (const ev of events) {
-        const evName = String(ev.event || 'unknown').trim().toLowerCase();
-        eventCounts[evName] = (eventCounts[evName] || 0) + 1;
-        if (!lastEvent && evName) {
-          lastEvent = evName;
-          lastEventDate = ev.date ? String(ev.date) : undefined;
-        }
-        if (
-          !lastBounceOrBlockReason &&
-          ev.reason &&
-          (evName.includes('bounce') || evName.includes('block') || evName.includes('error') || evName.includes('defer'))
-        ) {
-          lastBounceOrBlockReason = String(ev.reason).slice(0, 160);
-        }
-        if (typeof ev.from === 'string' && ev.from.includes('@')) {
-          const domainPart = ev.from.split('@')[1]?.trim().toLowerCase();
-          if (domainPart) senderDomainsSet.add(domainPart);
-        }
-      }
-    } catch {
-      // Ignore malformed events payload
-    }
-  } else if (!errorMsg) {
-    try {
-      const parsedErr = eventsText ? JSON.parse(eventsText) : {};
-      errorMsg = parsedErr.message || parsedErr.code || `HTTP ${eventsRes.status}`;
-    } catch {
-      errorMsg = `HTTP ${eventsRes.status}`;
-    }
+  const key = `${user}:${crypto.createHash('sha256').update(pass).digest('hex')}`;
+  if (cachedTransporter && cachedTransporterKey === key) {
+    return cachedTransporter;
   }
 
-  const smtpOk = emailsRes.ok || eventsRes.ok;
-  const smtpStatus = eventsRes.ok ? eventsRes.status : emailsRes.status;
-
-  return {
-    smtpOk,
-    smtpStatus,
-    errorMsg: smtpOk ? undefined : errorMsg,
-    summary: {
-      smtpLogsStatus: emailsRes.status,
-      eventsStatus: eventsRes.status,
-      recentEmailsCount,
-      eventCounts,
-      lastEvent,
-      lastEventDate,
-      lastBounceOrBlockReason,
-      senderDomainsSeen: Array.from(senderDomainsSet),
+  cachedTransporter = nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    auth: {
+      user,
+      pass,
     },
-  };
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
+  });
+  cachedTransporterKey = key;
+  return cachedTransporter;
 }
 
-export async function verifyBrevoConfiguration(forceRefresh = false) {
-  const apiKey = (process.env.BREVO_API_KEY || '').trim();
+export async function verifyGmailSmtpConfiguration(forceRefresh = false) {
+  const gmailUserRaw = getGmailUser();
+  const gmailUserConfigured = isValidEmail(gmailUserRaw);
+  const gmailAppPasswordConfigured = Boolean(getGmailAppPassword());
   const configuredEmail = getConfiguredSenderEmail();
-  const configuredDomain = configuredEmail.split('@')[1] || '';
+  const configuredDomain = gmailUserConfigured ? gmailUserRaw.split('@')[1] || '' : '';
 
-  if (!apiKey || apiKey === 'MY_BREVO_API_KEY') {
+  if (!gmailUserConfigured || !gmailAppPasswordConfigured) {
     return {
       emailConfigured: false,
-      brevoAuthenticated: false,
+      provider: 'gmail_smtp',
+      gmailUserConfigured,
+      gmailAppPasswordConfigured,
+      smtpVerified: false,
       senderAuthorized: false,
-      keyScope: 'unauthorized',
+      smtpHost: 'smtp.gmail.com',
+      smtpPort: 465,
       activeSenderDomain: configuredDomain,
-      activeSendersCount: 0,
-      error: 'BREVO_API_KEY is not configured.',
+      error: !gmailUserConfigured
+        ? 'GMAIL_USER is not configured or invalid.'
+        : 'GMAIL_APP_PASSWORD is not configured.',
     };
   }
 
   const now = Date.now();
-  if (!forceRefresh && cachedBrevoStatus && now - cachedBrevoStatus.checkedAt < 60_000) {
-    const activeEmail = cachedVerifiedSenderEmail || configuredEmail;
+  if (!forceRefresh && cachedSmtpStatus && now - cachedSmtpStatus.checkedAt < 60_000) {
     return {
       emailConfigured: true,
-      brevoAuthenticated: cachedBrevoStatus.brevoAuthenticated,
-      senderAuthorized: cachedBrevoStatus.senderAuthorized,
-      keyScope: cachedBrevoStatus.keyScope,
-      activeSenderDomain: activeEmail.split('@')[1] || configuredDomain,
-      activeSendersCount: cachedBrevoStatus.activeSenders.length,
-      deliverySummary: cachedBrevoStatus.deliverySummary,
-      error: cachedBrevoStatus.error,
+      provider: 'gmail_smtp',
+      gmailUserConfigured: true,
+      gmailAppPasswordConfigured: true,
+      smtpVerified: cachedSmtpStatus.smtpVerified,
+      senderAuthorized: cachedSmtpStatus.smtpVerified,
+      smtpHost: 'smtp.gmail.com',
+      smtpPort: 465,
+      activeSenderDomain: configuredEmail.split('@')[1] || configuredDomain,
+      ...(cachedSmtpStatus.error ? { error: cachedSmtpStatus.error } : {}),
     };
   }
 
   try {
-    const [accountRes, sendersRes, smtpCheck] = await Promise.all([
-      fetch('https://api.brevo.com/v3/account', {
-        headers: { accept: 'application/json', 'api-key': apiKey },
-      }),
-      fetch('https://api.brevo.com/v3/senders', {
-        headers: { accept: 'application/json', 'api-key': apiKey },
-      }),
-      fetchBrevoDeliverySummary(apiKey),
-    ]);
-
-    let activeSenders = [];
-    if (sendersRes.ok) {
-      const sendersJson = await sendersRes.json();
-      activeSenders = (sendersJson.senders || [])
-        .filter((s) => s.active && typeof s.email === 'string')
-        .map((s) => String(s.email).trim().toLowerCase());
+    const transporter = getGmailTransporter();
+    if (!transporter) {
+      throw new Error('Gmail SMTP transporter is unavailable.');
     }
-
-    if (!accountRes.ok && !sendersRes.ok) {
-      if (accountRes.status === 401 || smtpCheck.smtpStatus === 401) {
-        cachedBrevoStatus = {
-          checkedAt: now,
-          brevoAuthenticated: false,
-          senderAuthorized: false,
-          keyScope: 'unauthorized',
-          activeSenders: [],
-          deliverySummary: smtpCheck.summary,
-          error: `Brevo API key rejected (401): ${smtpCheck.errorMsg || 'Unauthorized'}`,
-        };
-        return {
-          emailConfigured: true,
-          brevoAuthenticated: false,
-          senderAuthorized: false,
-          keyScope: 'unauthorized',
-          activeSenderDomain: configuredDomain,
-          activeSendersCount: 0,
-          deliverySummary: smtpCheck.summary,
-          error: cachedBrevoStatus.error,
-        };
-      }
-
-      if (!smtpCheck.smtpOk) {
-        cachedBrevoStatus = {
-          checkedAt: now,
-          brevoAuthenticated: false,
-          senderAuthorized: false,
-          keyScope: 'error',
-          activeSenders: [],
-          deliverySummary: smtpCheck.summary,
-          error: `Brevo transactional endpoint returned ${smtpCheck.smtpStatus}: ${smtpCheck.errorMsg || 'Permission denied or IP blocked'}`,
-        };
-        return {
-          emailConfigured: true,
-          brevoAuthenticated: false,
-          senderAuthorized: false,
-          keyScope: 'error',
-          activeSenderDomain: configuredDomain,
-          activeSendersCount: 0,
-          deliverySummary: smtpCheck.summary,
-          error: cachedBrevoStatus.error,
-        };
-      }
-
-      const deliveredCount = Number(smtpCheck.summary.eventCounts.delivered || 0);
-      cachedVerifiedSenderEmail = configuredEmail.toLowerCase();
-      cachedBrevoStatus = {
-        checkedAt: now,
-        brevoAuthenticated: true,
-        senderAuthorized: deliveredCount > 0 || smtpCheck.summary.recentEmailsCount >= 0,
-        keyScope: 'restricted_transactional',
-        activeSenders: [cachedVerifiedSenderEmail],
-        deliverySummary: smtpCheck.summary,
-      };
-      return {
-        emailConfigured: true,
-        brevoAuthenticated: true,
-        senderAuthorized: cachedBrevoStatus.senderAuthorized,
-        keyScope: 'restricted_transactional',
-        activeSenderDomain: cachedVerifiedSenderEmail.split('@')[1] || configuredDomain,
-        activeSendersCount: 1,
-        deliverySummary: smtpCheck.summary,
-      };
-    }
-
-    const configuredLower = configuredEmail.toLowerCase();
-    const hasConfiguredInSenders = activeSenders.includes(configuredLower);
-    if (hasConfiguredInSenders) {
-      cachedVerifiedSenderEmail = configuredLower;
-    } else if (activeSenders.length > 0 && !process.env.BREVO_SENDER_EMAIL && !process.env.SENDER_EMAIL) {
-      cachedVerifiedSenderEmail = activeSenders[0];
-    } else {
-      cachedVerifiedSenderEmail = configuredLower;
-    }
-
-    const senderAuthorized = activeSenders.includes((cachedVerifiedSenderEmail || configuredLower).toLowerCase());
-
-    cachedBrevoStatus = {
+    await transporter.verify();
+    cachedSmtpStatus = {
       checkedAt: now,
-      brevoAuthenticated: true,
-      senderAuthorized,
-      keyScope: 'full_or_senders',
-      activeSenders,
-      deliverySummary: smtpCheck.summary,
+      smtpVerified: true,
     };
-
-    const resolvedSender = cachedVerifiedSenderEmail || configuredEmail;
     return {
       emailConfigured: true,
-      brevoAuthenticated: true,
-      senderAuthorized,
-      keyScope: 'full_or_senders',
-      activeSenderDomain: resolvedSender.split('@')[1] || configuredDomain,
-      activeSendersCount: activeSenders.length,
-      deliverySummary: smtpCheck.summary,
+      provider: 'gmail_smtp',
+      gmailUserConfigured: true,
+      gmailAppPasswordConfigured: true,
+      smtpVerified: true,
+      senderAuthorized: true,
+      smtpHost: 'smtp.gmail.com',
+      smtpPort: 465,
+      activeSenderDomain: configuredEmail.split('@')[1] || configuredDomain,
     };
   } catch (err) {
-    const errMsg = err instanceof Error ? err.message : 'Unable to verify Brevo configuration.';
-    cachedBrevoStatus = {
+    const safeMsg =
+      err instanceof Error
+        ? err.message.replace(/GMAIL_APP_PASSWORD|password=[^\s]+/gi, 'credentials')
+        : 'Unable to verify Gmail SMTP connection.';
+    console.warn('[Email] Gmail SMTP verification check failed:', safeMsg);
+    cachedSmtpStatus = {
       checkedAt: now,
-      brevoAuthenticated: false,
-      senderAuthorized: false,
-      keyScope: 'error',
-      activeSenders: [],
-      error: errMsg,
+      smtpVerified: false,
+      error: safeMsg,
     };
     return {
       emailConfigured: true,
-      brevoAuthenticated: false,
+      provider: 'gmail_smtp',
+      gmailUserConfigured: true,
+      gmailAppPasswordConfigured: true,
+      smtpVerified: false,
       senderAuthorized: false,
-      keyScope: 'error',
-      activeSenderDomain: configuredDomain,
-      activeSendersCount: 0,
-      error: errMsg,
+      smtpHost: 'smtp.gmail.com',
+      smtpPort: 465,
+      activeSenderDomain: configuredEmail.split('@')[1] || configuredDomain,
+      error: safeMsg,
     };
   }
 }
 
-export async function sendBrevoEmail(params) {
-  const apiKey = (process.env.BREVO_API_KEY || '').trim();
-  if (!apiKey || apiKey === 'MY_BREVO_API_KEY') {
+export async function verifyBrevoConfiguration(forceRefresh = false) {
+  return verifyGmailSmtpConfiguration(forceRefresh);
+}
+
+export async function sendGmailEmail(params) {
+  const gmailUser = getGmailUser();
+  const gmailAppPassword = getGmailAppPassword();
+
+  if (!isValidEmail(gmailUser) || !gmailAppPassword) {
+    console.warn('[Email] Gmail SMTP not configured (GMAIL_USER / GMAIL_APP_PASSWORD missing).');
     return {
       ok: false,
       statusCode: 503,
-      error: 'Email service is not configured. Please add BREVO_API_KEY to server environment secrets.',
+      error: 'Email service is not configured. Please add GMAIL_USER and GMAIL_APP_PASSWORD to server environment variables.',
     };
   }
 
@@ -483,58 +360,50 @@ export async function sendBrevoEmail(params) {
     return { ok: false, statusCode: 400, error: 'Recipient email address is invalid.' };
   }
 
-  if (!cachedVerifiedSenderEmail) {
-    await verifyBrevoConfiguration();
+  const transporter = getGmailTransporter();
+  if (!transporter) {
+    return {
+      ok: false,
+      statusCode: 503,
+      error: 'Unable to initialize Gmail SMTP transporter.',
+    };
   }
+
   const sender = getSenderConfig();
-  const toName = (params.toName || '').trim() || toEmail.split('@')[0];
+  const safeSenderName = sender.name.replace(/["\r\n]/g, '').trim() || DEFAULT_SENDER_NAME;
+  const toName = (params.toName || '').replace(/["\r\n]/g, '').trim() || toEmail.split('@')[0];
+  const safeSubject = String(params.subject || 'Barclay Online Bank Notification')
+    .replace(/[\r\n]+/g, ' ')
+    .trim();
 
   try {
-    const response = await fetch(BREVO_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        accept: 'application/json',
-        'content-type': 'application/json',
-        'api-key': apiKey,
-      },
-      body: JSON.stringify({
-        sender: { name: sender.name, email: sender.email },
-        to: [{ email: toEmail, name: toName }],
-        replyTo: { email: sender.email, name: sender.name },
-        subject: params.subject,
-        htmlContent: params.htmlContent,
-        textContent: params.textContent,
-      }),
+    const info = await transporter.sendMail({
+      from: `"${safeSenderName}" <${sender.email}>`,
+      to: toName ? `"${toName}" <${toEmail}>` : toEmail,
+      replyTo: sender.email,
+      subject: safeSubject,
+      html: params.htmlContent,
+      text: params.textContent,
     });
-
-    const bodyText = await response.text();
-    let parsed = {};
-    try {
-      parsed = bodyText ? JSON.parse(bodyText) : {};
-    } catch {
-      parsed = {};
-    }
-
-    if (!response.ok) {
-      const apiMsg = typeof parsed.message === 'string' ? parsed.message : `Email provider returned ${response.status}`;
-      return {
-        ok: false,
-        statusCode: response.status >= 400 && response.status < 500 ? 400 : 502,
-        error: apiMsg,
-      };
-    }
 
     return {
       ok: true,
-      messageId: typeof parsed.messageId === 'string' ? parsed.messageId : undefined,
+      messageId: typeof info?.messageId === 'string' ? info.messageId : undefined,
     };
   } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : 'Unable to reach Gmail SMTP server.';
+    const safeMsg = rawMsg.replace(/GMAIL_APP_PASSWORD|password=[^\s]+/gi, 'credentials');
+    console.error('[Email] Gmail SMTP send error:', safeMsg);
     return {
       ok: false,
       statusCode: 502,
-      error: err instanceof Error ? err.message : 'Unable to reach transactional email service.',
+      error: 'Unable to dispatch transactional email via Gmail SMTP.',
     };
   }
+}
+
+export async function sendBrevoEmail(params) {
+  return sendGmailEmail(params);
 }
 
 function buildInstitutionalEmailHtml(options) {
@@ -618,7 +487,7 @@ export async function resolveEmailFromIdentifier(identifier) {
   return isValidEmail(email) ? email : null;
 }
 
-// ==================== PASSWORD RECOVERY (6-DIGIT BREVO OTP) ====================
+// ==================== PASSWORD RECOVERY (6-DIGIT GMAIL SMTP OTP) ====================
 function signChallengePayload(payloadB64) {
   return crypto.createHmac('sha256', getHmacSecret()).update(payloadB64).digest('hex');
 }
@@ -712,12 +581,24 @@ export async function handleSendRecoveryCode(body) {
 
   const textContent = `Barclay Online Bank - Password Recovery Verification Code\n\nYour 6-digit verification code is: ${code}\n\nThis code expires in 10 minutes and can only be used once.\nIf you did not request this, contact ${getSenderConfig().email}.`;
 
-  const sendResult = await sendBrevoEmail({
-    toEmail: resolvedEmail,
-    subject: 'Barclay Online Bank — Password Recovery Verification Code',
-    htmlContent,
-    textContent,
-  });
+  let sendResult;
+  try {
+    sendResult = await sendGmailEmail({
+      toEmail: resolvedEmail,
+      subject: 'Barclay Online Bank — Password Recovery Verification Code',
+      htmlContent,
+      textContent,
+    });
+  } catch (err) {
+    console.error('[Email] Unexpected error dispatching recovery code:', err instanceof Error ? err.message : err);
+    return {
+      status: 502,
+      data: {
+        success: false,
+        error: 'Unable to dispatch verification email right now.',
+      },
+    };
+  }
 
   if (!sendResult.ok) {
     return {
@@ -993,7 +874,7 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
 
       const textContent = `Welcome to Barclay Online Bank, ${fullName}.\n\nYour permanent account has been registered.\nAccount Number: ${accountNumber}\nRegistered Email: ${toEmail}\n\nKeep your password and 4-digit security PIN confidential.`;
 
-      const res = await sendBrevoEmail({
+      const res = await sendGmailEmail({
         toEmail,
         toName: fullName,
         subject: `Welcome to Barclay Online Bank — Account ${accountNumber} Confirmed`,
@@ -1098,7 +979,7 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
 
       const textContent = `Barclay Online Bank — Deposit Confirmed\n\nDear ${fullName},\nYour deposit of $${formattedAmount} ${currency} has been confirmed and credited.\nTransaction Reference: ${reference}\nDate: ${formattedDate}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
 
-      const res = await sendBrevoEmail({
+      const res = await sendGmailEmail({
         toEmail,
         toName: fullName,
         subject: `Deposit Confirmed: +$${formattedAmount} ${currency} (Ref: ${reference})`,
@@ -1199,7 +1080,7 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
 
       const textContent = `Barclay Online Bank — Deposit ${normalizedStatus}\n\nDear ${fullName},\nYour deposit of $${formattedAmount} ${currency} (Ref: ${reference}) on ${formattedDate} has been marked as ${normalizedStatus}.\nReason: ${reason}\nAccount Number: ${accountNumber}`;
 
-      const res = await sendBrevoEmail({
+      const res = await sendGmailEmail({
         toEmail,
         toName: fullName,
         subject: `Deposit ${normalizedStatus}: $${formattedAmount} ${currency} (Ref: ${reference})`,
@@ -1300,7 +1181,7 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
 
       const textContent = `Barclay Online Bank — Withdrawal Approved\n\nDear ${fullName},\nYour withdrawal of $${formattedAmount} ${currency} to ${destination} on ${formattedDate} has been approved and processed.\nReference: ${reference}\nAccount Number: ${accountNumber}\nChannel: ${methodLabel}`;
 
-      const res = await sendBrevoEmail({
+      const res = await sendGmailEmail({
         toEmail,
         toName: fullName,
         subject: `Withdrawal Approved: -$${formattedAmount} ${currency} (Ref: ${reference})`,
@@ -1411,7 +1292,7 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
 
       const textContent = `Barclay Online Bank — Withdrawal ${normalizedStatus}\n\nDear ${fullName},\nYour withdrawal of $${formattedAmount} ${currency} (Ref: ${reference}) on ${formattedDate} was marked as ${normalizedStatus}.\nReason: ${reason}\nAccount Number: ${accountNumber}`;
 
-      const res = await sendBrevoEmail({
+      const res = await sendGmailEmail({
         toEmail,
         toName: fullName,
         subject: `Withdrawal ${normalizedStatus}: $${formattedAmount} ${currency} (Ref: ${reference})`,
@@ -1455,7 +1336,7 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
 
       const textContent = `Barclay Online Bank — ${title}\n\nDear ${fullName},\n\n${message}\n\nTimestamp: ${new Date().toUTCString()}\nIf you did not authorize this change, contact ${getSenderConfig().email} immediately.`;
 
-      const res = await sendBrevoEmail({
+      const res = await sendGmailEmail({
         toEmail,
         toName: fullName,
         subject: `Barclay Security Notice: ${title}`,

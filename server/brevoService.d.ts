@@ -1,15 +1,17 @@
 export const DEFAULT_SENDER_EMAIL: string;
 export const DEFAULT_SENDER_NAME: string;
 
-export interface BrevoDeliverySummary {
-  smtpLogsStatus: number;
-  eventsStatus: number;
-  recentEmailsCount: number;
-  eventCounts: Record<string, number>;
-  lastEvent?: string;
-  lastEventDate?: string;
-  lastBounceOrBlockReason?: string;
-  senderDomainsSeen: string[];
+export interface GmailSmtpVerificationStatus {
+  emailConfigured: boolean;
+  provider: 'gmail_smtp';
+  gmailUserConfigured: boolean;
+  gmailAppPasswordConfigured: boolean;
+  smtpVerified: boolean;
+  senderAuthorized: boolean;
+  smtpHost: string;
+  smtpPort: number;
+  activeSenderDomain: string;
+  error?: string;
 }
 
 export type TransactionalEmailRequest =
@@ -100,20 +102,21 @@ export type TransactionalEmailRequest =
 export function verifyFirebaseIdToken(idToken: string): Promise<{ uid: string; email?: string }>;
 export function escapeHtml(value: unknown): string;
 export function isValidEmail(email: string): boolean;
+export function isGmailSmtpConfigured(): boolean;
 export function isBrevoConfigured(): boolean;
 export function maskEmailAddress(email: string): string;
 export function resolveEmailFromIdentifier(identifier: string): Promise<string | null>;
 
-export function verifyBrevoConfiguration(forceRefresh?: boolean): Promise<{
-  emailConfigured: boolean;
-  brevoAuthenticated: boolean;
-  senderAuthorized: boolean;
-  keyScope: 'full_or_senders' | 'restricted_transactional' | 'unauthorized' | 'error';
-  activeSenderDomain: string;
-  activeSendersCount: number;
-  deliverySummary?: BrevoDeliverySummary;
-  error?: string;
-}>;
+export function verifyGmailSmtpConfiguration(forceRefresh?: boolean): Promise<GmailSmtpVerificationStatus>;
+export function verifyBrevoConfiguration(forceRefresh?: boolean): Promise<GmailSmtpVerificationStatus>;
+
+export function sendGmailEmail(params: {
+  toEmail: string;
+  toName?: string;
+  subject: string;
+  htmlContent: string;
+  textContent: string;
+}): Promise<{ ok: boolean; messageId?: string; statusCode?: number; error?: string }>;
 
 export function sendBrevoEmail(params: {
   toEmail: string;

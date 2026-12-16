@@ -1,4 +1,4 @@
-import { isBrevoConfigured, verifyBrevoConfiguration } from '../server/brevoService.mjs';
+import { isGmailSmtpConfigured, verifyGmailSmtpConfiguration } from '../server/brevoService.mjs';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -7,27 +7,21 @@ export default async function handler(req, res) {
   }
 
   try {
-    const configured = isBrevoConfigured();
-    if (!configured) {
-      res.status(200).json({
-        ok: true,
-        emailConfigured: false,
-        brevoAuthenticated: false,
-        senderAuthorized: false,
-      });
-      return;
-    }
-
     const forceRefresh = req.query?.refresh === '1';
-    const status = await verifyBrevoConfiguration(forceRefresh);
+    const configured = isGmailSmtpConfigured();
+    const status = await verifyGmailSmtpConfiguration(forceRefresh);
+
     res.status(200).json({
       ok: true,
-      emailConfigured: status.emailConfigured,
-      brevoAuthenticated: status.brevoAuthenticated,
+      provider: status.provider,
+      emailConfigured: configured && status.emailConfigured,
+      gmailUserConfigured: status.gmailUserConfigured,
+      gmailAppPasswordConfigured: status.gmailAppPasswordConfigured,
+      smtpVerified: status.smtpVerified,
       senderAuthorized: status.senderAuthorized,
-      keyScope: status.keyScope,
+      smtpHost: status.smtpHost,
+      smtpPort: status.smtpPort,
       activeSenderDomain: status.activeSenderDomain,
-      deliverySummary: status.deliverySummary,
       ...(status.error ? { error: status.error } : {}),
     });
   } catch {
