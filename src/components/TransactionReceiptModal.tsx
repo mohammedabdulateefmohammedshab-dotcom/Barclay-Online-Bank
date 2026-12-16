@@ -263,7 +263,9 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
                     {transaction.swiftCode && (
                       <div>
                         <span className="text-slate-500 block">SWIFT / BIC:</span>
-                        <span className="font-mono font-bold text-slate-800">{transaction.swiftCode}</span>
+                        <span className="font-mono font-bold text-slate-800">
+                          {transaction.swiftCode.toUpperCase() === 'AEGSGB2L' ? 'BRCLGB2L' : transaction.swiftCode}
+                        </span>
                       </div>
                     )}
                     {transaction.recipientCountry && (

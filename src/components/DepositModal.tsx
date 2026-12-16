@@ -303,8 +303,10 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                   settings.clearingBankName &&
                   settings.clearingBankAccountNumber &&
                   settings.clearingSwiftCode &&
-                  settings.clearingSwiftCode !== 'AEGSGB2L' &&
-                  !settings.clearingBankAccountNumber.startsWith('GB82 AEGS')
+                  settings.clearingSwiftCode.toUpperCase() !== 'AEGSGB2L' &&
+                  settings.clearingSwiftCode.toUpperCase() !== 'BRCLGB2L' &&
+                  !settings.clearingBankAccountNumber.startsWith('GB82 AEGS') &&
+                  !settings.clearingBankAccountNumber.startsWith('GB82 BRCL')
                 );
                 return (
                   <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">

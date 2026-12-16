@@ -19,7 +19,10 @@ export const BankingFooter: React.FC<BankingFooterProps> = ({
   const [legalModal, setLegalModal] = useState<LegalTopic>(null);
 
   const supportEmail = 'barclaysbanking47@gmail.com';
-  const swiftCode = settings?.clearingSwiftCode || 'AEGSGB2L';
+  const swiftCode =
+    settings?.clearingSwiftCode && settings.clearingSwiftCode.toUpperCase() !== 'AEGSGB2L'
+      ? settings.clearingSwiftCode
+      : 'BRCLGB2L';
   const clearingBank = settings?.clearingBankName || 'Barclay Clearing Bank (UK)';
 
   const legalContent: Record<Exclude<LegalTopic, null>, { title: string; body: string[] }> = {

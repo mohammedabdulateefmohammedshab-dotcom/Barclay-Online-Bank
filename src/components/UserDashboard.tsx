@@ -127,7 +127,10 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
 
   const isCardIssued = !!currentUser.card;
-  const swiftCode = settings.clearingSwiftCode || 'AEGSGB2L';
+  const swiftCode =
+    settings.clearingSwiftCode && settings.clearingSwiftCode.toUpperCase() !== 'AEGSGB2L'
+      ? settings.clearingSwiftCode
+      : 'BRCLGB2L';
   const clearingBank = settings.clearingBankName || 'Barclay Clearing Bank (UK)';
 
   const card: CardDetails = currentUser.card || {

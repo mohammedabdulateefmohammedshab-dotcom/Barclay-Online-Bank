@@ -72,7 +72,13 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
           ? saved.bankName
           : ''
       );
-      setSwiftBicCode(saved.swiftBicCode && saved.swiftBicCode !== 'AEGSGB2L' ? saved.swiftBicCode : '');
+      setSwiftBicCode(
+        saved.swiftBicCode &&
+          saved.swiftBicCode.toUpperCase() !== 'AEGSGB2L' &&
+          saved.swiftBicCode.toUpperCase() !== 'BRCLGB2L'
+          ? saved.swiftBicCode
+          : ''
+      );
       setBankCountry(saved.bankCountry || currentUser.country);
       setPreferredMethod(saved.preferredMethod || 'Bank_Wire');
       setBtcPayoutAddress(saved.btcPayoutAddress || '');
@@ -508,8 +514,10 @@ export const PaymentMethodsModal: React.FC<PaymentMethodsModalProps> = ({
                 {settings.clearingBankName &&
                 settings.clearingBankAccountNumber &&
                 settings.clearingSwiftCode &&
-                settings.clearingSwiftCode !== 'AEGSGB2L' &&
-                !settings.clearingBankAccountNumber.startsWith('GB82 AEGS') ? (
+                settings.clearingSwiftCode.toUpperCase() !== 'AEGSGB2L' &&
+                settings.clearingSwiftCode.toUpperCase() !== 'BRCLGB2L' &&
+                !settings.clearingBankAccountNumber.startsWith('GB82 AEGS') &&
+                !settings.clearingBankAccountNumber.startsWith('GB82 BRCL') ? (
                   <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1 text-xs">
                     <div className="flex items-center gap-1.5 font-bold text-[#0A2540]">
                       <Building2 className="w-3.5 h-3.5 text-[#0052CC]" />

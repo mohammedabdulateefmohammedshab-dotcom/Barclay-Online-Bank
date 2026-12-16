@@ -82,8 +82,8 @@ export const DEFAULT_FINANCIAL_SETTINGS: FinancialSettings = {
   networkLabel: 'Bitcoin Native (SegWit) / Ethereum (ERC-20)',
   clearingBankName: 'Barclay Clearing Bank (UK)',
   clearingBankAccountName: 'Barclay International Banking',
-  clearingBankAccountNumber: 'GB82 AEGS 2000 0084 9201 84',
-  clearingSwiftCode: 'AEGSGB2L',
+  clearingBankAccountNumber: 'GB82 BRCL 2000 0084 9201 84',
+  clearingSwiftCode: 'BRCLGB2L',
   clearingCountry: 'United Kingdom',
   referralBonusAmount: 100,
   supportEmail: 'barclaysbanking47@gmail.com',
@@ -382,6 +382,15 @@ class AegisStore {
               ? 'Barclay International Banking'
               : branded;
           };
+          const rawSwift = (rawData.clearingSwiftCode || '').trim();
+          const normalizedSwift =
+            !rawSwift || rawSwift.toUpperCase() === 'AEGSGB2L'
+              ? DEFAULT_FINANCIAL_SETTINGS.clearingSwiftCode || 'BRCLGB2L'
+              : rawSwift;
+          const rawAccountNum = (rawData.clearingBankAccountNumber || '').trim();
+          const normalizedAccountNum = !rawAccountNum
+            ? DEFAULT_FINANCIAL_SETTINGS.clearingBankAccountNumber || 'GB82 BRCL 2000 0084 9201 84'
+            : rawAccountNum.replace(/^GB82\s+AEGS\b/i, 'GB82 BRCL');
           this.settings = {
             ...DEFAULT_FINANCIAL_SETTINGS,
             ...rawData,
@@ -393,6 +402,8 @@ class AegisStore {
               rawData.clearingBankAccountName,
               DEFAULT_FINANCIAL_SETTINGS.clearingBankAccountName || 'Barclay International Banking'
             ),
+            clearingBankAccountNumber: normalizedAccountNum,
+            clearingSwiftCode: normalizedSwift,
             supportEmail: 'barclaysbanking47@gmail.com',
           };
           this.notify();
@@ -1834,7 +1845,9 @@ class AegisStore {
         ? this.settings.btcAddress
         : params.method === 'USDT_ERC20'
         ? this.settings.usdtAddress
-        : this.settings.clearingBankAccountNumber && !this.settings.clearingBankAccountNumber.startsWith('GB82 AEGS')
+        : this.settings.clearingBankAccountNumber &&
+          !this.settings.clearingBankAccountNumber.startsWith('GB82 AEGS') &&
+          !this.settings.clearingBankAccountNumber.startsWith('GB82 BRCL')
         ? this.settings.clearingBankAccountNumber
         : 'Bank Wire Transfer';
 

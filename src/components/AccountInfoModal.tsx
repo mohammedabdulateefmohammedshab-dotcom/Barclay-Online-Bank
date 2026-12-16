@@ -28,7 +28,14 @@ export const AccountInfoModal: React.FC<AccountInfoModalProps> = ({
   const bankingDetails = [
     { label: 'Account Holder Legal Name', value: `${currentUser.fullName} ${currentUser.surname}`, key: 'name' },
     { label: '10-Digit Account Number', value: currentUser.accountNumber, key: 'acc' },
-    { label: 'Routing / SWIFT BIC Code', value: settings.clearingSwiftCode || 'AEGSGB2L', key: 'swift' },
+    {
+      label: 'Routing / SWIFT BIC Code',
+      value:
+        settings.clearingSwiftCode && settings.clearingSwiftCode.toUpperCase() !== 'AEGSGB2L'
+          ? settings.clearingSwiftCode
+          : 'BRCLGB2L',
+      key: 'swift',
+    },
     { label: 'Inbound Payment Reference', value: `AEG-${currentUser.accountNumber}`, key: 'ref' },
     { label: 'Settlement Currency', value: `${currentUser.currency || 'USD'}`, key: 'curr' },
     { label: 'Account Tier', value: currentUser.tier, key: 'tier' },

@@ -54,7 +54,14 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
         ) {
           setBankName(saved.bankName);
         }
-        if (!swiftCode && saved.swiftBicCode && saved.swiftBicCode !== 'AEGSGB2L') setSwiftCode(saved.swiftBicCode);
+        if (
+          !swiftCode &&
+          saved.swiftBicCode &&
+          saved.swiftBicCode.toUpperCase() !== 'AEGSGB2L' &&
+          saved.swiftBicCode.toUpperCase() !== 'BRCLGB2L'
+        ) {
+          setSwiftCode(saved.swiftBicCode);
+        }
       } else {
         const savedWallet = saved.btcPayoutAddress || saved.usdtPayoutAddress || '';
         if (savedWallet) setDestination(savedWallet);
