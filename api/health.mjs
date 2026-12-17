@@ -14,6 +14,7 @@ export default async function handler(req, res) {
     res.status(200).json({
       ok: true,
       provider: status.provider,
+      smtpConfigured: configured && status.emailConfigured,
       emailConfigured: configured && status.emailConfigured,
       gmailUserConfigured: status.gmailUserConfigured,
       gmailAppPasswordConfigured: status.gmailAppPasswordConfigured,

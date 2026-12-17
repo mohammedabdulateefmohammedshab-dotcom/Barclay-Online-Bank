@@ -14,13 +14,17 @@ import {
   DocumentReference,
   Unsubscribe,
 } from 'firebase/firestore';
+import { initializeApp, deleteApp } from 'firebase/app';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
+  getAuth,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
   sendPasswordResetEmail,
+  verifyPasswordResetCode,
+  confirmPasswordReset,
   updateProfile,
   updatePassword,
   GoogleAuthProvider,
@@ -718,8 +722,9 @@ class AegisStore {
       const myUid = auth.currentUser?.uid;
       if (myUid) {
         const myAdmin = items.find((a) => a.uid === myUid && a.status === 'active');
-        if (myAdmin) {
+        if (myAdmin && myAdmin.uid === myUid) {
           this.currentAdminTier = myAdmin.tier;
+          this.currentAdminRecord = myAdmin;
         }
       }
     });
@@ -1493,9 +1498,8 @@ class AegisStore {
     error?: string;
   }> {
     const trimmed = identifier.trim();
-    const cleanSecret = secret.trim();
 
-    if (!trimmed || !cleanSecret) {
+    if (!trimmed || !secret) {
       return { user: null, error: 'Please provide both your account identifier and password.' };
     }
 
@@ -1509,7 +1513,7 @@ class AegisStore {
         };
       }
 
-      const cred = await signInWithEmailAndPassword(auth, resolvedEmail, cleanSecret);
+      const cred = await signInWithEmailAndPassword(auth, resolvedEmail, secret);
       const { profile, adminRecord } = await this.ensureAuthenticatedUserSession(cred.user);
 
       this.currentUserId = profile?.uid || adminRecord?.uid || cred.user.uid;
@@ -1783,16 +1787,96 @@ class AegisStore {
   public async completePasswordResetWithVerifiedEmail(
     verifiedEmail: string
   ): Promise<{ success: boolean; message?: string; error?: string }> {
+    const cleanEmail = verifiedEmail.trim().toLowerCase();
     try {
-      await sendPasswordResetEmail(auth, verifiedEmail);
+      const origin =
+        typeof window !== 'undefined' && window.location?.origin
+          ? window.location.origin
+          : 'https://barclay-online-banking.vercel.app';
+      const actionCodeSettings = {
+        url: `${origin}/?authMode=resetPassword&email=${encodeURIComponent(cleanEmail)}`,
+        handleCodeInApp: true,
+      };
+      try {
+        await sendPasswordResetEmail(auth, cleanEmail, actionCodeSettings);
+      } catch (innerErr: any) {
+        const innerCode = String(innerErr?.code || '').toLowerCase();
+        if (
+          innerCode === 'auth/unauthorized-continue-uri' ||
+          innerCode === 'auth/invalid-continue-uri' ||
+          innerCode === 'auth/missing-continue-uri'
+        ) {
+          await sendPasswordResetEmail(auth, cleanEmail);
+        } else {
+          throw innerErr;
+        }
+      }
       return {
         success: true,
-        message: `Verification confirmed. A password reset link has been dispatched to ${verifiedEmail} so you can set your new password.`,
+        message: `Verification confirmed. A password reset link has been dispatched to ${cleanEmail} so you can set your new password.`,
       };
     } catch (err: any) {
       return {
         success: false,
         error: formatFriendlyAuthError(err, 'Unable to complete password reset right now.'),
+      };
+    }
+  }
+
+  public async verifyInAppPasswordResetCode(
+    oobCode: string
+  ): Promise<{ success: boolean; email?: string; error?: string }> {
+    const cleanCode = oobCode.trim();
+    if (!cleanCode) {
+      return { success: false, error: 'Invalid or missing password reset code.' };
+    }
+    try {
+      const email = await verifyPasswordResetCode(auth, cleanCode);
+      return { success: true, email: email.trim().toLowerCase() };
+    } catch (err: any) {
+      const code = String(err?.code || '').toLowerCase();
+      if (code === 'auth/expired-action-code' || code === 'auth/invalid-action-code') {
+        return {
+          success: false,
+          error: 'This password reset link has expired or has already been used. Please request a new reset code.',
+        };
+      }
+      return {
+        success: false,
+        error: formatFriendlyAuthError(err, 'Unable to validate this password reset link.'),
+      };
+    }
+  }
+
+  public async confirmInAppPasswordReset(
+    oobCode: string,
+    newPassword: string
+  ): Promise<{ success: boolean; email?: string; error?: string }> {
+    const cleanCode = oobCode.trim();
+    if (!cleanCode) {
+      return { success: false, error: 'Invalid or missing password reset code.' };
+    }
+    if (!newPassword || newPassword.length < 8) {
+      return { success: false, error: 'New password must be at least 8 characters long.' };
+    }
+    try {
+      const verifiedEmail = (await verifyPasswordResetCode(auth, cleanCode)).trim().toLowerCase();
+      await confirmPasswordReset(auth, cleanCode, newPassword);
+      return {
+        success: true,
+        email: verifiedEmail,
+      };
+    } catch (err: any) {
+      const code = String(err?.code || '').toLowerCase();
+      if (code === 'auth/expired-action-code' || code === 'auth/invalid-action-code') {
+        return {
+          success: false,
+          error: 'This password reset link has expired or has already been used. Please request a new reset code.',
+        };
+      }
+      return {
+        success: false,
+        error: formatFriendlyAuthError(err, 'Unable to update your password right now. Please try again.'),
       };
     }
   }
@@ -3584,14 +3668,38 @@ class AegisStore {
     }
 
     const q = params.targetAccountOrEmail.trim().toLowerCase();
-    const targetUser = this.users.find(
+    let targetUser = this.users.find(
       (u) => u.email.toLowerCase() === q || u.accountNumber === q
     );
 
     if (!targetUser) {
+      try {
+        if (/^\d{10}$/.test(q)) {
+          const accSnap = await getDoc(doc(db, 'account_numbers', q));
+          if (accSnap.exists()) {
+            const uid = (accSnap.data() as any).uid;
+            if (uid) {
+              const userSnap = await getDoc(doc(db, 'users', uid));
+              if (userSnap.exists()) targetUser = userSnap.data() as UserProfile;
+            }
+          }
+        } else {
+          const matchSnap = await getDocs(
+            query(collection(db, 'users'), where('email', '==', q), limit(1))
+          );
+          if (!matchSnap.empty) {
+            targetUser = matchSnap.docs[0].data() as UserProfile;
+          }
+        }
+      } catch {
+        // Fallback to standard error message below
+      }
+    }
+
+    if (!targetUser) {
       return {
         success: false,
-        error: 'Customer account not found. The target user must first register an account.',
+        error: 'Customer account not found. Use "Create New Second Admin Account" below or register the user first.',
       };
     }
 
@@ -3634,6 +3742,88 @@ class AegisStore {
       return { success: true };
     } catch (err: any) {
       return { success: false, error: formatFriendlyAppError(err, 'Failed to create Tier 2 administrator.') };
+    }
+  }
+
+  /**
+   * Provisions a brand-new Tier 2 Administrator account in an isolated secondary Firebase App instance
+   * so the currently signed-in Tier 1 Administrator stays logged in and their active session is untouched.
+   */
+  public async createNewTier2AdminAccount(params: {
+    email: string;
+    fullName: string;
+    password: string;
+    reason?: string;
+  }): Promise<{ success: boolean; adminRecord?: AdminRoleRecord; error?: string }> {
+    if (!this.isTier1Admin()) {
+      return {
+        success: false,
+        error: 'Access Denied: Only Tier 1 Super Administrators can create Tier 2 Administrators.',
+      };
+    }
+
+    const emailLower = params.email.trim().toLowerCase();
+    const fullNameClean = params.fullName.trim() || emailLower.split('@')[0];
+    if (!emailLower || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailLower)) {
+      return { success: false, error: 'Please enter a valid administrator email address.' };
+    }
+    if (PRIMARY_SUPER_ADMIN_EMAILS.includes(emailLower)) {
+      return { success: false, error: 'Cannot create a Tier 2 role for a Primary Tier 1 Super Administrator.' };
+    }
+    if (!params.password || params.password.length < 8) {
+      return { success: false, error: 'Temporary password must be at least 8 characters long.' };
+    }
+    if (this.admins.some((a) => a.email.toLowerCase() === emailLower)) {
+      return {
+        success: false,
+        error: 'An administrator record for this email already exists in the team directory.',
+      };
+    }
+
+    const now = new Date().toISOString();
+    const actor = this.getActorMetadata();
+    const secondaryAppName = `admin_provisioner_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const secondaryApp = initializeApp(firebaseConfig, secondaryAppName);
+    const secondaryAuth = getAuth(secondaryApp);
+
+    try {
+      const cred = await createUserWithEmailAndPassword(secondaryAuth, emailLower, params.password);
+      const newUid = cred.user.uid;
+      await updateProfile(cred.user, { displayName: fullNameClean }).catch(() => {});
+      await signOut(secondaryAuth).catch(() => {});
+
+      const adminRec: AdminRoleRecord = {
+        uid: newUid,
+        email: emailLower,
+        username: emailLower.split('@')[0].toLowerCase().replace(/[^a-z0-9_.-]/g, ''),
+        fullName: fullNameClean,
+        tier: 'tier2',
+        status: 'active',
+        createdBy: actor.adminEmail,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      // Write using the primary active Tier 1 Super Admin's authenticated Firestore session
+      await setDoc(doc(db, 'admins', newUid), adminRec);
+
+      await this.addAuditLog({
+        action: 'ADMIN_TIER2_CREATED',
+        affectedUserId: newUid,
+        previousStatus: 'none',
+        newStatus: 'tier2',
+        reason: params.reason?.trim() || 'Provisioned dedicated Tier 2 Operations Administrator',
+        details: `Tier 1 Super Admin created isolated Tier 2 administrator account for ${emailLower}.`,
+      });
+
+      return { success: true, adminRecord: adminRec };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: formatFriendlyAuthError(err, 'Failed to create Tier 2 administrator account.'),
+      };
+    } finally {
+      await deleteApp(secondaryApp).catch(() => {});
     }
   }
 
@@ -3729,6 +3919,30 @@ class AegisStore {
         details: `Account ${user.accountNumber} (${user.email}) status changed from ${prevStatus} to ${newStatus}.`,
       });
 
+      dispatchTransactionalEmail({
+        type: 'security_alert',
+        toEmail: user.email,
+        fullName: `${user.fullName} ${user.surname}`.trim(),
+        accountNumber: user.accountNumber,
+        title:
+          newStatus === 'suspended'
+            ? 'Account Security Suspension Notice'
+            : 'Account Access Restored',
+        message:
+          newStatus === 'suspended'
+            ? `Your Barclay Online Bank account (${user.accountNumber}) has been placed under a temporary security suspension. Reason: ${actionReason}. Outgoing transfers and withdrawals are paused pending review.`
+            : `Your Barclay Online Bank account (${user.accountNumber}) has been reactivated and full transaction access has been restored. Reason: ${actionReason}.`,
+        idempotencyKey: `account_status:${user.uid}:${newStatus}:${now}`,
+      })
+        .then((emailRes) => {
+          if (!emailRes.success) {
+            console.error('Account status alert email failed:', emailRes.error);
+          }
+        })
+        .catch((emailErr) => {
+          console.error('Account status alert email error:', emailErr);
+        });
+
       return { success: true, user: { ...user, status: newStatus, updatedAt: now } };
     } catch (err: any) {
       return { success: false, error: formatFriendlyAppError(err, 'Failed to update account status.') };
@@ -3797,6 +4011,27 @@ class AegisStore {
         relatedId: reqId,
         createdAt: now,
       });
+
+      dispatchTransactionalEmail({
+        type: 'tier_upgrade_submitted',
+        toEmail: user.email,
+        fullName: `${user.fullName} ${user.surname}`.trim(),
+        accountNumber: user.accountNumber,
+        targetTier: params.targetTier,
+        verificationType: params.verificationType,
+        documentType: newReq.documentType,
+        requestId: reqId,
+        idempotencyKey: `tier_upgrade_submitted:${reqId}`,
+      })
+        .then((emailRes) => {
+          if (!emailRes.success) {
+            console.error('Tier upgrade submission email failed:', emailRes.error);
+          }
+        })
+        .catch((emailErr) => {
+          console.error('Tier upgrade submission email error:', emailErr);
+        });
+
       return { request: newReq };
     } catch (e: any) {
       return { error: formatFriendlyAppError(e, 'Verification submission failed.') };
@@ -3841,7 +4076,7 @@ class AegisStore {
           createdAt: now,
         });
 
-        return { req, prevTier: user.tier };
+        return { req, prevTier: user.tier, user };
       });
 
       await this.addAuditLog({
@@ -3854,6 +4089,25 @@ class AegisStore {
         reason: 'Biometric / KYC verification approved',
         details: `Upgraded ${res.req.accountNumber} from ${res.prevTier} to ${res.req.targetTier}.`,
       });
+
+      dispatchTransactionalEmail({
+        type: 'tier_upgrade_approved',
+        toEmail: res.user.email,
+        fullName: `${res.user.fullName} ${res.user.surname}`.trim(),
+        accountNumber: res.req.accountNumber,
+        previousTier: res.prevTier,
+        newTier: res.req.targetTier,
+        requestId,
+        idempotencyKey: `tier_upgrade_approved:${requestId}`,
+      })
+        .then((emailRes) => {
+          if (!emailRes.success) {
+            console.error('Tier upgrade approval email failed:', emailRes.error);
+          }
+        })
+        .catch((emailErr) => {
+          console.error('Tier upgrade approval email error:', emailErr);
+        });
 
       return { success: true };
     } catch (err: any) {
@@ -3904,6 +4158,36 @@ class AegisStore {
         details: `Rejected ${req.targetTier} KYC request for ${req.accountNumber}.`,
       });
 
+      try {
+        let targetUser = this.getUserById(req.userId);
+        if (!targetUser) {
+          const snap = await getDoc(doc(db, 'users', req.userId));
+          if (snap.exists()) targetUser = snap.data() as UserProfile;
+        }
+        if (targetUser?.email) {
+          dispatchTransactionalEmail({
+            type: 'tier_upgrade_rejected',
+            toEmail: targetUser.email,
+            fullName: `${targetUser.fullName} ${targetUser.surname}`.trim(),
+            accountNumber: req.accountNumber,
+            targetTier: req.targetTier,
+            reason: rejectReason,
+            requestId,
+            idempotencyKey: `tier_upgrade_rejected:${requestId}`,
+          })
+            .then((emailRes) => {
+              if (!emailRes.success) {
+                console.error('Tier upgrade rejection email failed:', emailRes.error);
+              }
+            })
+            .catch((emailErr) => {
+              console.error('Tier upgrade rejection email error:', emailErr);
+            });
+        }
+      } catch (emailErr) {
+        console.error('Tier upgrade rejection lookup error:', emailErr);
+      }
+
       return { success: true };
     } catch (err: any) {
       return { success: false, error: formatFriendlyAppError(err, 'Failed to reject verification.') };
@@ -3944,6 +4228,26 @@ class AegisStore {
         reason: 'Manual tier adjustment',
         details: `Updated ${user.accountNumber} tier from ${prevTier} to ${tier}.`,
       });
+
+      if (prevTier !== tier) {
+        dispatchTransactionalEmail({
+          type: 'tier_upgrade_approved',
+          toEmail: user.email,
+          fullName: `${user.fullName} ${user.surname}`.trim(),
+          accountNumber: user.accountNumber,
+          previousTier: prevTier,
+          newTier: tier,
+          idempotencyKey: `tier_updated:${user.uid}:${tier}:${now}`,
+        })
+          .then((emailRes) => {
+            if (!emailRes.success) {
+              console.error('Tier update email failed:', emailRes.error);
+            }
+          })
+          .catch((emailErr) => {
+            console.error('Tier update email error:', emailErr);
+          });
+      }
 
       return { success: true };
     } catch (err: any) {

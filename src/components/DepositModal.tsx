@@ -9,7 +9,8 @@ import {
   AlertCircle,
   CheckCircle2,
   DollarSign,
-  Loader2
+  Loader2,
+  ArrowLeft
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { UserProfile, FinancialSettings } from '../types';
@@ -146,6 +147,15 @@ export const DepositModal: React.FC<DepositModalProps> = ({
         {/* Header */}
         <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium"
+              aria-label="Back"
+              title="Back"
+            >
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+            </button>
             <BrandLogo variant="emblem" size="sm" theme="dark" />
             <div>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300 block">
@@ -382,11 +392,22 @@ export const DepositModal: React.FC<DepositModalProps> = ({
         <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
           <div className="relative w-full max-w-md bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B]">
             <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-semibold text-sky-300 uppercase tracking-wider block">
-                  {t('depositVerificationTitle')}
-                </span>
-                <h4 className="text-sm font-bold text-white">{t('submitProofOfPayment')}</h4>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowProofModal(false)}
+                  className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium"
+                  aria-label="Back"
+                  title="Back"
+                >
+                  <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+                </button>
+                <div>
+                  <span className="text-[10px] font-semibold text-sky-300 uppercase tracking-wider block">
+                    {t('depositVerificationTitle')}
+                  </span>
+                  <h4 className="text-sm font-bold text-white">{t('submitProofOfPayment')}</h4>
+                </div>
               </div>
               <button
                 type="button"

@@ -35,7 +35,8 @@ import {
   Globe,
   Eye,
   EyeOff,
-  Wallet
+  Wallet,
+  ArrowLeft
 } from 'lucide-react';
 import {
   UserProfile,
@@ -170,10 +171,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newPlanRisk, setNewPlanRisk] = useState<'Conservative' | 'Balanced' | 'Growth'>('Balanced');
   const [planSaving, setPlanSaving] = useState(false);
 
-  // Tier 2 Admin Appointment form (Tier 1 Only)
+  // Tier 2 Admin Appointment & Isolated Provisioning forms (Tier 1 Only)
   const [tier2TargetInput, setTier2TargetInput] = useState('');
   const [tier2Reason, setTier2Reason] = useState('');
   const [teamSaving, setTeamSaving] = useState(false);
+
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminFullName, setNewAdminFullName] = useState('');
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [newAdminReason, setNewAdminReason] = useState('');
+  const [newAdminSaving, setNewAdminSaving] = useState(false);
 
   // Financial Settings & Global Payment Wallets state
   const [formData, setFormData] = useState<FinancialSettings>(settings);
@@ -651,6 +658,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       }
     } finally {
       setTeamSaving(false);
+    }
+  };
+
+  const handleCreateNewTier2Admin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isTier1 || !newAdminEmail.trim() || !newAdminPassword) return;
+    setNewAdminSaving(true);
+    try {
+      const res = await store.createNewTier2AdminAccount({
+        email: newAdminEmail.trim(),
+        fullName: newAdminFullName.trim(),
+        password: newAdminPassword,
+        reason: newAdminReason.trim() || 'Operations Administrator Account',
+      });
+      if (res.success) {
+        showBanner(
+          'success',
+          `Created new Tier 2 Admin account (${newAdminEmail.trim()}) without altering your active session.`
+        );
+        setNewAdminEmail('');
+        setNewAdminFullName('');
+        setNewAdminPassword('');
+        setNewAdminReason('');
+      } else {
+        showBanner('error', res.error || 'Could not create new Tier 2 Admin account.');
+      }
+    } finally {
+      setNewAdminSaving(false);
     }
   };
 
@@ -1182,6 +1217,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* Tab Contents */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        {activeTab !== 'search' && (
+          <div className="mb-4">
+            <button
+              type="button"
+              onClick={() => setActiveTab('search')}
+              className="px-3.5 py-1.5 rounded-lg bg-[#00172e] hover:bg-[#002447] border border-[#003366] text-xs font-bold text-cyan-300 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Customers &amp; Overview</span>
+            </button>
+          </div>
+        )}
         {/* TAB 1: Customer Search, Dossier & Direct Deposit */}
         {activeTab === 'search' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -1314,6 +1361,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="lg:col-span-7 space-y-5">
               {selectedUser ? (
                 <div className="space-y-5">
+                  <div className="flex items-center justify-between lg:hidden">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedUser(null)}
+                      className="px-3.5 py-1.5 rounded-lg bg-[#00172e] hover:bg-[#002447] border border-[#003366] text-xs font-bold text-cyan-300 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Back to Customer List</span>
+                    </button>
+                  </div>
                   {/* Customer Profile Dossier */}
                   <div className="p-6 rounded-2xl bg-[#00172e] border border-[#002b52] shadow-xl space-y-5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#002447] pb-4">
@@ -3596,11 +3653,66 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             ) : (
               <>
                 <form
+                  onSubmit={handleCreateNewTier2Admin}
+                  className="p-4 rounded-xl bg-[#001020] border border-[#003366] space-y-3"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                    <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <UserPlus className="w-4 h-4" /> Create New Second Admin Account (Session-Safe)
+                    </h4>
+                    <span className="text-[11px] text-slate-400">
+                      Provisioned in an isolated session &mdash; keeps you signed in
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                    <input
+                      type="email"
+                      required
+                      value={newAdminEmail}
+                      onChange={(e) => setNewAdminEmail(e.target.value)}
+                      placeholder="New Admin Email"
+                      className="bg-[#00172e] border border-[#003866] rounded-lg px-3 py-2 text-white font-mono"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={newAdminFullName}
+                      onChange={(e) => setNewAdminFullName(e.target.value)}
+                      placeholder="Administrator Full Name"
+                      className="bg-[#00172e] border border-[#003866] rounded-lg px-3 py-2 text-white"
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={newAdminPassword}
+                      onChange={(e) => setNewAdminPassword(e.target.value)}
+                      placeholder="Temp Password (min 8 chars)"
+                      className="bg-[#00172e] border border-[#003866] rounded-lg px-3 py-2 text-white font-mono"
+                    />
+                    <input
+                      type="text"
+                      value={newAdminReason}
+                      onChange={(e) => setNewAdminReason(e.target.value)}
+                      placeholder="Role / Department (optional)"
+                      className="bg-[#00172e] border border-[#003866] rounded-lg px-3 py-2 text-white"
+                    />
+                    <button
+                      type="submit"
+                      disabled={newAdminSaving}
+                      className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black uppercase tracking-wider disabled:opacity-50 cursor-pointer"
+                    >
+                      {newAdminSaving ? 'Creating...' : 'Create Admin Account'}
+                    </button>
+                  </div>
+                </form>
+
+                <form
                   onSubmit={handleCreateTier2Admin}
                   className="p-4 rounded-xl bg-[#001020] border border-[#003366] space-y-3"
                 >
                   <h4 className="text-xs font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <UserPlus className="w-4 h-4" /> Appoint Tier 2 Operations Administrator
+                    <UserPlus className="w-4 h-4" /> Promote Existing Account to Tier 2 Administrator
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                     <input
@@ -3621,7 +3733,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       type="submit"
                       disabled={teamSaving}
-                      className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black uppercase tracking-wider"
+                      className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black uppercase tracking-wider cursor-pointer"
                     >
                       {teamSaving ? 'Appointing...' : 'Grant Tier 2 Access'}
                     </button>

@@ -12,7 +12,8 @@ import {
   Building2,
   Calendar,
   Layers,
-  ArrowRight
+  ArrowRight,
+  ArrowLeft
 } from 'lucide-react';
 import { BankTransaction } from '../types';
 import { BrandLogo } from './BrandLogo';
@@ -102,6 +103,15 @@ export const TransactionReceiptModal: React.FC<TransactionReceiptModalProps> = (
         {/* Top Control Bar (Hidden when printing) */}
         <div className="px-5 py-3 bg-[#0A2540] text-white flex items-center justify-between border-b border-[#163859] print:hidden">
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium"
+              aria-label="Back"
+              title="Back"
+            >
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+            </button>
             <FileText className="w-4 h-4 text-sky-300" />
             <span className="text-xs font-bold uppercase tracking-wider">
               {t('officialElectronicAdvice')}

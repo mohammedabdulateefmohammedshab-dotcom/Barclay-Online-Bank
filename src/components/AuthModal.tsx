@@ -28,6 +28,9 @@ interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialMode?: 'login' | 'register' | 'forgot';
+  resetOobCode?: string | null;
+  prefillEmail?: string | null;
+  prefillInfoMessage?: string | null;
   onSuccess: (
     user: UserProfile | null,
     adminRecord?: AdminRoleRecord | null,
@@ -39,22 +42,58 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   onClose,
   initialMode = 'login',
+  resetOobCode = null,
+  prefillEmail = null,
+  prefillInfoMessage = null,
   onSuccess
 }) => {
   const { t } = useI18n();
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
+  const [activeOobCode, setActiveOobCode] = useState<string | null>(resetOobCode);
+  const [oobEmail, setOobEmail] = useState('');
+  const [oobNewPassword, setOobNewPassword] = useState('');
+  const [oobConfirmPassword, setOobConfirmPassword] = useState('');
+  const [oobValidating, setOobValidating] = useState(false);
 
   React.useEffect(() => {
     if (isOpen) {
-      setMode(initialMode);
+      setMode(resetOobCode ? 'forgot' : initialMode);
       setErrorMessage('');
-      setInfoMessage('');
-      setRecoveryStep('request');
+      setInfoMessage(prefillInfoMessage || '');
+      setRecoveryStep(resetOobCode ? 'resetOob' : 'request');
       setRecoveryChallengeToken('');
       setRecoveryMaskedEmail('');
       setRecoveryCode('');
+      setActiveOobCode(resetOobCode);
+      setOobNewPassword('');
+      setOobConfirmPassword('');
+      if (prefillEmail) {
+        setLoginIdentifier(prefillEmail);
+      }
+
+      if (resetOobCode) {
+        setOobValidating(true);
+        store
+          .verifyInAppPasswordResetCode(resetOobCode)
+          .then((res) => {
+            if (res.success && res.email) {
+              setOobEmail(res.email);
+            } else {
+              setErrorMessage(
+                res.error || 'This password reset link is invalid or has expired. Please request a new verification code.'
+              );
+              setRecoveryStep('request');
+              setActiveOobCode(null);
+            }
+          })
+          .finally(() => {
+            setOobValidating(false);
+          });
+      } else {
+        setOobEmail('');
+      }
     }
-  }, [isOpen, initialMode]);
+  }, [isOpen, initialMode, resetOobCode, prefillEmail, prefillInfoMessage]);
 
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -74,9 +113,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginSecret, setLoginSecret] = useState('');
 
-  // Forgot Password State (Verified 6-digit Brevo OTP)
+  // Forgot Password State (Verified 6-digit Gmail SMTP OTP + In-App oobCode Reset)
   const [recoveryIdentifier, setRecoveryIdentifier] = useState('');
-  const [recoveryStep, setRecoveryStep] = useState<'request' | 'verify' | 'completed'>('request');
+  const [recoveryStep, setRecoveryStep] = useState<'request' | 'verify' | 'resetOob' | 'completed'>('request');
   const [recoveryChallengeToken, setRecoveryChallengeToken] = useState('');
   const [recoveryMaskedEmail, setRecoveryMaskedEmail] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
@@ -162,7 +201,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    if (!loginSecret.trim()) {
+    if (!loginSecret) {
       setErrorMessage('Please enter your account password.');
       return;
     }
@@ -257,6 +296,56 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+  const handleConfirmInAppReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setInfoMessage('');
+
+    const hasResetLetters = /[a-zA-Z]/.test(oobNewPassword);
+    const hasResetNumbers = /[0-9]/.test(oobNewPassword);
+    const hasResetSpecial = /[!?. :/$&@#^*_\-+=]/.test(oobNewPassword);
+    if (!hasResetLetters || !hasResetNumbers || !hasResetSpecial || oobNewPassword.length < 8) {
+      setErrorMessage('Password must contain at least 8 characters, letters, numbers, and at least one special character.');
+      return;
+    }
+    if (oobNewPassword !== oobConfirmPassword) {
+      setErrorMessage('Passwords do not match. Please re-enter both fields identically.');
+      return;
+    }
+    if (!activeOobCode) {
+      setErrorMessage('Password reset session expired. Please request a new verification code.');
+      setRecoveryStep('request');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const confirmRes = await store.confirmInAppPasswordReset(activeOobCode, oobNewPassword);
+      if (!confirmRes.success || !confirmRes.email) {
+        setErrorMessage(confirmRes.error || 'Unable to set your new password. Please request a new reset code.');
+        return;
+      }
+
+      // Immediately verify & sign in with the newly set password using the exact same Firebase Auth instance
+      const signInRes = await store.loginUser(confirmRes.email, oobNewPassword);
+      if (!signInRes.error && (signInRes.user || signInRes.adminRecord)) {
+        onSuccess(signInRes.user, signInRes.adminRecord || null, signInRes.role);
+        onClose();
+        return;
+      }
+
+      setLoginIdentifier(confirmRes.email);
+      setLoginSecret('');
+      setActiveOobCode(null);
+      setMode('login');
+      setInfoMessage(`Password updated for ${confirmRes.email}. You may now sign in with your new password.`);
+    } catch (err: unknown) {
+      setErrorMessage(formatFriendlyAuthError(err, 'Unable to reset your password right now.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const copyAccountNumber = (acc: string) => {
     navigator.clipboard.writeText(acc);
     setCopiedAcc(true);
@@ -290,8 +379,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
         <div className="relative w-full max-w-lg bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B] text-center">
-          <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-center">
+          <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setRegisteredUser(null)}
+              className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium"
+              aria-label="Back"
+            >
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+              <span>Back</span>
+            </button>
             <BrandLogo variant="horizontal" size="md" theme="dark" />
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label={t('close')}
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           <div className="p-6 sm:p-8">
@@ -374,7 +480,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       <div className="relative w-full max-w-md bg-white border border-[#E2E8F0] rounded-xl shadow-2xl overflow-hidden text-[#1E293B]">
         {/* Corporate Navy Header */}
         <div className="px-6 py-4 flex items-center justify-between bg-[#0A2540] text-white">
-          <BrandLogo variant="horizontal" size="md" theme="dark" />
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (mode === 'forgot' && recoveryStep === 'verify') {
+                  setRecoveryStep('request');
+                  setErrorMessage('');
+                  setInfoMessage('');
+                } else if (mode === 'forgot' || mode === 'register') {
+                  setMode('login');
+                  setRecoveryStep('request');
+                  setErrorMessage('');
+                  setInfoMessage('');
+                } else {
+                  onClose();
+                }
+              }}
+              className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium"
+              aria-label="Back"
+              title="Back"
+            >
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+              <span className="hidden sm:inline">Back</span>
+            </button>
+            <BrandLogo variant="horizontal" size="md" theme="dark" />
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -800,6 +931,91 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </form>
           )}
 
+          {mode === 'forgot' && recoveryStep === 'resetOob' && (
+            <form onSubmit={handleConfirmInAppReset} className="space-y-4">
+              {oobValidating ? (
+                <div className="py-6 text-center text-xs text-[#475569]">
+                  Verifying secure password reset link...
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs text-[#475569] leading-relaxed">
+                    Create a new password for <strong dir="ltr" className="text-[#0A2540]">{oobEmail || 'your account'}</strong>. Once saved, you will be signed in directly.
+                  </p>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1E293B] mb-1">
+                      New Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute start-3 top-2.5 w-4 h-4 text-[#64748B]" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        dir="ltr"
+                        value={oobNewPassword}
+                        onChange={(e) => setOobNewPassword(e.target.value)}
+                        placeholder={t('passwordPlaceholder')}
+                        className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg ps-9 pe-10 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute end-3 top-2.5 text-[#64748B] hover:text-[#0A2540] cursor-pointer"
+                        aria-label="Toggle password visibility"
+                      >
+                        {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1E293B] mb-1">
+                      Confirm New Password
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute start-3 top-2.5 w-4 h-4 text-[#64748B]" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        dir="ltr"
+                        value={oobConfirmPassword}
+                        onChange={(e) => setOobConfirmPassword(e.target.value)}
+                        placeholder="Re-enter your new password"
+                        className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg ps-9 pe-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <span>{loading ? t('processing') : 'Save New Password & Sign In'}</span>
+                    <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+                  </button>
+
+                  <div className="text-center pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveOobCode(null);
+                        setRecoveryStep('request');
+                        setMode('login');
+                        setErrorMessage('');
+                      }}
+                      className="text-xs font-medium text-[#0052CC] hover:underline flex items-center justify-center gap-1 mx-auto cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+                      <span>{t('backToSignIn')}</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </form>
+          )}
+
           {mode === 'forgot' && recoveryStep === 'completed' && (
             <div className="space-y-4 text-center py-2">
               <div className="w-11 h-11 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#047857] mx-auto flex items-center justify-center">
@@ -817,8 +1033,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onClick={() => setMode('login')}
                 className="w-full py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
+                <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
                 <span>{t('returnToSignIn')}</span>
-                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
               </button>
             </div>
           )}

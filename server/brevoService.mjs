@@ -740,6 +740,13 @@ function buildCanonicalDedupKey(body, uid, toEmail) {
     const idPart = body.withdrawalId || body.txId;
     return idPart ? `${body.type}:${idPart}` : null;
   }
+  if (
+    body.type === 'tier_upgrade_submitted' ||
+    body.type === 'tier_upgrade_approved' ||
+    body.type === 'tier_upgrade_rejected'
+  ) {
+    return body.requestId ? `${body.type}:${body.requestId}` : null;
+  }
   return null;
 }
 
@@ -1409,6 +1416,200 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
         toEmail,
         toName: fullName,
         subject: `Withdrawal ${normalizedStatus}: $${formattedAmount} ${currency} (Ref: ${reference})`,
+        htmlContent,
+        textContent,
+      });
+
+      return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
+    }
+
+    if (body.type === 'tier_upgrade_submitted') {
+      const authorized = await verifyCallerMatchesEmail(decoded.uid, callerEmail, toEmail, token);
+      if (!authorized) {
+        return { status: 403, data: { success: false, error: 'Unauthorized tier upgrade notification target.' } };
+      }
+
+      const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
+      const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
+      const targetTier = String(body.targetTier || '').trim();
+      if (targetTier !== 'Tier 2' && targetTier !== 'Tier 3') {
+        return { status: 400, data: { success: false, error: 'Valid target tier (Tier 2 or Tier 3) is required.' } };
+      }
+
+      const verifCheck = await verifyStoredRecordStatus(
+        ['verification_requests'],
+        body.requestId,
+        token,
+        ['Pending Review', 'Approved'],
+        toEmail
+      );
+      if (!verifCheck.ok) {
+        return { status: 400, data: { success: false, error: verifCheck.error } };
+      }
+
+      const docLabel = String(
+        body.documentType || (targetTier === 'Tier 2' ? 'Biometric Facial Photo' : 'Government-Issued ID')
+      )
+        .trim()
+        .slice(0, 80);
+
+      const htmlContent = buildInstitutionalEmailHtml({
+        eyebrow: 'Account Tier Verification',
+        heading: `${targetTier} Upgrade Submission Received`,
+        bodyHtml: `
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+            Dear ${escapeHtml(fullName)}, we have received your <strong>${escapeHtml(targetTier)}</strong> identity verification submission for review.
+          </p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Requested Tier</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(targetTier)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Verification Method</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(docLabel)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Status</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;color:#B45309;text-align:right;border-bottom:1px solid #E2E8F0;">Pending Compliance Review</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;">Account Number</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;">${escapeHtml(accountNumber || 'Primary Account')}</td>
+            </tr>
+          </table>
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
+            You will receive an automatic email update as soon as our compliance team finalizes your ${escapeHtml(targetTier)} review.
+          </p>
+        `,
+      });
+
+      const textContent = `Barclay Online Bank — ${targetTier} Upgrade Submission Received\n\nDear ${fullName},\nWe have received your ${targetTier} verification submission (${docLabel}) for account ${accountNumber}.\nStatus: Pending Compliance Review.`;
+
+      const res = await sendGmailEmail({
+        toEmail,
+        toName: fullName,
+        subject: `Barclay Online Bank — ${targetTier} Upgrade Request Received`,
+        htmlContent,
+        textContent,
+      });
+
+      return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
+    }
+
+    if (body.type === 'tier_upgrade_approved') {
+      const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
+      if (!isAdmin) {
+        return { status: 403, data: { success: false, error: 'Administrator clearance required to send tier upgrade confirmations.' } };
+      }
+
+      const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
+      const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
+      const newTier = String(body.newTier || '').trim();
+      const previousTier = String(body.previousTier || 'Tier 1').trim();
+      if (!['Tier 1', 'Tier 2', 'Tier 3'].includes(newTier)) {
+        return { status: 400, data: { success: false, error: 'Valid account tier is required.' } };
+      }
+
+      if (body.requestId) {
+        const verifCheck = await verifyStoredRecordStatus(
+          ['verification_requests'],
+          body.requestId,
+          token,
+          ['Approved'],
+          toEmail
+        );
+        if (!verifCheck.ok) {
+          return { status: 400, data: { success: false, error: verifCheck.error } };
+        }
+      }
+
+      const htmlContent = buildInstitutionalEmailHtml({
+        eyebrow: 'Account Tier Upgraded',
+        heading: `Your Account Is Now ${newTier}`,
+        bodyHtml: `
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+            Dear ${escapeHtml(fullName)}, your Barclay Online Bank verification has been approved and your account has been upgraded to <strong>${escapeHtml(newTier)}</strong>.
+          </p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">New Account Tier</td>
+              <td style="padding:12px 16px;font-size:14px;font-weight:700;color:#047857;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(newTier)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Previous Tier</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#475569;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(previousTier)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;">Account Number</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;">${escapeHtml(accountNumber || 'Primary Account')}</td>
+            </tr>
+          </table>
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
+            Your updated daily and monthly transfer limits are active immediately inside your Barclay Online Bank dashboard.
+          </p>
+        `,
+      });
+
+      const textContent = `Barclay Online Bank — Account Upgraded to ${newTier}\n\nDear ${fullName},\nYour account (${accountNumber}) has been upgraded from ${previousTier} to ${newTier}. Your higher limits are now active.`;
+
+      const res = await sendGmailEmail({
+        toEmail,
+        toName: fullName,
+        subject: `Account Upgraded to ${newTier} — Barclay Online Bank`,
+        htmlContent,
+        textContent,
+      });
+
+      return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
+    }
+
+    if (body.type === 'tier_upgrade_rejected') {
+      const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
+      if (!isAdmin) {
+        return { status: 403, data: { success: false, error: 'Administrator clearance required to send tier verification notices.' } };
+      }
+
+      const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
+      const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
+      const targetTier = String(body.targetTier || 'Tier 2').trim();
+      const reason = String(body.reason || 'Document clarity verification could not be completed.').trim().slice(0, 300);
+
+      if (body.requestId) {
+        const verifCheck = await verifyStoredRecordStatus(
+          ['verification_requests'],
+          body.requestId,
+          token,
+          ['Rejected'],
+          toEmail
+        );
+        if (!verifCheck.ok) {
+          return { status: 400, data: { success: false, error: verifCheck.error } };
+        }
+      }
+
+      const htmlContent = buildInstitutionalEmailHtml({
+        eyebrow: 'Verification Review Update',
+        heading: `${targetTier} Verification Requires Resubmission`,
+        bodyHtml: `
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+            Dear ${escapeHtml(fullName)}, your recent <strong>${escapeHtml(targetTier)}</strong> verification submission for account <strong>${escapeHtml(accountNumber || 'Primary Account')}</strong> could not be approved at this time.
+          </p>
+          <div style="margin:14px 0;padding:14px 16px;background-color:#FEF2F2;border-left:4px solid #B91C1C;border-radius:6px;font-size:13px;line-height:1.6;color:#7F1D1D;">
+            <strong>Reason:</strong> ${escapeHtml(reason)}
+          </div>
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
+            Please sign in to your dashboard and submit clear verification documentation, or contact Barclay Client Support at ${escapeHtml(getSenderConfig().email)}.
+          </p>
+        `,
+      });
+
+      const textContent = `Barclay Online Bank — ${targetTier} Verification Update\n\nDear ${fullName},\nYour ${targetTier} verification submission for account ${accountNumber} was declined.\nReason: ${reason}`;
+
+      const res = await sendGmailEmail({
+        toEmail,
+        toName: fullName,
+        subject: `${targetTier} Verification Update — Barclay Online Bank`,
         htmlContent,
         textContent,
       });

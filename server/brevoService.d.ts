@@ -104,6 +104,37 @@ export type TransactionalEmailRequest =
       idempotencyKey?: string;
     }
   | {
+      type: 'tier_upgrade_submitted';
+      toEmail: string;
+      fullName: string;
+      accountNumber: string;
+      targetTier: 'Tier 2' | 'Tier 3';
+      verificationType?: 'facial' | 'government_id';
+      documentType?: string;
+      requestId?: string;
+      idempotencyKey?: string;
+    }
+  | {
+      type: 'tier_upgrade_approved';
+      toEmail: string;
+      fullName: string;
+      accountNumber: string;
+      previousTier?: string;
+      newTier: string;
+      requestId?: string;
+      idempotencyKey?: string;
+    }
+  | {
+      type: 'tier_upgrade_rejected';
+      toEmail: string;
+      fullName: string;
+      accountNumber: string;
+      targetTier: string;
+      reason?: string;
+      requestId?: string;
+      idempotencyKey?: string;
+    }
+  | {
       type: 'security_alert';
       toEmail: string;
       fullName?: string;

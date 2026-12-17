@@ -131,6 +131,9 @@ export default function App() {
   // Modals state
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register' | 'forgot'>('login');
+  const [resetOobCode, setResetOobCode] = useState<string | null>(null);
+  const [authPrefillEmail, setAuthPrefillEmail] = useState<string | null>(null);
+  const [authPrefillInfo, setAuthPrefillInfo] = useState<string | null>(null);
   const [depositModalOpen, setDepositModalOpen] = useState(false);
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [withdrawalModalOpen, setWithdrawalModalOpen] = useState(false);
@@ -268,6 +271,34 @@ export default function App() {
     };
   }, []);
 
+  // Detect Firebase password reset callback links (?mode=resetPassword&oobCode=... or ?authMode=resetPassword)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const modeParam = params.get('mode');
+    const oobParam = params.get('oobCode');
+    const authModeParam = params.get('authMode');
+    const emailParam = params.get('email');
+
+    if (modeParam === 'resetPassword' && oobParam) {
+      setResetOobCode(oobParam);
+      setAuthInitialMode('forgot');
+      setAuthPrefillEmail(emailParam || null);
+      setAuthPrefillInfo(null);
+      setAuthModalOpen(true);
+      window.history.replaceState(null, '', window.location.pathname || '/');
+    } else if (authModeParam === 'resetPassword') {
+      setResetOobCode(null);
+      setAuthInitialMode('login');
+      setAuthPrefillEmail(emailParam || null);
+      setAuthPrefillInfo(
+        'Password reset confirmed. Please sign in using your new password.'
+      );
+      setAuthModalOpen(true);
+      window.history.replaceState(null, '', window.location.pathname || '/');
+    }
+  }, []);
+
   const userTransactions = currentUser
     ? transactions.filter((t) => t.userId === currentUser.uid)
     : [];
@@ -295,6 +326,8 @@ export default function App() {
   const unreadCount = userNotifications.filter((n) => !n.read).length;
 
   const handleOpenAuth = (mode: 'login' | 'register' | 'forgot') => {
+    setResetOobCode(null);
+    setAuthPrefillInfo(null);
     setAuthInitialMode(mode);
     setAuthModalOpen(true);
   };
@@ -503,8 +536,15 @@ export default function App() {
       {/* Unified User & Admin Login / Registration Modal */}
       <AuthModal
         isOpen={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setResetOobCode(null);
+          setAuthPrefillInfo(null);
+        }}
         initialMode={authInitialMode}
+        resetOobCode={resetOobCode}
+        prefillEmail={authPrefillEmail}
+        prefillInfoMessage={authPrefillInfo}
         onSuccess={(user, adminRecord, role?: AuthRole) => {
           if (adminRecord) setActiveAdmin(adminRecord);
           if (user) {

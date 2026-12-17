@@ -17,7 +17,8 @@ import {
   Copy,
   Check,
   TrendingUp,
-  Gift
+  Gift,
+  ArrowLeft
 } from 'lucide-react';
 import { UserProfile } from '../types';
 import { BrandLogo } from './BrandLogo';
@@ -228,7 +229,18 @@ export const CustomerNavDrawer: React.FC<CustomerNavDrawerProps> = ({
         <div className="w-screen max-w-md bg-white border-s border-[#E2E8F0] shadow-2xl flex flex-col text-[#1E293B]">
           {/* Corporate Navy Header */}
           <div className="p-5 bg-[#0A2540] text-white flex items-center justify-between shrink-0">
-            <BrandLogo variant="horizontal" size="sm" theme="dark" />
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium"
+                aria-label="Back"
+                title="Back"
+              >
+                <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+              </button>
+              <BrandLogo variant="horizontal" size="sm" theme="dark" />
+            </div>
             <button
               type="button"
               onClick={onClose}

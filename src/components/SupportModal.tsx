@@ -6,7 +6,8 @@ import {
   Mail,
   ShieldCheck,
   Lock,
-  MessageSquare
+  MessageSquare,
+  ArrowLeft
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { UserProfile, ChatMessage } from '../types';
@@ -100,6 +101,15 @@ export const SupportModal: React.FC<SupportModalProps> = ({
         {/* Header */}
         <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium"
+              aria-label="Back"
+              title="Back"
+            >
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+            </button>
             <BrandLogo variant="horizontal" size="sm" theme="dark" showTagline={false} />
             <div>
               <div className="flex items-center gap-2">

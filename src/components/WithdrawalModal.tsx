@@ -7,7 +7,8 @@ import {
   ArrowRight,
   CheckCircle2,
   ShieldAlert,
-  Mail
+  Mail,
+  ArrowLeft
 } from 'lucide-react';
 import { UserProfile, FinancialSettings, BankTransaction } from '../types';
 import { store, formatFriendlyAppError } from '../lib/store';
@@ -86,6 +87,15 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
         <div className="relative w-full max-w-md bg-white border border-rose-200 rounded-xl shadow-2xl p-6 sm:p-7 text-[#1E293B] text-center space-y-5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute start-4 top-4 p-1.5 rounded-md text-[#64748B] hover:text-[#0A2540] cursor-pointer flex items-center gap-1 text-xs font-semibold"
+            aria-label="Back"
+          >
+            <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+            <span>Back</span>
+          </button>
           <button
             type="button"
             onClick={onClose}
@@ -192,6 +202,15 @@ export const WithdrawalModal: React.FC<WithdrawalModalProps> = ({
         {/* Header */}
         <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Back"
+              title="Back"
+            >
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+            </button>
             <BrandLogo variant="emblem" size="sm" theme="dark" />
             <div>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300 block">

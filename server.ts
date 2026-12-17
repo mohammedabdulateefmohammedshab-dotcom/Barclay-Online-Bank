@@ -23,6 +23,7 @@ async function startServer() {
       res.json({
         ok: true,
         provider: status.provider,
+        smtpConfigured: configured && status.emailConfigured,
         emailConfigured: configured && status.emailConfigured,
         gmailUserConfigured: status.gmailUserConfigured,
         gmailAppPasswordConfigured: status.gmailAppPasswordConfigured,

@@ -8,7 +8,8 @@ import {
   FileText,
   ArrowRight,
   UserCheck,
-  Loader2
+  Loader2,
+  ArrowLeft
 } from 'lucide-react';
 import { UserProfile, FinancialSettings } from '../types';
 import { store, formatFriendlyAppError } from '../lib/store';
@@ -165,6 +166,15 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
         {/* Header */}
         <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => (useCamera ? setUseCamera(false) : onClose())}
+              className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Back"
+              title="Back"
+            >
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+            </button>
             <BrandLogo variant="emblem" size="sm" theme="dark" />
             <div>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300 block">
@@ -297,9 +307,10 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setUseCamera(false)}
-                          className="px-3 py-2 bg-[#E2E8F0] hover:bg-[#CBD5E1] text-[#1E293B] rounded-md text-xs font-semibold cursor-pointer"
+                          className="px-3 py-2 bg-[#E2E8F0] hover:bg-[#CBD5E1] text-[#1E293B] rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer"
                         >
-                          {t('cancel')}
+                          <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+                          <span>Back</span>
                         </button>
                       </div>
                     </div>

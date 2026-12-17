@@ -56,7 +56,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
     setErrorMessage('');
     setInfoMessage('');
 
-    if (!email.trim() || !password.trim()) {
+    if (!email.trim() || !password) {
       setErrorMessage('Please enter both your administrator email address and password.');
       return;
     }
@@ -189,9 +189,26 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
       <div className="relative z-10 max-w-md w-full mx-auto my-8">
         <div className="bg-[#0b1120] border border-cyan-500/25 rounded-3xl shadow-2xl shadow-black/70 overflow-hidden">
           <div className="px-6 pt-6 pb-5 bg-[#070b15] border-b border-white/[0.08]">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 text-[10px] font-black uppercase tracking-wider mb-3">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{t('adminPortalTitle')}</span>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 text-[10px] font-black uppercase tracking-wider">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>{t('adminPortalTitle')}</span>
+              </div>
+              {view === 'setup' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setView('login');
+                    setErrorMessage('');
+                    setInfoMessage('');
+                    setShowResetPrompt(false);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0e1526] hover:bg-[#15203a] border border-white/10 text-[11px] font-semibold text-slate-300 hover:text-white transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+                  <span>Back</span>
+                </button>
+              )}
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
               {view === 'login' ? t('adminLoginTitle') : t('adminSetupTitle')}

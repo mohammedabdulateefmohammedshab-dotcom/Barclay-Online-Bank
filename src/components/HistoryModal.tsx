@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Clock, Search, ArrowUpRight, ArrowDownLeft, FileText } from 'lucide-react';
+import { X, Clock, Search, ArrowUpRight, ArrowDownLeft, FileText, ArrowLeft } from 'lucide-react';
 import { BankTransaction } from '../types';
 import { useI18n } from '../lib/i18nContext';
 
@@ -56,6 +56,15 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
         {/* Header */}
         <div className="px-6 py-4 bg-[#0A2540] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-md text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium"
+              aria-label="Back"
+              title="Back"
+            >
+              <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+            </button>
             <div className="w-9 h-9 rounded-lg bg-[#0052CC] flex items-center justify-center text-white">
               <Clock className="w-4 h-4" />
             </div>
