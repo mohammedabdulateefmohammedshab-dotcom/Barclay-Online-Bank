@@ -910,4 +910,5 @@ export const arTranslations: Record<TranslationKey, string> = {
   passwordUpdatedDescBefore: 'تم تحديث كلمة المرور لحساب',
   passwordUpdatedDescAfter: '. يُرجى تسجيل الدخول باستخدام كلمة المرور الجديدة.',
   verifyingResetSession: 'جارٍ التحقق من جلسة إعادة تعيين كلمة المرور الآمنة...',
+  welcomeBackHeading: 'مرحبًا بعودتك',
 };

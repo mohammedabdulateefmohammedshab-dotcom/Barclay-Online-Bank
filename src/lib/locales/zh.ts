@@ -865,4 +865,5 @@ export const zhTranslations: Record<TranslationKey, string> = {
   passwordUpdatedDescBefore: '您的账户密码已更新：',
   passwordUpdatedDescAfter: '。请使用新密码登录。',
   verifyingResetSession: '正在验证安全密码重置会话...',
+  welcomeBackHeading: '欢迎回来',
 };

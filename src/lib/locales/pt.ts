@@ -893,4 +893,5 @@ export const ptTranslations: Record<TranslationKey, string> = {
   passwordUpdatedDescBefore: 'A sua palavra-passe para',
   passwordUpdatedDescAfter: 'foi atualizada. Inicie sessão com a sua nova palavra-passe.',
   verifyingResetSession: 'A verificar sessão segura de redefinição...',
+  welcomeBackHeading: 'Bem-vindo de volta',
 };

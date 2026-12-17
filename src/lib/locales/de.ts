@@ -892,4 +892,5 @@ export const deTranslations: Record<TranslationKey, string> = {
   passwordUpdatedDescBefore: 'Ihr Passwort für',
   passwordUpdatedDescAfter: 'wurde aktualisiert. Bitte melden Sie sich mit Ihrem neuen Passwort an.',
   verifyingResetSession: 'Sichere Zurücksetzungs-Sitzung wird überprüft...',
+  welcomeBackHeading: 'Willkommen zurück',
 };

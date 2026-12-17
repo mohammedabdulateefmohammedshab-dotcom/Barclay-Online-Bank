@@ -893,4 +893,5 @@ export const esTranslations: Record<TranslationKey, string> = {
   passwordUpdatedDescBefore: 'Su contraseña para',
   passwordUpdatedDescAfter: 'ha sido actualizada. Por favor inicie sesión con su nueva contraseña.',
   verifyingResetSession: 'Verificando sesión segura de restablecimiento...',
+  welcomeBackHeading: 'Bienvenido de nuevo',
 };

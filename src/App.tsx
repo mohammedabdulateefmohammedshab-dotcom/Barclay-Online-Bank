@@ -355,12 +355,115 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#F4F6F9] text-[#1E293B] flex flex-col items-center justify-center gap-4">
-        <BrandLogo variant="emblem" size="md" theme="light" />
-        <div className="w-7 h-7 border-2 border-[#0A2540] border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs font-semibold text-[#64748B] tracking-wider uppercase">
-          {t('restoringSession')}
-        </p>
+      <div
+        role="status"
+        aria-live="polite"
+        className="min-h-screen bg-gradient-to-b from-[#F8FAFC] via-[#F4F6F9] to-[#EBF1F8] text-[#0A2540] flex flex-col items-center justify-center px-6 py-12 relative overflow-hidden"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgba(0,82,204,0.07),transparent_60%)]"
+        />
+
+        <div className="relative z-10 flex flex-col items-center text-center max-w-xs sm:max-w-sm w-full">
+          <div className="relative flex items-center justify-center w-28 h-28 sm:w-32 sm:h-32">
+            <div
+              aria-hidden="true"
+              className="absolute inset-2.5 rounded-full bg-[#0052CC]/10 blur-md animate-barclay-halo"
+            />
+
+            <svg
+              viewBox="0 0 120 120"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="barclayLoadingRing" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#0052CC" />
+                  <stop offset="60%" stopColor="#0A2540" />
+                  <stop offset="100%" stopColor="#38BDF8" />
+                </linearGradient>
+              </defs>
+
+              <circle
+                cx="60"
+                cy="60"
+                r="53"
+                fill="none"
+                stroke="#CBD5E1"
+                strokeOpacity="0.5"
+                strokeWidth="2.2"
+              />
+
+              <g className="animate-barclay-orbit">
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="53"
+                  fill="none"
+                  stroke="url(#barclayLoadingRing)"
+                  strokeWidth="2.75"
+                  strokeLinecap="round"
+                  className="animate-barclay-arc"
+                />
+              </g>
+
+              <g className="animate-barclay-orbit-slow">
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="57"
+                  fill="none"
+                  stroke="#38BDF8"
+                  strokeOpacity="0.45"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeDasharray="24 334"
+                />
+              </g>
+            </svg>
+
+            <div className="relative z-10 w-20 h-20 sm:w-[88px] sm:h-[88px] rounded-full bg-white shadow-[0_14px_34px_-10px_rgba(10,37,64,0.16)] ring-1 ring-[#0A2540]/[0.06] flex items-center justify-center">
+              <BrandLogo variant="emblem" size="md" theme="light" />
+            </div>
+          </div>
+
+          <h1 className="mt-7 text-[22px] sm:text-[26px] font-bold tracking-[-0.02em] text-[#0A2540] leading-snug">
+            {t('welcomeBackHeading')}
+          </h1>
+
+          <div className="mt-2.5 flex items-center justify-center gap-2 text-[13px] sm:text-sm font-medium text-[#475569]">
+            <svg
+              viewBox="0 0 20 20"
+              className="w-3.5 h-3.5 shrink-0 animate-barclay-orbit"
+              aria-hidden="true"
+            >
+              <circle
+                cx="10"
+                cy="10"
+                r="7.5"
+                fill="none"
+                stroke="#CBD5E1"
+                strokeWidth="2.2"
+              />
+              <circle
+                cx="10"
+                cy="10"
+                r="7.5"
+                fill="none"
+                stroke="#0052CC"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeDasharray="16 32"
+              />
+            </svg>
+            <span>{t('restoringSession')}</span>
+          </div>
+
+          <p className="mt-8 text-[11px] font-semibold tracking-[0.18em] uppercase text-[#64748B]">
+            {t('brandShort')} <span aria-hidden="true" className="mx-1.5 text-[#94A3B8]">·</span> {t('onlineBankSub')}
+          </p>
+        </div>
       </div>
     );
   }

@@ -922,6 +922,7 @@ export const enTranslations = {
   passwordUpdatedDescBefore: 'Your password for',
   passwordUpdatedDescAfter: 'has been updated. Please sign in with your new password.',
   verifyingResetSession: 'Verifying secure password reset session...',
+  welcomeBackHeading: 'Welcome back',
 } as const;
 
 export type TranslationKey = keyof typeof enTranslations;

@@ -911,4 +911,5 @@ export const ruTranslations: Record<TranslationKey, string> = {
   passwordUpdatedDescBefore: 'Ваш пароль для',
   passwordUpdatedDescAfter: 'был обновлён. Пожалуйста, войдите с новым паролем.',
   verifyingResetSession: 'Проверка защищённой сессии сброса пароля...',
+  welcomeBackHeading: 'С возвращением',
 };

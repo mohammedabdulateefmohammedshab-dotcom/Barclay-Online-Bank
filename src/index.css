@@ -44,3 +44,75 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #94A3B8;
 }
+
+@keyframes barclay-ring-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes barclay-ring-spin-reverse {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes barclay-ring-arc {
+  0% {
+    stroke-dasharray: 42 290;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 128 290;
+    stroke-dashoffset: -72;
+  }
+  100% {
+    stroke-dasharray: 42 290;
+    stroke-dashoffset: -332;
+  }
+}
+
+@keyframes barclay-halo-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.03);
+  }
+}
+
+.animate-barclay-orbit {
+  animation: barclay-ring-spin 1.75s linear infinite;
+  transform-origin: center;
+}
+
+.animate-barclay-orbit-slow {
+  animation: barclay-ring-spin-reverse 4.5s linear infinite;
+  transform-origin: center;
+}
+
+.animate-barclay-arc {
+  animation: barclay-ring-arc 2.1s ease-in-out infinite;
+}
+
+.animate-barclay-halo {
+  animation: barclay-halo-breathe 3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-barclay-orbit,
+  .animate-barclay-orbit-slow,
+  .animate-barclay-arc,
+  .animate-barclay-halo {
+    animation: none;
+  }
+}
