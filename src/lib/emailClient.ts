@@ -121,6 +121,15 @@ export type TransactionalEmailPayload =
       idempotencyKey?: string;
     }
   | {
+      type: 'account_suspended';
+      toEmail: string;
+      fullName: string;
+      accountNumber?: string;
+      userId?: string;
+      reason?: string;
+      idempotencyKey?: string;
+    }
+  | {
       type: 'security_alert';
       toEmail: string;
       fullName?: string;
@@ -190,6 +199,7 @@ export async function verifyRecoveryCodeApi(
 ): Promise<{
   success: boolean;
   verifiedEmail?: string;
+  resetToken?: string;
   message?: string;
   error?: string;
 }> {
@@ -207,6 +217,33 @@ export async function verifyRecoveryCodeApi(
     return {
       success: false,
       error: 'Unable to verify recovery code right now. Please try again.',
+    };
+  }
+}
+
+export async function completePasswordResetApi(
+  resetToken: string,
+  newPassword: string
+): Promise<{
+  success: boolean;
+  email?: string;
+  message?: string;
+  error?: string;
+}> {
+  try {
+    const res = await fetch('/api/auth/complete-password-reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resetToken, newPassword }),
+    });
+    return await parseApiResponse(
+      res,
+      'Unable to update your password right now. Please try again.'
+    );
+  } catch {
+    return {
+      success: false,
+      error: 'Unable to reach password update service. Please check your connection and try again.',
     };
   }
 }

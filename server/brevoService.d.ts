@@ -14,6 +14,13 @@ export interface GmailSmtpVerificationStatus {
   error?: string;
 }
 
+export interface FirebaseAdminAuthVerificationStatus {
+  firebaseAdminConfigured: boolean;
+  firebaseAdminCredentialMode: 'service_account_json' | 'split_env_vars' | 'adc';
+  firebaseAuthVerified: boolean;
+  firebaseAuthError?: string;
+}
+
 export type TransactionalEmailRequest =
     | {
       type: 'registration';
@@ -135,6 +142,15 @@ export type TransactionalEmailRequest =
       idempotencyKey?: string;
     }
   | {
+      type: 'account_suspended';
+      toEmail: string;
+      fullName: string;
+      accountNumber?: string;
+      userId?: string;
+      reason?: string;
+      idempotencyKey?: string;
+    }
+  | {
       type: 'security_alert';
       toEmail: string;
       fullName?: string;
@@ -154,6 +170,7 @@ export function resolveEmailFromIdentifier(identifier: string): Promise<string |
 
 export function verifyGmailSmtpConfiguration(forceRefresh?: boolean): Promise<GmailSmtpVerificationStatus>;
 export function verifyBrevoConfiguration(forceRefresh?: boolean): Promise<GmailSmtpVerificationStatus>;
+export function verifyFirebaseAdminAuthConfiguration(forceRefresh?: boolean): Promise<FirebaseAdminAuthVerificationStatus>;
 
 export function sendGmailEmail(params: {
   toEmail: string;
@@ -188,6 +205,20 @@ export function handleVerifyRecoveryCode(body: { challengeToken?: string; code?:
   data: {
     success: boolean;
     verifiedEmail?: string;
+    resetToken?: string;
+    message?: string;
+    error?: string;
+  };
+}>;
+
+export function handleCompletePasswordReset(body: {
+  resetToken?: string;
+  newPassword?: string;
+}): Promise<{
+  status: number;
+  data: {
+    success: boolean;
+    email?: string;
     message?: string;
     error?: string;
   };

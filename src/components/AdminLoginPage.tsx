@@ -28,11 +28,15 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
   onBackToSite,
 }) => {
   const { t } = useI18n();
-  const [view, setView] = useState<'login' | 'setup'>(initialView);
+  const [view, setView] = useState<'login' | 'setup' | 'recovery'>(initialView);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  const [recoveryChallengeToken, setRecoveryChallengeToken] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [recoveryResetToken, setRecoveryResetToken] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -44,6 +48,9 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
     setErrorMessage('');
     setInfoMessage('');
     setShowResetPrompt(false);
+    setRecoveryChallengeToken('');
+    setRecoveryCode('');
+    setRecoveryResetToken('');
   }, [initialView]);
 
   const hasLetters = /[a-zA-Z]/.test(password);
@@ -130,15 +137,82 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
     }
     setLoading(true);
     try {
-      const res = await store.recoverPassword(email.trim());
-      if (res.error || !res.success) {
-        setErrorMessage(res.error || 'Could not dispatch password reset email.');
+      const res = await store.requestRecoveryCode(email.trim());
+      if (res.error || !res.success || !res.challengeToken) {
+        setErrorMessage(res.error || 'Could not dispatch verification code.');
       } else {
+        setRecoveryChallengeToken(res.challengeToken);
+        setRecoveryCode('');
+        setRecoveryResetToken('');
+        setPassword('');
+        setConfirmPassword('');
+        setView('recovery');
         setInfoMessage(
           res.message ||
-            'Password reset email sent. Use the link in your inbox to set a new password, then sign in.'
+            'A 6-digit verification code has been sent via Barclay Online Bank email. Enter it below.'
         );
       }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyAdminRecoveryCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setInfoMessage('');
+    const cleanCode = recoveryCode.replace(/\D/g, '').trim();
+    if (!/^\d{6}$/.test(cleanCode) || !recoveryChallengeToken) {
+      setErrorMessage('Please enter the 6-digit verification code sent to your email.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await store.verifyRecoveryCode(recoveryChallengeToken, cleanCode);
+      if (!res.success || !res.resetToken) {
+        setErrorMessage(res.error || 'Invalid or expired verification code.');
+        return;
+      }
+      setRecoveryResetToken(res.resetToken);
+      setInfoMessage('Code verified. Enter your new administrator password below.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCompleteAdminPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setInfoMessage('');
+    if (!isPasswordStrong) {
+      setErrorMessage(
+        'Password must be at least 8 characters and include letters, numbers, and a special character.'
+      );
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMessage('Passwords do not match. Please re-enter to confirm.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await store.completePasswordResetWithToken(recoveryResetToken, password);
+      if (!res.success || !res.email) {
+        setErrorMessage(res.error || 'Unable to update administrator password.');
+        return;
+      }
+      const loginRes = await store.verifyAdminLogin(res.email, password);
+      if (!loginRes.error) {
+        onSuccess(loginRes.adminRecord || null, loginRes.adminUser || null);
+        return;
+      }
+      setEmail(res.email);
+      setPassword('');
+      setConfirmPassword('');
+      setRecoveryChallengeToken('');
+      setRecoveryResetToken('');
+      setView('login');
+      setInfoMessage(`Password updated for ${res.email}. You may now sign in.`);
     } finally {
       setLoading(false);
     }
@@ -194,7 +268,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>{t('adminPortalTitle')}</span>
               </div>
-              {view === 'setup' && (
+              {view !== 'login' && (
                 <button
                   type="button"
                   onClick={() => {
@@ -202,6 +276,8 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
                     setErrorMessage('');
                     setInfoMessage('');
                     setShowResetPrompt(false);
+                    setRecoveryChallengeToken('');
+                    setRecoveryResetToken('');
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0e1526] hover:bg-[#15203a] border border-white/10 text-[11px] font-semibold text-slate-300 hover:text-white transition-colors cursor-pointer"
                 >
@@ -211,10 +287,18 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
               )}
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              {view === 'login' ? t('adminLoginTitle') : t('adminSetupTitle')}
+              {view === 'login'
+                ? t('adminLoginTitle')
+                : view === 'recovery'
+                ? 'Administrator Password Recovery'
+                : t('adminSetupTitle')}
             </h1>
             <p className="text-xs text-slate-400 mt-1">
-              {view === 'login' ? t('adminLoginSub') : t('adminSetupSub')}
+              {view === 'login'
+                ? t('adminLoginSub')
+                : view === 'recovery'
+                ? 'Verify your 6-digit Barclay Online Bank security code to set a new password.'
+                : t('adminSetupSub')}
             </p>
           </div>
 
@@ -335,6 +419,106 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
                   </button>
                 </div>
               </form>
+            ) : view === 'recovery' ? (
+              !recoveryResetToken ? (
+                <form onSubmit={handleVerifyAdminRecoveryCode} className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      {t('sixDigitVerificationCode')}
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="absolute start-3 top-2.5 w-4 h-4 text-slate-400" />
+                      <input
+                        type="text"
+                        dir="ltr"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={recoveryCode}
+                        onChange={(e) => setRecoveryCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="••••••"
+                        className="w-full bg-[#071122] border border-[#1a2944] rounded-xl ps-9 pe-3 py-2.5 font-mono text-base tracking-[0.35em] text-white focus:outline-none focus:border-cyan-400"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading || recoveryCode.length !== 6}
+                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:opacity-95 text-white font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
+                  >
+                    {loading ? t('verifyingCode') : t('verify6DigitCode')}
+                  </button>
+                  <div className="flex items-center justify-between pt-1 text-xs">
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={handleSendResetEmail}
+                      className="text-cyan-400 hover:text-cyan-300 font-semibold cursor-pointer"
+                    >
+                      {t('resendCode')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setView('login');
+                        setErrorMessage('');
+                        setInfoMessage('');
+                      }}
+                      className="text-slate-400 hover:text-white font-semibold cursor-pointer"
+                    >
+                      {t('backToAdminLogin')}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <form onSubmit={handleCompleteAdminPasswordReset} className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      {t('newAdminPasswordLabel')}
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="absolute start-3 top-2.5 w-4 h-4 text-slate-400" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        dir="ltr"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={t('newAdminPasswordPlaceholder')}
+                        className="w-full bg-[#071122] border border-[#1a2944] rounded-xl ps-9 pe-10 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute end-3 top-2.5 text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      {t('confirmAdminPasswordLabel')}
+                    </label>
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      dir="ltr"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder={t('reenterAdminPasswordPlaceholder')}
+                      className="w-full bg-[#071122] border border-[#1a2944] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading || !isPasswordStrong || password !== confirmPassword}
+                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
+                  >
+                    {loading ? t('processing') : t('saveNewPasswordAndSignIn')}
+                  </button>
+                </form>
+              )
             ) : (
               <form onSubmit={handleOneTimeSetup} className="space-y-3.5">
                 <div>

@@ -3,9 +3,11 @@ import path from 'node:path';
 import express from 'express';
 import {
   handleAuthenticatedEmailSend,
+  handleCompletePasswordReset,
   handleSendRecoveryCode,
   handleVerifyRecoveryCode,
   isGmailSmtpConfigured,
+  verifyFirebaseAdminAuthConfiguration,
   verifyGmailSmtpConfiguration,
 } from './server/brevoService.mjs';
 
@@ -19,7 +21,10 @@ async function startServer() {
     try {
       const forceRefresh = req.query?.refresh === '1';
       const configured = isGmailSmtpConfigured();
-      const status = await verifyGmailSmtpConfiguration(forceRefresh);
+      const [status, firebaseAdminStatus] = await Promise.all([
+        verifyGmailSmtpConfiguration(forceRefresh),
+        verifyFirebaseAdminAuthConfiguration(forceRefresh),
+      ]);
       res.json({
         ok: true,
         provider: status.provider,
@@ -32,6 +37,10 @@ async function startServer() {
         smtpHost: status.smtpHost,
         smtpPort: status.smtpPort,
         activeSenderDomain: status.activeSenderDomain,
+        firebaseAdminConfigured: firebaseAdminStatus.firebaseAdminConfigured,
+        firebaseAdminCredentialMode: firebaseAdminStatus.firebaseAdminCredentialMode,
+        firebaseAuthVerified: firebaseAdminStatus.firebaseAuthVerified,
+        ...(firebaseAdminStatus.firebaseAuthError ? { firebaseAuthError: firebaseAdminStatus.firebaseAuthError } : {}),
         ...(status.error ? { error: status.error } : {}),
       });
     } catch {
@@ -56,6 +65,16 @@ async function startServer() {
     } catch (err) {
       console.error('[Email] Unhandled /api/auth/verify-recovery-code error:', err instanceof Error ? err.message : err);
       res.status(500).json({ success: false, error: 'Unable to verify recovery code.' });
+    }
+  });
+
+  app.post('/api/auth/complete-password-reset', async (req, res) => {
+    try {
+      const result = await handleCompletePasswordReset(req.body || {});
+      res.status(result.status).json(result.data);
+    } catch (err) {
+      console.error('[Auth] Unhandled /api/auth/complete-password-reset error:', err instanceof Error ? err.message : err);
+      res.status(500).json({ success: false, error: 'Unable to update your password right now.' });
     }
   });
 

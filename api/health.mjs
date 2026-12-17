@@ -1,4 +1,8 @@
-import { isGmailSmtpConfigured, verifyGmailSmtpConfiguration } from '../server/brevoService.mjs';
+import {
+  isGmailSmtpConfigured,
+  verifyFirebaseAdminAuthConfiguration,
+  verifyGmailSmtpConfiguration,
+} from '../server/brevoService.mjs';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -9,7 +13,10 @@ export default async function handler(req, res) {
   try {
     const forceRefresh = req.query?.refresh === '1';
     const configured = isGmailSmtpConfigured();
-    const status = await verifyGmailSmtpConfiguration(forceRefresh);
+    const [status, firebaseAdminStatus] = await Promise.all([
+      verifyGmailSmtpConfiguration(forceRefresh),
+      verifyFirebaseAdminAuthConfiguration(forceRefresh),
+    ]);
 
     res.status(200).json({
       ok: true,
@@ -23,6 +30,10 @@ export default async function handler(req, res) {
       smtpHost: status.smtpHost,
       smtpPort: status.smtpPort,
       activeSenderDomain: status.activeSenderDomain,
+      firebaseAdminConfigured: firebaseAdminStatus.firebaseAdminConfigured,
+      firebaseAdminCredentialMode: firebaseAdminStatus.firebaseAdminCredentialMode,
+      firebaseAuthVerified: firebaseAdminStatus.firebaseAuthVerified,
+      ...(firebaseAdminStatus.firebaseAuthError ? { firebaseAuthError: firebaseAdminStatus.firebaseAuthError } : {}),
       ...(status.error ? { error: status.error } : {}),
     });
   } catch {

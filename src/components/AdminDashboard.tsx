@@ -134,6 +134,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>(store.getAuditLogs());
   const [auditFilter, setAuditFilter] = useState('');
   const [suspensionConfirm, setSuspensionConfirm] = useState(false);
+  const [suspensionReason, setSuspensionReason] = useState('');
   const [suspensionLoading, setSuspensionLoading] = useState(false);
 
   // Queue filters & reason notes
@@ -549,15 +550,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleToggleSuspension = async () => {
     if (!selectedUser) return;
     const isSuspended = selectedUser.status === 'suspended';
+    const customReason = suspensionReason.trim();
     setSuspensionLoading(true);
     try {
       const res = await store.adminToggleUserSuspension(
         selectedUser.accountNumber,
-        isSuspended ? 'Administrative security clearance restored' : 'Administrative compliance review'
+        customReason || (isSuspended ? 'Administrative security clearance restored' : undefined)
       );
       if (res.success && res.user) {
         setSelectedUser({ ...res.user });
         setSuspensionConfirm(false);
+        setSuspensionReason('');
         showBanner(
           'success',
           `Account ${selectedUser.accountNumber} is now ${res.user.status.toUpperCase()}.`
@@ -1638,7 +1641,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {!suspensionConfirm ? (
                             <button
                               type="button"
-                              onClick={() => setSuspensionConfirm(true)}
+                              onClick={() => {
+                                setSuspensionReason('');
+                                setSuspensionConfirm(true);
+                              }}
                               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow ${
                                 selectedUser.status === 'suspended'
                                   ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
@@ -1648,7 +1654,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               {selectedUser.status === 'suspended' ? 'Reactivate Account' : 'Suspend Account'}
                             </button>
                           ) : (
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                type="text"
+                                value={suspensionReason}
+                                onChange={(e) => setSuspensionReason(e.target.value)}
+                                placeholder={
+                                  selectedUser.status === 'suspended'
+                                    ? 'Optional reactivation note'
+                                    : 'Optional suspension reason'
+                                }
+                                maxLength={240}
+                                className="bg-[#00162E] border border-[#003366] rounded-lg px-2.5 py-1 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 w-48 sm:w-56"
+                              />
                               <span className="text-[11px] text-amber-300 font-semibold">
                                 Confirm {selectedUser.status === 'suspended' ? 'reactivation' : 'suspension'}?
                               </span>
@@ -1662,7 +1680,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setSuspensionConfirm(false)}
+                                onClick={() => {
+                                  setSuspensionConfirm(false);
+                                  setSuspensionReason('');
+                                }}
                                 className="px-2.5 py-1 rounded-lg bg-[#002040] text-slate-300 text-xs"
                               >
                                 Cancel

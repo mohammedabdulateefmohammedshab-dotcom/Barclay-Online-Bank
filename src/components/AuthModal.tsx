@@ -64,6 +64,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setRecoveryChallengeToken('');
       setRecoveryMaskedEmail('');
       setRecoveryCode('');
+      setRecoveryResetToken('');
+      setRecoveryVerifiedEmail('');
+      setResetNewPassword('');
+      setResetConfirmPassword('');
       setActiveOobCode(resetOobCode);
       setOobNewPassword('');
       setOobConfirmPassword('');
@@ -113,12 +117,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginSecret, setLoginSecret] = useState('');
 
-  // Forgot Password State (Verified 6-digit Gmail SMTP OTP + In-App oobCode Reset)
+  // Forgot Password State (6-digit Gmail SMTP OTP + Direct Server-Side Password Update)
   const [recoveryIdentifier, setRecoveryIdentifier] = useState('');
-  const [recoveryStep, setRecoveryStep] = useState<'request' | 'verify' | 'resetOob' | 'completed'>('request');
+  const [recoveryStep, setRecoveryStep] = useState<'request' | 'verify' | 'setPassword' | 'resetOob' | 'completed'>('request');
   const [recoveryChallengeToken, setRecoveryChallengeToken] = useState('');
   const [recoveryMaskedEmail, setRecoveryMaskedEmail] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
+  const [recoveryResetToken, setRecoveryResetToken] = useState('');
+  const [recoveryVerifiedEmail, setRecoveryVerifiedEmail] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
 
   // Welcome Modal state upon successful registration
   const [registeredUser, setRegisteredUser] = useState<UserProfile | null>(null);
@@ -273,24 +281,74 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setLoading(true);
     try {
       const verifyRes = await store.verifyRecoveryCode(recoveryChallengeToken, cleanCode);
-      if (!verifyRes.success || !verifyRes.verifiedEmail) {
+      if (!verifyRes.success || !verifyRes.verifiedEmail || !verifyRes.resetToken) {
         setErrorMessage(verifyRes.error || 'Invalid or expired verification code.');
         return;
       }
 
-      const resetRes = await store.completePasswordResetWithVerifiedEmail(verifyRes.verifiedEmail);
-      if (!resetRes.success) {
-        setErrorMessage(resetRes.error || 'Code verified, but password reset could not be initiated.');
-        return;
-      }
-
-      setRecoveryStep('completed');
+      setRecoveryResetToken(verifyRes.resetToken);
+      setRecoveryVerifiedEmail(verifyRes.verifiedEmail);
+      setResetNewPassword('');
+      setResetConfirmPassword('');
+      setRecoveryStep('setPassword');
       setInfoMessage(
-        resetRes.message ||
-          `6-digit code verified. Check ${verifyRes.verifiedEmail} for your secure password reset confirmation link.`
+        verifyRes.message ||
+          `Code verified for ${recoveryMaskedEmail || verifyRes.verifiedEmail}. Enter your new password below.`
       );
     } catch (err: unknown) {
       setErrorMessage(formatFriendlyAuthError(err, 'Verification failed. Please request a new code.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCompletePasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setInfoMessage('');
+
+    const hasResetLetters = /[a-zA-Z]/.test(resetNewPassword);
+    const hasResetNumbers = /[0-9]/.test(resetNewPassword);
+    const hasResetSpecial = /[!?. :/$&@#^*_\-+=]/.test(resetNewPassword);
+    if (!hasResetLetters || !hasResetNumbers || !hasResetSpecial || resetNewPassword.length < 8) {
+      setErrorMessage('Password must contain at least 8 characters, letters, numbers, and at least one special character.');
+      return;
+    }
+    if (resetNewPassword !== resetConfirmPassword) {
+      setErrorMessage('Passwords do not match. Please re-enter both fields identically.');
+      return;
+    }
+    if (!recoveryResetToken) {
+      setErrorMessage('Your verification session expired. Please request a new 6-digit code.');
+      setRecoveryStep('request');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const resetRes = await store.completePasswordResetWithToken(recoveryResetToken, resetNewPassword);
+      if (!resetRes.success || !resetRes.email) {
+        setErrorMessage(resetRes.error || 'Unable to update your password right now. Please try again.');
+        return;
+      }
+
+      // Sign in immediately with the updated password so recovery & sign-in share the exact same auth source
+      const signInRes = await store.loginUser(resetRes.email, resetNewPassword);
+      if (!signInRes.error && (signInRes.user || signInRes.adminRecord)) {
+        onSuccess(signInRes.user, signInRes.adminRecord || null, signInRes.role);
+        onClose();
+        return;
+      }
+
+      setLoginIdentifier(resetRes.email);
+      setLoginSecret('');
+      setRecoveryResetToken('');
+      setResetNewPassword('');
+      setResetConfirmPassword('');
+      setRecoveryStep('completed');
+      setInfoMessage(`Password updated for ${resetRes.email}. You can now sign in with your new password.`);
+    } catch (err: unknown) {
+      setErrorMessage(formatFriendlyAuthError(err, 'Unable to update your password right now.'));
     } finally {
       setLoading(false);
     }
@@ -484,7 +542,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (mode === 'forgot' && recoveryStep === 'verify') {
+                if (mode === 'forgot' && (recoveryStep === 'verify' || recoveryStep === 'setPassword')) {
                   setRecoveryStep('request');
                   setErrorMessage('');
                   setInfoMessage('');
@@ -931,21 +989,121 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </form>
           )}
 
+          {mode === 'forgot' && recoveryStep === 'setPassword' && (
+            <form onSubmit={handleCompletePasswordReset} className="space-y-4">
+              <p className="text-xs text-[#475569] leading-relaxed">
+                {t('setNewPasswordIntroBefore')}{' '}
+                <strong dir="ltr" className="text-[#0A2540]">
+                  {recoveryMaskedEmail || recoveryVerifiedEmail || t('yourRegisteredEmail')}
+                </strong>
+                {t('setNewPasswordIntroAfter')}
+              </p>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">
+                  {t('newPasswordLabel')} <span className="text-[#0052CC]">*</span>
+                </label>
+                <div className="relative">
+                  <Lock className="absolute start-3 top-2.5 w-4 h-4 text-[#64748B]" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    dir="ltr"
+                    value={resetNewPassword}
+                    onChange={(e) => setResetNewPassword(e.target.value)}
+                    placeholder={t('passwordPlaceholder')}
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg ps-9 pe-10 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute end-3 top-2.5 text-[#64748B] hover:text-[#0A2540] cursor-pointer"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+
+                <div className="mt-2 p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1 text-[10px]">
+                  <p className="font-semibold text-[#475569]">{t('passwordRequirements')}</p>
+                  <div className="grid grid-cols-2 gap-1">
+                    <span className={`flex items-center gap-1 ${/[a-zA-Z]/.test(resetNewPassword) ? 'text-[#047857] font-medium' : 'text-[#64748B]'}`}>
+                      <CheckCircle2 className="w-3 h-3" /> {t('reqLetters')}
+                    </span>
+                    <span className={`flex items-center gap-1 ${/[0-9]/.test(resetNewPassword) ? 'text-[#047857] font-medium' : 'text-[#64748B]'}`}>
+                      <CheckCircle2 className="w-3 h-3" /> {t('reqNumbers')}
+                    </span>
+                    <span className={`flex items-center gap-1 ${/[!?. :/$&@#^*_\-+=]/.test(resetNewPassword) ? 'text-[#047857] font-medium' : 'text-[#64748B]'}`}>
+                      <CheckCircle2 className="w-3 h-3" /> {t('reqSpecial')}
+                    </span>
+                    <span className={`flex items-center gap-1 ${resetNewPassword.length >= 8 ? 'text-[#047857] font-medium' : 'text-[#64748B]'}`}>
+                      <CheckCircle2 className="w-3 h-3" /> {t('reqLength')}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1E293B] mb-1">
+                  {t('confirmNewPasswordLabel')} <span className="text-[#0052CC]">*</span>
+                </label>
+                <div className="relative">
+                  <Lock className="absolute start-3 top-2.5 w-4 h-4 text-[#64748B]" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    dir="ltr"
+                    value={resetConfirmPassword}
+                    onChange={(e) => setResetConfirmPassword(e.target.value)}
+                    placeholder={t('reenterNewPasswordPlaceholder')}
+                    className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg ps-9 pe-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white"
+                    required
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || resetNewPassword.length < 8 || resetNewPassword !== resetConfirmPassword}
+                className="w-full py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <span>{loading ? t('processing') : t('saveNewPasswordAndSignIn')}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+              </button>
+
+              <div className="text-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRecoveryStep('request');
+                    setErrorMessage('');
+                    setInfoMessage('');
+                  }}
+                  className="text-xs font-medium text-[#64748B] hover:text-[#0A2540] flex items-center justify-center gap-1 mx-auto cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+                  <span>{t('changeAccount')}</span>
+                </button>
+              </div>
+            </form>
+          )}
+
           {mode === 'forgot' && recoveryStep === 'resetOob' && (
             <form onSubmit={handleConfirmInAppReset} className="space-y-4">
               {oobValidating ? (
                 <div className="py-6 text-center text-xs text-[#475569]">
-                  Verifying secure password reset link...
+                  {t('verifyingResetSession')}
                 </div>
               ) : (
                 <>
                   <p className="text-xs text-[#475569] leading-relaxed">
-                    Create a new password for <strong dir="ltr" className="text-[#0A2540]">{oobEmail || 'your account'}</strong>. Once saved, you will be signed in directly.
+                    {t('setNewPasswordIntroBefore')}{' '}
+                    <strong dir="ltr" className="text-[#0A2540]">{oobEmail || t('yourRegisteredEmail')}</strong>
+                    {t('setNewPasswordIntroAfter')}
                   </p>
 
                   <div>
                     <label className="block text-xs font-semibold text-[#1E293B] mb-1">
-                      New Password
+                      {t('newPasswordLabel')}
                     </label>
                     <div className="relative">
                       <Lock className="absolute start-3 top-2.5 w-4 h-4 text-[#64748B]" />
@@ -971,7 +1129,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
                   <div>
                     <label className="block text-xs font-semibold text-[#1E293B] mb-1">
-                      Confirm New Password
+                      {t('confirmNewPasswordLabel')}
                     </label>
                     <div className="relative">
                       <Lock className="absolute start-3 top-2.5 w-4 h-4 text-[#64748B]" />
@@ -980,7 +1138,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         dir="ltr"
                         value={oobConfirmPassword}
                         onChange={(e) => setOobConfirmPassword(e.target.value)}
-                        placeholder="Re-enter your new password"
+                        placeholder={t('reenterNewPasswordPlaceholder')}
                         className="w-full bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg ps-9 pe-3 py-2 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:border-[#0052CC] focus:bg-white"
                         required
                       />
@@ -992,7 +1150,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     disabled={loading}
                     className="w-full py-2.5 px-4 rounded-lg bg-[#0A2540] hover:bg-[#13385D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
                   >
-                    <span>{loading ? t('processing') : 'Save New Password & Sign In'}</span>
+                    <span>{loading ? t('processing') : t('saveNewPasswordAndSignIn')}</span>
                     <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                   </button>
 
@@ -1022,10 +1180,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div className="space-y-1">
-                <h4 className="text-sm font-bold text-[#0A2540]">{t('verificationConfirmed')}</h4>
+                <h4 className="text-sm font-bold text-[#0A2540]">{t('passwordUpdatedTitle')}</h4>
                 <p className="text-xs text-[#475569] leading-relaxed">
-                  {t('verificationConfirmedBefore')}{' '}
-                  <strong dir="ltr" className="text-[#0A2540]">{recoveryMaskedEmail || t('yourRegisteredEmail')}</strong> {t('verificationConfirmedAfter')}
+                  {t('passwordUpdatedDescBefore')}{' '}
+                  <strong dir="ltr" className="text-[#0A2540]">
+                    {recoveryVerifiedEmail || recoveryMaskedEmail || t('yourRegisteredEmail')}
+                  </strong>{' '}
+                  {t('passwordUpdatedDescAfter')}
                 </p>
               </div>
               <button

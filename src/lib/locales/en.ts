@@ -911,6 +911,17 @@ export const enTranslations = {
     'Protected by encrypted authentication & role-isolated access control.',
   barclayAdminFooter: 'Barclay Online Bank • Authorized Administrative Access',
   minimum8Chars: 'Minimum 8 chars',
+  verify6DigitCode: 'Verify 6-Digit Code',
+  setNewPasswordIntroBefore: 'Set a new password for',
+  setNewPasswordIntroAfter: '. Once updated, you will be signed in automatically.',
+  newPasswordLabel: 'New Password',
+  confirmNewPasswordLabel: 'Confirm New Password',
+  reenterNewPasswordPlaceholder: 'Re-enter your new password',
+  saveNewPasswordAndSignIn: 'Save New Password & Sign In',
+  passwordUpdatedTitle: 'Password Updated',
+  passwordUpdatedDescBefore: 'Your password for',
+  passwordUpdatedDescAfter: 'has been updated. Please sign in with your new password.',
+  verifyingResetSession: 'Verifying secure password reset session...',
 } as const;
 
 export type TranslationKey = keyof typeof enTranslations;

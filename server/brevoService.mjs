@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import nodemailer from 'nodemailer';
+import { getApps, getApp, initializeApp, cert } from 'firebase-admin/app';
+import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 
 export const DEFAULT_SENDER_EMAIL = 'barclaysbanking47@gmail.com';
 export const DEFAULT_SENDER_NAME = 'Barclay Online Bank';
@@ -44,6 +46,175 @@ function getFirebaseConfig() {
     };
   }
   return cachedFirebaseConfig;
+}
+
+let cachedAdminApp = null;
+let cachedAdminCredentialMode = 'adc';
+let cachedFirebaseAuthStatus = null;
+
+function normalizePrivateKeyPem(rawKey) {
+  let key = String(rawKey || '').trim().replace(/^["']|["']$/g, '');
+  key = key.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\r\n/g, '\n');
+  const match = key.match(/(-----BEGIN [A-Z0-9 ]+-----)([\s\S]+?)(-----END [A-Z0-9 ]+-----)/);
+  if (match) {
+    const [, header, body, footer] = match;
+    const compactBody = body.replace(/\s+/g, '');
+    const wrappedBody = compactBody.match(/.{1,64}/g)?.join('\n') || compactBody;
+    return `${header}\n${wrappedBody}\n${footer}\n`;
+  }
+  return key;
+}
+
+function getFirebaseAdminCredentialState() {
+  const rawServiceAccount = (process.env.FIREBASE_SERVICE_ACCOUNT_KEY || '').trim();
+  const clientEmail = (process.env.FIREBASE_CLIENT_EMAIL || '').trim();
+  const rawPrivateKey = (process.env.FIREBASE_PRIVATE_KEY || '').trim();
+  const hasJson = Boolean(rawServiceAccount && rawServiceAccount !== 'MY_FIREBASE_SERVICE_ACCOUNT_KEY');
+  const hasSplit = Boolean(
+    clientEmail &&
+      rawPrivateKey &&
+      clientEmail !== 'MY_FIREBASE_CLIENT_EMAIL' &&
+      rawPrivateKey !== 'MY_FIREBASE_PRIVATE_KEY'
+  );
+  return {
+    hasJson,
+    hasSplit,
+    configured: hasJson || hasSplit,
+  };
+}
+
+function resolveFirebaseAdminInitConfig() {
+  const { projectId } = getFirebaseConfig();
+  const rawServiceAccount = (process.env.FIREBASE_SERVICE_ACCOUNT_KEY || '').trim();
+  const clientEmail = (process.env.FIREBASE_CLIENT_EMAIL || '').trim();
+  const rawPrivateKey = (process.env.FIREBASE_PRIVATE_KEY || '').trim();
+  let lastCredError = null;
+
+  if (rawServiceAccount && rawServiceAccount !== 'MY_FIREBASE_SERVICE_ACCOUNT_KEY') {
+    try {
+      const normalizedJson =
+        (rawServiceAccount.startsWith("'") && rawServiceAccount.endsWith("'")) ||
+        (rawServiceAccount.startsWith('"') && rawServiceAccount.endsWith('"'))
+          ? rawServiceAccount.slice(1, -1)
+          : rawServiceAccount;
+      const parsedCreds = JSON.parse(normalizedJson);
+      if (parsedCreds && typeof parsedCreds === 'object' && parsedCreds.private_key && parsedCreds.client_email) {
+        parsedCreds.private_key = normalizePrivateKeyPem(parsedCreds.private_key);
+        return {
+          mode: 'service_account_json',
+          options: {
+            credential: cert(parsedCreds),
+            projectId: parsedCreds.project_id || projectId,
+          },
+        };
+      }
+      lastCredError = 'FIREBASE_SERVICE_ACCOUNT_KEY JSON is missing client_email or private_key.';
+    } catch (err) {
+      lastCredError = err instanceof Error ? err.message : 'FIREBASE_SERVICE_ACCOUNT_KEY is invalid JSON.';
+    }
+  }
+
+  if (
+    clientEmail &&
+    rawPrivateKey &&
+    clientEmail !== 'MY_FIREBASE_CLIENT_EMAIL' &&
+    rawPrivateKey !== 'MY_FIREBASE_PRIVATE_KEY'
+  ) {
+    try {
+      const cleanClientEmail = clientEmail.replace(/^["']|["']$/g, '').trim();
+      const cleanPrivateKey = normalizePrivateKeyPem(rawPrivateKey);
+      return {
+        mode: 'split_env_vars',
+        options: {
+          credential: cert({
+            projectId,
+            clientEmail: cleanClientEmail,
+            privateKey: cleanPrivateKey,
+          }),
+          projectId,
+        },
+      };
+    } catch (err) {
+      lastCredError = err instanceof Error ? err.message : 'FIREBASE_PRIVATE_KEY could not be parsed.';
+    }
+  }
+
+  if (lastCredError) {
+    throw new Error(lastCredError);
+  }
+
+  return {
+    mode: 'adc',
+    options: { projectId },
+  };
+}
+
+function getFirebaseAdminAuth() {
+  if (cachedAdminApp) {
+    return getAdminAuth(cachedAdminApp);
+  }
+
+  if (getApps().length > 0) {
+    cachedAdminApp = getApp();
+    return getAdminAuth(cachedAdminApp);
+  }
+
+  const resolved = resolveFirebaseAdminInitConfig();
+  cachedAdminCredentialMode = resolved.mode;
+  cachedAdminApp = initializeApp(resolved.options);
+  return getAdminAuth(cachedAdminApp);
+}
+
+export async function verifyFirebaseAdminAuthConfiguration(forceRefresh = false) {
+  const credState = getFirebaseAdminCredentialState();
+  const firebaseAdminConfigured = credState.configured;
+  const fallbackMode = credState.hasJson ? 'service_account_json' : credState.hasSplit ? 'split_env_vars' : 'adc';
+  const now = Date.now();
+
+  if (!forceRefresh && cachedFirebaseAuthStatus && now - cachedFirebaseAuthStatus.checkedAt < 60_000) {
+    return {
+      firebaseAdminConfigured,
+      firebaseAdminCredentialMode: cachedAdminApp ? cachedAdminCredentialMode : fallbackMode,
+      firebaseAuthVerified: cachedFirebaseAuthStatus.firebaseAuthVerified,
+      ...(cachedFirebaseAuthStatus.error ? { firebaseAuthError: cachedFirebaseAuthStatus.error } : {}),
+    };
+  }
+
+  try {
+    const adminAuth = getFirebaseAdminAuth();
+    await adminAuth.getUserByEmail('healthcheck-nonexistent-0000@example.invalid');
+    cachedFirebaseAuthStatus = { checkedAt: now, firebaseAuthVerified: true };
+    return {
+      firebaseAdminConfigured,
+      firebaseAdminCredentialMode: cachedAdminCredentialMode,
+      firebaseAuthVerified: true,
+    };
+  } catch (err) {
+    const errCode = typeof err?.code === 'string' ? err.code : '';
+    if (errCode === 'auth/user-not-found') {
+      cachedFirebaseAuthStatus = { checkedAt: now, firebaseAuthVerified: true };
+      return {
+        firebaseAdminConfigured,
+        firebaseAdminCredentialMode: cachedAdminCredentialMode,
+        firebaseAuthVerified: true,
+      };
+    }
+
+    const rawMsg = err instanceof Error ? err.message : 'Unable to verify Firebase Admin Auth access.';
+    const safeMsg = rawMsg.replace(/-----BEGIN[^-]+-----[\s\S]*?-----END[^-]+-----/g, '[redacted-key]');
+    console.warn('[Auth] Firebase Admin Auth verification check failed:', errCode || safeMsg);
+    cachedFirebaseAuthStatus = {
+      checkedAt: now,
+      firebaseAuthVerified: false,
+      error: errCode ? `${errCode}: ${safeMsg}` : safeMsg,
+    };
+    return {
+      firebaseAdminConfigured,
+      firebaseAdminCredentialMode: cachedAdminApp ? cachedAdminCredentialMode : fallbackMode,
+      firebaseAuthVerified: false,
+      firebaseAuthError: cachedFirebaseAuthStatus.error,
+    };
+  }
 }
 
 let cachedGoogleCerts = null;
@@ -168,12 +339,16 @@ function getHmacSecret() {
 }
 
 const consumedNonces = new Map();
+const consumedResetNonces = new Map();
 const attemptTracker = new Map();
 const requestRateTracker = new Map();
 
 function pruneMaps(now) {
   for (const [k, exp] of consumedNonces.entries()) {
     if (exp <= now) consumedNonces.delete(k);
+  }
+  for (const [k, exp] of consumedResetNonces.entries()) {
+    if (exp <= now) consumedResetNonces.delete(k);
   }
   for (const [k, entry] of attemptTracker.entries()) {
     if (entry.expiresAt <= now) attemptTracker.delete(k);
@@ -704,14 +879,186 @@ export async function handleVerifyRecoveryCode(body) {
   consumedNonces.set(payload.nonce, payload.exp);
   attemptTracker.delete(payload.nonce);
 
+  const resetNonce = crypto.randomBytes(16).toString('hex');
+  const resetExp = now + OTP_TTL_MS;
+  const resetPayload = {
+    email: payload.email,
+    nonce: resetNonce,
+    exp: resetExp,
+    purpose: 'password_reset',
+  };
+  const resetPayloadB64 = Buffer.from(JSON.stringify(resetPayload), 'utf8').toString('base64url');
+  const resetSig = signChallengePayload(resetPayloadB64);
+  const resetToken = `${resetPayloadB64}.${resetSig}`;
+
   return {
     status: 200,
     data: {
       success: true,
       verifiedEmail: payload.email,
-      message: 'Verification code confirmed.',
+      resetToken,
+      message: 'Verification code confirmed. Enter your new password below to update your account.',
     },
   };
+}
+
+export async function handleCompletePasswordReset(body) {
+  const resetToken = typeof body?.resetToken === 'string' ? body.resetToken.trim() : '';
+  const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
+
+  if (!resetToken) {
+    return {
+      status: 400,
+      data: { success: false, error: 'Verification session missing. Please request a new 6-digit code.' },
+    };
+  }
+
+  const hasLetters = /[a-zA-Z]/.test(newPassword);
+  const hasNumbers = /[0-9]/.test(newPassword);
+  const hasSpecial = /[!?. :/$&@#^*_\-+=]/.test(newPassword);
+  if (!hasLetters || !hasNumbers || !hasSpecial || newPassword.length < 8 || newPassword.length > 128) {
+    return {
+      status: 400,
+      data: {
+        success: false,
+        error: 'Password must be 8–128 characters and include letters, numbers, and at least one special character.',
+      },
+    };
+  }
+
+  const now = Date.now();
+  pruneMaps(now);
+
+  const parts = resetToken.split('.');
+  if (parts.length !== 2) {
+    return {
+      status: 400,
+      data: { success: false, error: 'Invalid password reset session. Please verify a new 6-digit code.' },
+    };
+  }
+
+  const [payloadB64, providedSig] = parts;
+  const expectedSig = signChallengePayload(payloadB64);
+  if (!safeEqualHex(providedSig, expectedSig)) {
+    return {
+      status: 400,
+      data: { success: false, error: 'Password reset authorization could not be verified.' },
+    };
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+  } catch {
+    return { status: 400, data: { success: false, error: 'Invalid password reset session payload.' } };
+  }
+
+  if (
+    payload?.purpose !== 'password_reset' ||
+    !isValidEmail(payload?.email) ||
+    typeof payload?.nonce !== 'string' ||
+    !payload?.nonce ||
+    typeof payload?.exp !== 'number'
+  ) {
+    return { status: 400, data: { success: false, error: 'Malformed password reset authorization.' } };
+  }
+
+  if (now > payload.exp) {
+    return {
+      status: 400,
+      data: {
+        success: false,
+        error: 'Your password reset authorization has expired (10-minute limit). Please request a new code.',
+      },
+    };
+  }
+
+  if (consumedResetNonces.has(payload.nonce)) {
+    return {
+      status: 400,
+      data: {
+        success: false,
+        error: 'This password reset authorization has already been used. Please request a new 6-digit code.',
+      },
+    };
+  }
+
+  const targetEmail = payload.email.trim().toLowerCase();
+
+  try {
+    const adminAuth = getFirebaseAdminAuth();
+    const userRecord = await adminAuth.getUserByEmail(targetEmail);
+    await adminAuth.updateUser(userRecord.uid, { password: newPassword });
+    consumedResetNonces.set(payload.nonce, payload.exp);
+
+    const supportEmail = getSenderConfig().email;
+    const htmlContent = buildInstitutionalEmailHtml({
+      eyebrow: 'Account Security Confirmation',
+      heading: 'Your Password Has Been Updated',
+      bodyHtml: `
+        <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+          This is a confirmation that the password for your <strong>Barclay Online Bank</strong> account (${escapeHtml(targetEmail)}) was successfully changed.
+        </p>
+        <p style="margin:0 0 14px 0;font-size:13px;line-height:1.6;color:#475569;">
+          You can sign in immediately on <a href="https://barclay-online-banking.vercel.app/" style="color:#0052CC;font-weight:600;text-decoration:none;">Barclay Online Bank</a> using your new password.
+        </p>
+        <p style="margin:0;font-size:12px;line-height:1.5;color:#64748B;">
+          If you did not make this change, please contact Barclay Client Support immediately at <a href="mailto:${escapeHtml(supportEmail)}" style="color:#0052CC;font-weight:600;text-decoration:none;">${escapeHtml(supportEmail)}</a>.
+        </p>
+      `,
+      footerNote: `Barclay Online Bank — Security Notice. For assistance, contact ${supportEmail}.`,
+    });
+
+    const textContent = `Barclay Online Bank — Password Updated\n\nYour password for ${targetEmail} has been changed. You can now sign in at https://barclay-online-banking.vercel.app/.\nIf you did not authorize this change, contact ${supportEmail} immediately.`;
+
+    sendGmailEmail({
+      toEmail: targetEmail,
+      subject: 'Barclay Online Bank — Your Password Has Been Updated',
+      htmlContent,
+      textContent,
+    }).catch((mailErr) => {
+      console.warn('[Auth] Non-blocking password update email failed:', mailErr instanceof Error ? mailErr.message : mailErr);
+    });
+
+    return {
+      status: 200,
+      data: {
+        success: true,
+        email: targetEmail,
+        message: 'Your password has been updated. You can now sign in with your new password.',
+      },
+    };
+  } catch (err) {
+    const errCode = typeof err?.code === 'string' ? err.code : '';
+    const rawMsg = err instanceof Error ? err.message : String(err || '');
+    console.error('[Auth] handleCompletePasswordReset error:', errCode || rawMsg);
+
+    if (errCode === 'auth/user-not-found') {
+      return {
+        status: 404,
+        data: { success: false, error: 'No authentication account found for this email address.' },
+      };
+    }
+
+    if (
+      /PERMISSION_DENIED|insufficient permission|Could not load the default credentials|credential|IAM/i.test(
+        `${errCode} ${rawMsg}`
+      )
+    ) {
+      return {
+        status: 503,
+        data: {
+          success: false,
+          error: 'Password update service requires Firebase Authentication Admin permissions on the server.',
+        },
+      };
+    }
+
+    return {
+      status: 500,
+      data: { success: false, error: 'Unable to update your password right now. Please try again.' },
+    };
+  }
 }
 
 // ==================== AUTHENTICATED TRANSACTIONAL EMAILS ====================
@@ -746,6 +1093,10 @@ function buildCanonicalDedupKey(body, uid, toEmail) {
     body.type === 'tier_upgrade_rejected'
   ) {
     return body.requestId ? `${body.type}:${body.requestId}` : null;
+  }
+  if (body.type === 'account_suspended') {
+    const target = body.userId || body.accountNumber || toEmail;
+    return target ? `account_suspended:${target}` : null;
   }
   return null;
 }
@@ -798,7 +1149,10 @@ async function verifyStoredRecordStatus(collections, recordId, bearerToken, allo
         };
       }
       if (expectedEmail) {
-        let registeredEmail = extractFirestoreStringField(docData, 'userEmail').toLowerCase();
+        let registeredEmail = (
+          extractFirestoreStringField(docData, 'userEmail') ||
+          extractFirestoreStringField(docData, 'email')
+        ).toLowerCase();
         if (!registeredEmail) {
           const userId = extractFirestoreStringField(docData, 'userId');
           if (userId) {
@@ -1654,6 +2008,68 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
         toEmail,
         toName: fullName,
         subject: `Barclay Security Notice: ${title}`,
+        htmlContent,
+        textContent,
+      });
+
+      return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
+    }
+
+    if (body.type === 'account_suspended') {
+      const isAdmin = await verifyIsActiveAdmin(decoded.uid, callerEmail, token);
+      if (!isAdmin) {
+        return { status: 403, data: { success: false, error: 'Administrator clearance required to issue suspension notices.' } };
+      }
+
+      const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
+      const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
+      const rawReason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 300) : '';
+
+      if (body.userId) {
+        const userCheck = await verifyStoredRecordStatus(
+          ['users'],
+          body.userId,
+          token,
+          ['suspended'],
+          toEmail
+        );
+        if (!userCheck.ok) {
+          return { status: 400, data: { success: false, error: userCheck.error } };
+        }
+      }
+
+      const supportEmail = getSenderConfig().email;
+      const reasonSectionHtml = rawReason
+        ? `<div style="margin:16px 0;padding:14px 16px;background-color:#FEF2F2;border-left:4px solid #B91C1C;border-radius:6px;font-size:13px;line-height:1.6;color:#7F1D1D;">
+             <strong>Reason for Suspension:</strong> ${escapeHtml(rawReason)}
+           </div>`
+        : '';
+      const reasonSectionText = rawReason ? `\nReason for Suspension: ${rawReason}` : '';
+
+      const htmlContent = buildInstitutionalEmailHtml({
+        eyebrow: 'Account Status Notice',
+        heading: 'Your Account Has Been Suspended',
+        bodyHtml: `
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+            Dear ${escapeHtml(fullName)}, please be advised that your <strong>Barclay Online Bank</strong> account${accountNumber ? ` (<strong>${escapeHtml(accountNumber)}</strong>)` : ''} has been suspended.
+          </p>
+          <p style="margin:0 0 14px 0;font-size:13px;line-height:1.6;color:#475569;">
+            While this suspension is active, outgoing transfers, withdrawals, and payment authorizations are paused to protect your account.
+          </p>
+          ${reasonSectionHtml}
+          <p style="margin:14px 0 0 0;font-size:13px;line-height:1.6;color:#334155;">
+            If you have questions or would like our team to review your account status, please contact Barclay Online Bank Client Support at <a href="mailto:${escapeHtml(supportEmail)}" style="color:#0052CC;font-weight:600;text-decoration:none;">${escapeHtml(supportEmail)}</a>.
+          </p>
+        `,
+        footerNote: `Barclay Online Bank — Official Account Notice. Do not reply with sensitive credentials or PINs. Support: ${supportEmail}.`,
+      });
+
+      const textContent = `Barclay Online Bank — Account Suspended\n\nDear ${fullName},\nYour Barclay Online Bank account${accountNumber ? ` (${accountNumber})` : ''} has been suspended. Outgoing transfers and withdrawals are currently paused.${reasonSectionText}\n\nIf you have questions, please contact Barclay Online Bank Client Support at ${supportEmail}.`;
+
+      const res = await sendGmailEmail({
+        toEmail,
+        toName: fullName,
+        subject: 'Barclay Online Bank — Important Notice: Your Account Has Been Suspended',
         htmlContent,
         textContent,
       });

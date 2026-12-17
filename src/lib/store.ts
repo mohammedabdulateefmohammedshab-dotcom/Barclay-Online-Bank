@@ -22,7 +22,6 @@ import {
   createUserWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
-  sendPasswordResetEmail,
   verifyPasswordResetCode,
   confirmPasswordReset,
   updateProfile,
@@ -36,6 +35,7 @@ import {
   dispatchTransactionalEmail,
   requestRecoveryCodeApi,
   verifyRecoveryCodeApi,
+  completePasswordResetApi,
 } from './emailClient';
 import {
   UserProfile,
@@ -1780,47 +1780,21 @@ class AegisStore {
   public async verifyRecoveryCode(
     challengeToken: string,
     code: string
-  ): Promise<{ success: boolean; verifiedEmail?: string; message?: string; error?: string }> {
+  ): Promise<{
+    success: boolean;
+    verifiedEmail?: string;
+    resetToken?: string;
+    message?: string;
+    error?: string;
+  }> {
     return verifyRecoveryCodeApi(challengeToken, code);
   }
 
-  public async completePasswordResetWithVerifiedEmail(
-    verifiedEmail: string
-  ): Promise<{ success: boolean; message?: string; error?: string }> {
-    const cleanEmail = verifiedEmail.trim().toLowerCase();
-    try {
-      const origin =
-        typeof window !== 'undefined' && window.location?.origin
-          ? window.location.origin
-          : 'https://barclay-online-banking.vercel.app';
-      const actionCodeSettings = {
-        url: `${origin}/?authMode=resetPassword&email=${encodeURIComponent(cleanEmail)}`,
-        handleCodeInApp: true,
-      };
-      try {
-        await sendPasswordResetEmail(auth, cleanEmail, actionCodeSettings);
-      } catch (innerErr: any) {
-        const innerCode = String(innerErr?.code || '').toLowerCase();
-        if (
-          innerCode === 'auth/unauthorized-continue-uri' ||
-          innerCode === 'auth/invalid-continue-uri' ||
-          innerCode === 'auth/missing-continue-uri'
-        ) {
-          await sendPasswordResetEmail(auth, cleanEmail);
-        } else {
-          throw innerErr;
-        }
-      }
-      return {
-        success: true,
-        message: `Verification confirmed. A password reset link has been dispatched to ${cleanEmail} so you can set your new password.`,
-      };
-    } catch (err: any) {
-      return {
-        success: false,
-        error: formatFriendlyAuthError(err, 'Unable to complete password reset right now.'),
-      };
-    }
+  public async completePasswordResetWithToken(
+    resetToken: string,
+    newPassword: string
+  ): Promise<{ success: boolean; email?: string; message?: string; error?: string }> {
+    return completePasswordResetApi(resetToken, newPassword);
   }
 
   public async verifyInAppPasswordResetCode(
@@ -3887,8 +3861,9 @@ class AegisStore {
     const prevStatus = user.status;
     const newStatus = prevStatus === 'suspended' ? 'active' : 'suspended';
     const now = new Date().toISOString();
+    const providedReason = reason?.trim() || '';
     const actionReason =
-      reason?.trim() ||
+      providedReason ||
       (newStatus === 'suspended'
         ? 'Compliance review restriction'
         : 'Security clearance restored');
@@ -3919,29 +3894,40 @@ class AegisStore {
         details: `Account ${user.accountNumber} (${user.email}) status changed from ${prevStatus} to ${newStatus}.`,
       });
 
-      dispatchTransactionalEmail({
-        type: 'security_alert',
-        toEmail: user.email,
-        fullName: `${user.fullName} ${user.surname}`.trim(),
-        accountNumber: user.accountNumber,
-        title:
+      try {
+        const emailPromise =
           newStatus === 'suspended'
-            ? 'Account Security Suspension Notice'
-            : 'Account Access Restored',
-        message:
-          newStatus === 'suspended'
-            ? `Your Barclay Online Bank account (${user.accountNumber}) has been placed under a temporary security suspension. Reason: ${actionReason}. Outgoing transfers and withdrawals are paused pending review.`
-            : `Your Barclay Online Bank account (${user.accountNumber}) has been reactivated and full transaction access has been restored. Reason: ${actionReason}.`,
-        idempotencyKey: `account_status:${user.uid}:${newStatus}:${now}`,
-      })
-        .then((emailRes) => {
-          if (!emailRes.success) {
-            console.error('Account status alert email failed:', emailRes.error);
-          }
-        })
-        .catch((emailErr) => {
-          console.error('Account status alert email error:', emailErr);
-        });
+            ? dispatchTransactionalEmail({
+                type: 'account_suspended',
+                toEmail: user.email,
+                fullName: `${user.fullName} ${user.surname}`.trim(),
+                accountNumber: user.accountNumber,
+                userId: user.uid,
+                ...(providedReason ? { reason: providedReason } : {}),
+                idempotencyKey: `account_status:${user.uid}:suspended:${now}`,
+              })
+            : dispatchTransactionalEmail({
+                type: 'security_alert',
+                toEmail: user.email,
+                fullName: `${user.fullName} ${user.surname}`.trim(),
+                accountNumber: user.accountNumber,
+                title: 'Account Access Restored',
+                message: `Your Barclay Online Bank account (${user.accountNumber}) has been reactivated and full transaction access has been restored. Reason: ${actionReason}.`,
+                idempotencyKey: `account_status:${user.uid}:active:${now}`,
+              });
+
+        emailPromise
+          .then((emailRes) => {
+            if (!emailRes.success) {
+              console.error('Account status alert email failed:', emailRes.error);
+            }
+          })
+          .catch((emailErr) => {
+            console.error('Account status alert email error:', emailErr);
+          });
+      } catch (emailDispatchErr) {
+        console.error('Account status alert email dispatch error:', emailDispatchErr);
+      }
 
       return { success: true, user: { ...user, status: newStatus, updatedAt: now } };
     } catch (err: any) {
