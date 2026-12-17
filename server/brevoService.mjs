@@ -2,8 +2,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import nodemailer from 'nodemailer';
-import { getApps, getApp, initializeApp, cert } from 'firebase-admin/app';
-import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 
 export const DEFAULT_SENDER_EMAIL = 'barclaysbanking47@gmail.com';
 export const DEFAULT_SENDER_NAME = 'Barclay Online Bank';
@@ -83,7 +81,7 @@ function getFirebaseAdminCredentialState() {
   };
 }
 
-function resolveFirebaseAdminInitConfig() {
+function resolveServiceAccountFields() {
   const { projectId } = getFirebaseConfig();
   const rawServiceAccount = (process.env.FIREBASE_SERVICE_ACCOUNT_KEY || '').trim();
   const clientEmail = (process.env.FIREBASE_CLIENT_EMAIL || '').trim();
@@ -99,12 +97,14 @@ function resolveFirebaseAdminInitConfig() {
           : rawServiceAccount;
       const parsedCreds = JSON.parse(normalizedJson);
       if (parsedCreds && typeof parsedCreds === 'object' && parsedCreds.private_key && parsedCreds.client_email) {
-        parsedCreds.private_key = normalizePrivateKeyPem(parsedCreds.private_key);
         return {
           mode: 'service_account_json',
-          options: {
-            credential: cert(parsedCreds),
-            projectId: parsedCreds.project_id || projectId,
+          projectId: parsedCreds.project_id || projectId,
+          clientEmail: String(parsedCreds.client_email).trim(),
+          privateKey: normalizePrivateKeyPem(parsedCreds.private_key),
+          rawCreds: {
+            ...parsedCreds,
+            private_key: normalizePrivateKeyPem(parsedCreds.private_key),
           },
         };
       }
@@ -120,22 +120,22 @@ function resolveFirebaseAdminInitConfig() {
     clientEmail !== 'MY_FIREBASE_CLIENT_EMAIL' &&
     rawPrivateKey !== 'MY_FIREBASE_PRIVATE_KEY'
   ) {
-    try {
-      const cleanClientEmail = clientEmail.replace(/^["']|["']$/g, '').trim();
-      const cleanPrivateKey = normalizePrivateKeyPem(rawPrivateKey);
+    const cleanClientEmail = clientEmail.replace(/^["']|["']$/g, '').trim();
+    const cleanPrivateKey = normalizePrivateKeyPem(rawPrivateKey);
+    if (!cleanPrivateKey.includes('BEGIN ') || !cleanClientEmail.includes('@')) {
+      lastCredError = 'FIREBASE_CLIENT_EMAIL or FIREBASE_PRIVATE_KEY format is invalid.';
+    } else {
       return {
         mode: 'split_env_vars',
-        options: {
-          credential: cert({
-            projectId,
-            clientEmail: cleanClientEmail,
-            privateKey: cleanPrivateKey,
-          }),
+        projectId,
+        clientEmail: cleanClientEmail,
+        privateKey: cleanPrivateKey,
+        rawCreds: {
           projectId,
+          clientEmail: cleanClientEmail,
+          privateKey: cleanPrivateKey,
         },
       };
-    } catch (err) {
-      lastCredError = err instanceof Error ? err.message : 'FIREBASE_PRIVATE_KEY could not be parsed.';
     }
   }
 
@@ -145,24 +145,144 @@ function resolveFirebaseAdminInitConfig() {
 
   return {
     mode: 'adc',
-    options: { projectId },
+    projectId,
+    clientEmail: null,
+    privateKey: null,
+    rawCreds: null,
   };
 }
 
-function getFirebaseAdminAuth() {
-  if (cachedAdminApp) {
-    return getAdminAuth(cachedAdminApp);
+let cachedServiceAccessToken = null;
+
+async function fetchServiceAccountAccessToken(clientEmail, privateKey) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (
+    cachedServiceAccessToken &&
+    cachedServiceAccessToken.clientEmail === clientEmail &&
+    cachedServiceAccessToken.expiresAtSec > nowSec + 60
+  ) {
+    return cachedServiceAccessToken.token;
   }
 
-  if (getApps().length > 0) {
-    cachedAdminApp = getApp();
-    return getAdminAuth(cachedAdminApp);
+  const headerB64 = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' }), 'utf8').toString('base64url');
+  const claimsB64 = Buffer.from(
+    JSON.stringify({
+      iss: clientEmail,
+      scope: 'https://www.googleapis.com/auth/identitytoolkit https://www.googleapis.com/auth/firebase',
+      aud: 'https://oauth2.googleapis.com/token',
+      iat: nowSec,
+      exp: nowSec + 3600,
+    }),
+    'utf8'
+  ).toString('base64url');
+
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(`${headerB64}.${claimsB64}`);
+  signer.end();
+  const signatureB64 = signer.sign(privateKey).toString('base64url');
+  const assertion = `${headerB64}.${claimsB64}.${signatureB64}`;
+
+  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion,
+    }).toString(),
+  });
+  const tokenJson = await tokenRes.json().catch(() => ({}));
+  if (!tokenRes.ok || !tokenJson?.access_token) {
+    throw new Error(tokenJson?.error_description || tokenJson?.error || 'Unable to obtain Google OAuth access token.');
   }
 
-  const resolved = resolveFirebaseAdminInitConfig();
-  cachedAdminCredentialMode = resolved.mode;
-  cachedAdminApp = initializeApp(resolved.options);
-  return getAdminAuth(cachedAdminApp);
+  cachedServiceAccessToken = {
+    clientEmail,
+    token: tokenJson.access_token,
+    expiresAtSec: nowSec + Number(tokenJson.expires_in || 3600),
+  };
+  return tokenJson.access_token;
+}
+
+function createIdentityToolkitRestClient(projectId, clientEmail, privateKey) {
+  const baseUrl = `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(projectId)}`;
+
+  return {
+    async getUserByEmail(email) {
+      const accessToken = await fetchServiceAccountAccessToken(clientEmail, privateKey);
+      const res = await fetch(`${baseUrl}/accounts:lookup`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email: [email] }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error?.message || `Identity Toolkit lookup failed (HTTP ${res.status}).`;
+        const err = new Error(msg);
+        if (/PERMISSION_DENIED|FORBIDDEN/i.test(msg)) err.code = 'auth/insufficient-permission';
+        throw err;
+      }
+      const user = Array.isArray(data?.users) ? data.users[0] : null;
+      if (!user?.localId) {
+        const err = new Error('There is no user record corresponding to the provided identifier.');
+        err.code = 'auth/user-not-found';
+        throw err;
+      }
+      return { uid: user.localId, email: user.email };
+    },
+    async updateUser(uid, props) {
+      const accessToken = await fetchServiceAccountAccessToken(clientEmail, privateKey);
+      const res = await fetch(`${baseUrl}/accounts:update`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ localId: uid, ...props }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error?.message || `Identity Toolkit update failed (HTTP ${res.status}).`;
+        const err = new Error(msg);
+        if (/PERMISSION_DENIED|FORBIDDEN/i.test(msg)) err.code = 'auth/insufficient-permission';
+        throw err;
+      }
+      return { uid: data.localId || uid };
+    },
+  };
+}
+
+async function getFirebaseAdminAuth() {
+  const fields = resolveServiceAccountFields();
+  cachedAdminCredentialMode = fields.mode;
+
+  try {
+    const [{ getApps, getApp, initializeApp, cert }, { getAuth: getAdminAuth }] = await Promise.all([
+      import('firebase-admin/app'),
+      import('firebase-admin/auth'),
+    ]);
+
+    if (cachedAdminApp) {
+      return getAdminAuth(cachedAdminApp);
+    }
+    if (getApps().length > 0) {
+      cachedAdminApp = getApp();
+      return getAdminAuth(cachedAdminApp);
+    }
+
+    const options = fields.rawCreds
+      ? { credential: cert(fields.rawCreds), projectId: fields.projectId }
+      : { projectId: fields.projectId };
+    cachedAdminApp = initializeApp(options);
+    return getAdminAuth(cachedAdminApp);
+  } catch (adminSdkErr) {
+    if (fields.clientEmail && fields.privateKey) {
+      return createIdentityToolkitRestClient(fields.projectId, fields.clientEmail, fields.privateKey);
+    }
+    throw adminSdkErr;
+  }
 }
 
 export async function verifyFirebaseAdminAuthConfiguration(forceRefresh = false) {
@@ -181,7 +301,7 @@ export async function verifyFirebaseAdminAuthConfiguration(forceRefresh = false)
   }
 
   try {
-    const adminAuth = getFirebaseAdminAuth();
+    const adminAuth = await getFirebaseAdminAuth();
     await adminAuth.getUserByEmail('healthcheck-nonexistent-0000@example.invalid');
     cachedFirebaseAuthStatus = { checkedAt: now, firebaseAuthVerified: true };
     return {
@@ -986,7 +1106,7 @@ export async function handleCompletePasswordReset(body) {
   const targetEmail = payload.email.trim().toLowerCase();
 
   try {
-    const adminAuth = getFirebaseAdminAuth();
+    const adminAuth = await getFirebaseAdminAuth();
     const userRecord = await adminAuth.getUserByEmail(targetEmail);
     await adminAuth.updateUser(userRecord.uid, { password: newPassword });
     consumedResetNonces.set(payload.nonce, payload.exp);
