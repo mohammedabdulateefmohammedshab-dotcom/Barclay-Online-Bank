@@ -1391,6 +1391,10 @@ function buildCanonicalDedupKey(body, uid, toEmail) {
     const target = body.userId || body.accountNumber || toEmail;
     return target ? `account_suspended:${target}` : null;
   }
+  if (body.type === 'card_issued') {
+    const cardRef = body.cardId || body.cardLast4;
+    return cardRef ? `card_issued:${uid}:${cardRef}` : null;
+  }
   return null;
 }
 
@@ -2363,6 +2367,160 @@ export async function handleAuthenticatedEmailSend(authHeader, body) {
         toEmail,
         toName: fullName,
         subject: 'Barclay Online Bank — Important Notice: Your Account Has Been Suspended',
+        htmlContent,
+        textContent,
+      });
+
+      return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
+    }
+
+    if (body.type === 'card_issued') {
+      const authorized = await verifyCallerMatchesEmail(decoded.uid, callerEmail, toEmail, token);
+      if (!authorized) {
+        return { status: 403, data: { success: false, error: 'Unauthorized card notification target.' } };
+      }
+
+      const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
+      const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
+      const cardLast4 = String(body.cardLast4 || '').replace(/\D/g, '').slice(-4);
+      const cardType = String(body.cardType || 'Barclay Platinum Digital Debit').trim().slice(0, 80);
+      const expiryDate = String(body.expiryDate || '').trim().slice(0, 12);
+      const issuedDate = formatEmailTransactionDate(body.issuedAt);
+
+      if (!/^\d{4}$/.test(cardLast4)) {
+        return { status: 400, data: { success: false, error: 'Valid 4-digit card ending digits are required.' } };
+      }
+
+      const htmlContent = buildInstitutionalEmailHtml({
+        eyebrow: 'Card Services Confirmation',
+        heading: 'Your Barclay Virtual Debit Card Is Active',
+        bodyHtml: `
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+            Dear ${escapeHtml(fullName)}, a new <strong>${escapeHtml(cardType)}</strong> card has been issued and activated for your Barclay Online Bank account.
+          </p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Card Product</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(cardType)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Card Ending</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">•••• •••• •••• ${escapeHtml(cardLast4)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Status</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;color:#047857;text-align:right;border-bottom:1px solid #E2E8F0;">Active</td>
+            </tr>
+            ${expiryDate ? `<tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Valid Thru</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(expiryDate)}</td>
+            </tr>` : ''}
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Linked Account</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(accountNumber || 'Primary Account')}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;">Issued At</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;">${escapeHtml(issuedDate)}</td>
+            </tr>
+          </table>
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
+            You can manage spending limits, freeze, or replace your card anytime in your dashboard. If you did not request this card, contact Barclay Client Support immediately at ${escapeHtml(getSenderConfig().email)}.
+          </p>
+        `,
+      });
+
+      const textContent = `Barclay Online Bank — Card Issued\n\nDear ${fullName},\nYour ${cardType} ending in ${cardLast4} is now Active.\nLinked Account: ${accountNumber}\n${expiryDate ? `Valid Thru: ${expiryDate}\n` : ''}Issued At: ${issuedDate}\nIf you did not request this card, contact ${getSenderConfig().email} immediately.`;
+
+      const res = await sendGmailEmail({
+        toEmail,
+        toName: fullName,
+        subject: `Barclay Card Issued — Card Ending in ${cardLast4} Is Active`,
+        htmlContent,
+        textContent,
+      });
+
+      return { status: res.ok ? 200 : res.statusCode || 502, data: res.ok ? { success: true, messageId: res.messageId } : { success: false, error: res.error } };
+    }
+
+    if (body.type === 'card_status_updated') {
+      const authorized = await verifyCallerMatchesEmail(decoded.uid, callerEmail, toEmail, token);
+      if (!authorized) {
+        return { status: 403, data: { success: false, error: 'Unauthorized card status notification target.' } };
+      }
+
+      const rawStatus = String(body.status || '').trim().toLowerCase();
+      const normalizedStatus =
+        rawStatus === 'blocked' ? 'Blocked' : rawStatus === 'frozen' ? 'Frozen' : rawStatus === 'active' ? 'Active' : '';
+      if (!normalizedStatus) {
+        return { status: 400, data: { success: false, error: 'Valid card status (Active, Frozen, or Blocked) is required.' } };
+      }
+
+      const fullName = String(body.fullName || 'Valued Client').trim().slice(0, 120);
+      const accountNumber = String(body.accountNumber || '').trim().slice(0, 20);
+      const cardLast4 = String(body.cardLast4 || '').replace(/\D/g, '').slice(-4);
+      const cardType = String(body.cardType || 'Barclay Platinum Digital Debit').trim().slice(0, 80);
+      const reason = String(body.reason || '').trim().slice(0, 300);
+      const updatedDate = formatEmailTransactionDate(body.updatedAt);
+
+      if (!/^\d{4}$/.test(cardLast4)) {
+        return { status: 400, data: { success: false, error: 'Valid 4-digit card ending digits are required.' } };
+      }
+
+      const statusColor =
+        normalizedStatus === 'Blocked' ? '#B91C1C' : normalizedStatus === 'Frozen' ? '#B45309' : '#047857';
+      const heading =
+        normalizedStatus === 'Blocked'
+          ? `Card Ending in ${cardLast4} Permanently Blocked`
+          : normalizedStatus === 'Frozen'
+          ? `Card Ending in ${cardLast4} Temporarily Frozen`
+          : `Card Ending in ${cardLast4} Reactivated`;
+
+      const reasonRow = reason
+        ? `<tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Reason</td>
+              <td style="padding:12px 16px;font-size:13px;color:#1E293B;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(reason)}</td>
+            </tr>`
+        : '';
+
+      const htmlContent = buildInstitutionalEmailHtml({
+        eyebrow: 'Card Security Update',
+        heading,
+        bodyHtml: `
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+            Dear ${escapeHtml(fullName)}, the status of your <strong>${escapeHtml(cardType)}</strong> ending in <strong>${escapeHtml(cardLast4)}</strong> has been updated to <strong>${escapeHtml(normalizedStatus)}</strong>.
+          </p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Card Ending</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">•••• •••• •••• ${escapeHtml(cardLast4)}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">New Status</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:700;color:${statusColor};text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(normalizedStatus)}</td>
+            </tr>
+            ${reasonRow}
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Linked Account</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;font-family:'Courier New',Courier,monospace;color:#0A2540;text-align:right;border-bottom:1px solid #E2E8F0;">${escapeHtml(accountNumber || 'Primary Account')}</td>
+            </tr>
+            <tr>
+              <td style="padding:12px 16px;font-size:12px;color:#64748B;">Updated At</td>
+              <td style="padding:12px 16px;font-size:13px;font-weight:600;color:#0A2540;text-align:right;">${escapeHtml(updatedDate)}</td>
+            </tr>
+          </table>
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">
+            If you did not authorize this card security action, please contact Barclay Client Support immediately at ${escapeHtml(getSenderConfig().email)}.
+          </p>
+        `,
+      });
+
+      const textContent = `Barclay Online Bank — Card ${normalizedStatus}\n\nDear ${fullName},\nYour ${cardType} ending in ${cardLast4} has been updated to ${normalizedStatus}.\n${reason ? `Reason: ${reason}\n` : ''}Linked Account: ${accountNumber}\nUpdated At: ${updatedDate}\nIf you did not authorize this change, contact ${getSenderConfig().email} immediately.`;
+
+      const res = await sendGmailEmail({
+        toEmail,
+        toName: fullName,
+        subject: `Barclay Card Security Alert — Card Ending in ${cardLast4} Is ${normalizedStatus}`,
         htmlContent,
         textContent,
       });

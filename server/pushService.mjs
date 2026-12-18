@@ -320,6 +320,12 @@ export async function handlePushSubscribe(authHeader, body) {
       userAgent,
     });
 
+    let endpointHost = 'unknown';
+    try {
+      endpointHost = new URL(validated.subscription.endpoint).hostname;
+    } catch {}
+    console.log(`[Push] Subscribed role=${role} host=${endpointHost} id=${docId.slice(0, 12)}`);
+
     return {
       status: 200,
       data: {
@@ -420,28 +426,15 @@ export async function handleSupportPushNotify(authHeader, body) {
         tag: `barclay-support-admin-${userId}`,
       };
     } else {
+      // Single-field query avoids requiring a custom Firestore composite index in production.
       const userSubs = await querySubscriptionsByFilter({
-        compositeFilter: {
-          op: 'AND',
-          filters: [
-            {
-              fieldFilter: {
-                field: { fieldPath: 'userId' },
-                op: 'EQUAL',
-                value: { stringValue: userId },
-              },
-            },
-            {
-              fieldFilter: {
-                field: { fieldPath: 'role' },
-                op: 'EQUAL',
-                value: { stringValue: 'user' },
-              },
-            },
-          ],
+        fieldFilter: {
+          field: { fieldPath: 'userId' },
+          op: 'EQUAL',
+          value: { stringValue: userId },
         },
       });
-      targetSubs = userSubs;
+      targetSubs = userSubs.filter((s) => s.role === 'user');
       notificationPayload = {
         title: 'Barclay Support Desk',
         body: preview,
@@ -451,9 +444,10 @@ export async function handleSupportPushNotify(authHeader, body) {
     }
 
     if (targetSubs.length === 0) {
+      console.log(`[Push] support-notify senderRole=${senderRole} matched=0`);
       return {
         status: 200,
-        data: { success: true, sent: 0, failed: 0, cleaned: 0 },
+        data: { success: true, matched: 0, sent: 0, failed: 0, cleaned: 0, reason: 'no_active_subscriptions' },
       };
     }
 
@@ -466,6 +460,10 @@ export async function handleSupportPushNotify(authHeader, body) {
 
     await Promise.all(
       targetSubs.map(async (target) => {
+        let endpointHost = 'unknown';
+        try {
+          endpointHost = new URL(target.subscription.endpoint).hostname;
+        } catch {}
         try {
           await sendNotification(target.subscription, payloadStr, {
             TTL: 3600,
@@ -475,25 +473,29 @@ export async function handleSupportPushNotify(authHeader, body) {
         } catch (err) {
           failed += 1;
           const statusCode = typeof err?.statusCode === 'number' ? err.statusCode : 0;
+          const errMsg = err instanceof Error ? err.message.slice(0, 140) : 'delivery_error';
           if (statusCode === 404 || statusCode === 410) {
             cleaned += 1;
+            console.log(`[Push] Removing expired subscription host=${endpointHost} status=${statusCode}`);
             await deleteSubscriptionDoc(target.docId);
           } else {
-            console.warn('[Push] Support push delivery warning:', statusCode || (err instanceof Error ? err.message : 'error'));
+            console.warn(`[Push] Support push delivery warning role=${target.role} host=${endpointHost} status=${statusCode}: ${errMsg}`);
           }
         }
       })
     );
 
+    console.log(`[Push] support-notify senderRole=${senderRole} matched=${targetSubs.length} sent=${sent} failed=${failed} cleaned=${cleaned}`);
+
     return {
       status: 200,
-      data: { success: true, sent, failed, cleaned },
+      data: { success: true, matched: targetSubs.length, sent, failed, cleaned },
     };
   } catch (err) {
     console.warn('[Push] Non-blocking support push error:', err instanceof Error ? err.message : err);
     return {
       status: 200,
-      data: { success: true, sent: 0, failed: 0, cleaned: 0 },
+      data: { success: true, matched: 0, sent: 0, failed: 0, cleaned: 0, reason: 'non_blocking_error' },
     };
   }
 }

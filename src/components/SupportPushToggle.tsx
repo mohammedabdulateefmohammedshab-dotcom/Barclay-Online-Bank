@@ -206,6 +206,7 @@ export const StandaloneSupportPushBanner: React.FC<{ isAuthenticated: boolean }>
 }) => {
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [bannerError, setBannerError] = useState('');
 
   useEffect(() => {
     if (!isAuthenticated || typeof window === 'undefined') {
@@ -220,7 +221,8 @@ export const StandaloneSupportPushBanner: React.FC<{ isAuthenticated: boolean }>
           window.matchMedia('(display-mode: standalone)').matches ||
           (window.navigator as unknown as { standalone?: boolean }).standalone === true;
         if (!standalone || !isSupportPushSupported()) return;
-        if (getNotificationPermissionSafe() !== 'default') return;
+        const perm = getNotificationPermissionSafe();
+        if (perm === 'denied' || perm === 'unsupported') return;
         const dismissed = sessionStorage.getItem('barclay_push_banner_dismissed') === '1';
         if (dismissed) return;
         const sub = await getCurrentPushSubscription();
@@ -240,12 +242,17 @@ export const StandaloneSupportPushBanner: React.FC<{ isAuthenticated: boolean }>
   if (!visible) return null;
 
   const handleAllow = async () => {
+    setBannerError('');
     setLoading(true);
     try {
-      await enableSupportPushNotifications();
-      setVisible(false);
+      const res = await enableSupportPushNotifications();
+      if (res.ok) {
+        setVisible(false);
+      } else {
+        setBannerError(res.error || 'Could not enable support alerts on this device.');
+      }
     } catch {
-      setVisible(false);
+      setBannerError('Could not enable support alerts right now.');
     } finally {
       setLoading(false);
     }
@@ -265,7 +272,9 @@ export const StandaloneSupportPushBanner: React.FC<{ isAuthenticated: boolean }>
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <Bell className="w-4 h-4 text-sky-300 shrink-0" />
-          <span className="truncate">Enable alerts when Client Support sends or replies to a message?</span>
+          <span className="truncate">
+            {bannerError || 'Enable alerts when Client Support sends or replies to a message?'}
+          </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button

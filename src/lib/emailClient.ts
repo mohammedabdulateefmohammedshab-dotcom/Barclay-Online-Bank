@@ -137,6 +137,30 @@ export type TransactionalEmailPayload =
       title: string;
       message: string;
       idempotencyKey?: string;
+    }
+  | {
+      type: 'card_issued';
+      toEmail: string;
+      fullName: string;
+      accountNumber: string;
+      cardId?: string;
+      cardLast4: string;
+      cardType?: string;
+      expiryDate?: string;
+      issuedAt?: string;
+      idempotencyKey?: string;
+    }
+  | {
+      type: 'card_status_updated';
+      toEmail: string;
+      fullName: string;
+      accountNumber: string;
+      cardLast4: string;
+      cardType?: string;
+      status: 'Active' | 'Frozen' | 'Blocked';
+      reason?: string;
+      updatedAt?: string;
+      idempotencyKey?: string;
     };
 
 const inFlightEmailRequests = new Map<string, Promise<{ success: boolean; messageId?: string; deduplicated?: boolean; error?: string }>>();

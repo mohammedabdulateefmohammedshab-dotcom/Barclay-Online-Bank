@@ -61,11 +61,14 @@ async function getActiveServiceWorkerRegistration(): Promise<ServiceWorkerRegist
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return null;
   try {
     const existing = await navigator.serviceWorker.getRegistration();
-    if (existing) return existing;
-    return await Promise.race<ServiceWorkerRegistration | null>([
+    if (existing?.active) return existing;
+    const readyReg = await Promise.race<ServiceWorkerRegistration | null>([
       navigator.serviceWorker.ready,
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500)),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000)),
     ]);
+    if (readyReg?.active) return readyReg;
+    const latest = await navigator.serviceWorker.getRegistration();
+    return latest?.active ? latest : readyReg || latest || null;
   } catch {
     return null;
   }
@@ -75,7 +78,7 @@ export async function getCurrentPushSubscription(): Promise<PushSubscription | n
   if (!isSupportPushSupported()) return null;
   try {
     const reg = await getActiveServiceWorkerRegistration();
-    if (!reg || !reg.pushManager) return null;
+    if (!reg || !reg.active || !reg.pushManager) return null;
     return await reg.pushManager.getSubscription();
   } catch {
     return null;
@@ -92,7 +95,18 @@ async function getAuthBearerToken(): Promise<string | null> {
   }
 }
 
-async function registerSubscriptionWithServer(subscription: PushSubscription, token: string): Promise<boolean> {
+function uint8ArraysEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+async function registerSubscriptionWithServer(
+  subscription: PushSubscription,
+  token: string
+): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch('/api/push/subscribe', {
       method: 'POST',
@@ -105,11 +119,16 @@ async function registerSubscriptionWithServer(subscription: PushSubscription, to
         userAgent: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 160) : '',
       }),
     });
-    if (!res.ok) return false;
     const data = await res.json().catch(() => null);
-    return Boolean(data?.success);
+    if (!res.ok || !data?.success) {
+      return {
+        ok: false,
+        error: typeof data?.error === 'string' ? data.error : `Server returned HTTP ${res.status}`,
+      };
+    }
+    return { ok: true };
   } catch {
-    return false;
+    return { ok: false, error: 'Network error saving push subscription.' };
   }
 }
 
@@ -128,16 +147,17 @@ export async function enableSupportPushNotifications(): Promise<{
     };
   }
 
-  try {
-    const token = await getAuthBearerToken();
-    if (!token) {
-      return {
-        ok: false,
-        permission: getNotificationPermissionSafe(),
-        error: 'Please sign in first to enable support notifications.',
-      };
-    }
+  // Verify signed-in session synchronously BEFORE any await so iOS Safari keeps user activation for requestPermission().
+  if (!auth.currentUser) {
+    return {
+      ok: false,
+      permission: getNotificationPermissionSafe(),
+      error: 'Please sign in first to enable support notifications.',
+    };
+  }
 
+  try {
+    // Must be called immediately on user tap before any async token/network await (required on iOS Safari 16.4+).
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
       return {
@@ -145,17 +165,26 @@ export async function enableSupportPushNotifications(): Promise<{
         permission,
         error:
           permission === 'denied'
-            ? 'Notifications are blocked in browser settings.'
+            ? 'Notifications are blocked in browser or iPhone Settings.'
             : 'Notification permission was not granted.',
       };
     }
 
-    const reg = await getActiveServiceWorkerRegistration();
-    if (!reg || !reg.pushManager) {
+    const token = await getAuthBearerToken();
+    if (!token) {
       return {
         ok: false,
         permission,
-        error: 'App service worker is still initializing. Please reload and try again.',
+        error: 'Session expired. Please sign in again to enable support notifications.',
+      };
+    }
+
+    const reg = await getActiveServiceWorkerRegistration();
+    if (!reg || !reg.active || !reg.pushManager) {
+      return {
+        ok: false,
+        permission,
+        error: 'App service worker is still activating. Please wait a moment and try again.',
       };
     }
 
@@ -169,20 +198,29 @@ export async function enableSupportPushNotifications(): Promise<{
       };
     }
 
+    const applicationServerKey = urlBase64ToUint8Array(String(keyData.publicKey));
     let subscription = await reg.pushManager.getSubscription();
+    if (subscription?.options?.applicationServerKey) {
+      const currentKey = new Uint8Array(subscription.options.applicationServerKey);
+      if (!uint8ArraysEqual(currentKey, applicationServerKey)) {
+        await subscription.unsubscribe().catch(() => {});
+        subscription = null;
+      }
+    }
+
     if (!subscription) {
       subscription = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(String(keyData.publicKey)),
+        applicationServerKey,
       });
     }
 
     const saved = await registerSubscriptionWithServer(subscription, token);
-    if (!saved) {
+    if (!saved.ok) {
       return {
         ok: false,
         permission,
-        error: 'Unable to register this device for support notifications right now.',
+        error: saved.error || 'Unable to register this device for support notifications right now.',
       };
     }
 

@@ -4692,6 +4692,22 @@ class AegisStore {
         read: false,
         createdAt: now,
       });
+
+      if (user.email) {
+        dispatchTransactionalEmail({
+          type: 'card_issued',
+          toEmail: user.email,
+          fullName: `${user.fullName} ${user.surname}`.trim(),
+          accountNumber: user.accountNumber,
+          cardId: newCard.id,
+          cardLast4: last4,
+          cardType: newCard.cardType,
+          expiryDate: newCard.expiryDate,
+          issuedAt: now,
+          idempotencyKey: `card_issued:${user.uid}:${newCard.id}`,
+        }).catch(() => {});
+      }
+
       return { success: true, card: newCard };
     } catch (err: any) {
       return { success: false, error: formatFriendlyAppError(err, 'Card issuance failed.') };
@@ -4730,11 +4746,29 @@ class AegisStore {
     if (user.card.status === 'blocked') {
       return { success: false, error: 'Blocked cards cannot be unfrozen.' };
     }
+    const now = new Date().toISOString();
     const newStatus = user.card.status === 'frozen' ? 'active' : 'frozen';
     await updateDoc(doc(db, 'users', user.uid), {
       card: { ...user.card, status: newStatus },
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     });
+
+    if (user.email) {
+      const cardLast4 = user.card.cardNumber.slice(-4);
+      dispatchTransactionalEmail({
+        type: 'card_status_updated',
+        toEmail: user.email,
+        fullName: `${user.fullName} ${user.surname}`.trim(),
+        accountNumber: user.accountNumber,
+        cardLast4,
+        cardType: user.card.cardType,
+        status: newStatus === 'frozen' ? 'Frozen' : 'Active',
+        reason: newStatus === 'frozen' ? 'Card temporarily frozen by cardholder' : 'Card unfrozen by cardholder',
+        updatedAt: now,
+        idempotencyKey: `card_status:${user.uid}:${newStatus}:${now}`,
+      }).catch(() => {});
+    }
+
     return { success: true, newStatus };
   }
 
@@ -4742,6 +4776,7 @@ class AegisStore {
     const user = this.getUserById(userId);
     if (!user || !user.card) return { success: false, error: 'Card record not found.' };
     const now = new Date().toISOString();
+    const cardLast4 = user.card.cardNumber.slice(-4);
     await updateDoc(doc(db, 'users', user.uid), {
       card: { ...user.card, status: 'blocked' as const },
       updatedAt: now,
@@ -4751,11 +4786,27 @@ class AegisStore {
       id: notifBlockId,
       userId: user.uid,
       title: 'Emergency Card Blocked',
-      message: `Your card ending in ${user.card.cardNumber.slice(-4)} has been blocked. Reason: ${reason || 'Security alert'}.`,
+      message: `Your card ending in ${cardLast4} has been blocked. Reason: ${reason || 'Security alert'}.`,
       type: 'security',
       read: false,
       createdAt: now,
     });
+
+    if (user.email) {
+      dispatchTransactionalEmail({
+        type: 'card_status_updated',
+        toEmail: user.email,
+        fullName: `${user.fullName} ${user.surname}`.trim(),
+        accountNumber: user.accountNumber,
+        cardLast4,
+        cardType: user.card.cardType,
+        status: 'Blocked',
+        reason: reason || 'Security alert',
+        updatedAt: now,
+        idempotencyKey: `card_status:${user.uid}:blocked:${now}`,
+      }).catch(() => {});
+    }
+
     return { success: true };
   }
 
