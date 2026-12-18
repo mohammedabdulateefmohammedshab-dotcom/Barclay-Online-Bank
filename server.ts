@@ -10,6 +10,12 @@ import {
   verifyFirebaseAdminAuthConfiguration,
   verifyGmailSmtpConfiguration,
 } from './server/brevoService.mjs';
+import {
+  handleGetVapidPublicKey,
+  handlePushSubscribe,
+  handlePushUnsubscribe,
+  handleSupportPushNotify,
+} from './server/pushService.mjs';
 
 async function startServer() {
   const app = express();
@@ -85,6 +91,46 @@ async function startServer() {
     } catch (err) {
       console.error('[Email] Unhandled /api/email/send error:', err instanceof Error ? err.message : err);
       res.status(500).json({ success: false, error: 'Unable to dispatch email notification.' });
+    }
+  });
+
+  app.get('/api/push/vapid-public-key', async (_req, res) => {
+    try {
+      const result = await handleGetVapidPublicKey();
+      res.status(result.status ?? 200).json(result.data);
+    } catch (err) {
+      console.warn('[Push] Unhandled /api/push/vapid-public-key error:', err instanceof Error ? err.message : err);
+      res.status(500).json({ success: false, error: 'Push notification key is currently unavailable.' });
+    }
+  });
+
+  app.post('/api/push/subscribe', async (req, res) => {
+    try {
+      const result = await handlePushSubscribe(req.headers.authorization, req.body);
+      res.status(result.status ?? 500).json(result.data);
+    } catch (err) {
+      console.warn('[Push] Unhandled /api/push/subscribe error:', err instanceof Error ? err.message : err);
+      res.status(500).json({ success: false, error: 'Unable to save notification subscription right now.' });
+    }
+  });
+
+  app.post('/api/push/unsubscribe', async (req, res) => {
+    try {
+      const result = await handlePushUnsubscribe(req.headers.authorization, req.body);
+      res.status(result.status ?? 200).json(result.data);
+    } catch (err) {
+      console.warn('[Push] Unhandled /api/push/unsubscribe error:', err instanceof Error ? err.message : err);
+      res.status(500).json({ success: false, error: 'Unable to update notification subscription right now.' });
+    }
+  });
+
+  app.post('/api/push/support-notify', async (req, res) => {
+    try {
+      const result = await handleSupportPushNotify(req.headers.authorization, req.body);
+      res.status(result.status ?? 200).json(result.data);
+    } catch (err) {
+      console.warn('[Push] Unhandled /api/push/support-notify error:', err instanceof Error ? err.message : err);
+      res.status(200).json({ success: true, sent: 0, failed: 0, cleaned: 0 });
     }
   });
 

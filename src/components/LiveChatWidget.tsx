@@ -9,6 +9,7 @@ import {
 import { store, formatFriendlyAppError } from '../lib/store';
 import { UserProfile, SupportConversation } from '../types';
 import { useI18n } from '../lib/i18nContext';
+import { SupportPushToggle } from './SupportPushToggle';
 
 interface LiveChatWidgetProps {
   currentUser: UserProfile | null;
@@ -139,6 +140,10 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
               {supportEmail}
             </a>
           </div>
+
+          {currentUser && (
+            <SupportPushToggle variant="compact" isAuthenticated={Boolean(currentUser)} />
+          )}
 
           {/* Messages Thread */}
           <div className="flex-1 p-4 overflow-y-auto space-y-3 text-xs bg-[#F4F6F9]">

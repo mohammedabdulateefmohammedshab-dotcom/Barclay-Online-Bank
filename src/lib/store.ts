@@ -37,6 +37,7 @@ import {
   verifyRecoveryCodeApi,
   completePasswordResetApi,
 } from './emailClient';
+import { notifySupportMessagePush } from './supportPush';
 import {
   UserProfile,
   BankTransaction,
@@ -4927,6 +4928,17 @@ class AegisStore {
         reason: 'Support desk reply dispatched',
         details: `Support reply sent to ${user?.email || params.userId}: "${cleanText.slice(0, 140)}"`,
       });
+    }
+
+    try {
+      void notifySupportMessagePush({
+        userId: params.userId,
+        senderRole: params.senderRole,
+        senderName: newMsg.senderName,
+        message: cleanText,
+      }).catch(() => {});
+    } catch {
+      // Push notifications never block or crash support chat delivery
     }
 
     return newMsg;

@@ -13,6 +13,7 @@ import { BrandLogo } from './BrandLogo';
 import { UserProfile, ChatMessage } from '../types';
 import { store, formatFriendlyAppError } from '../lib/store';
 import { useI18n } from '../lib/i18nContext';
+import { SupportPushToggle } from './SupportPushToggle';
 
 interface SupportModalProps {
   isOpen: boolean;
@@ -195,6 +196,8 @@ export const SupportModal: React.FC<SupportModalProps> = ({
                   <span dir="ltr" className="font-mono text-[#0052CC]">{currentUser.accountNumber}</span>)
                 </span>
               </div>
+
+              <SupportPushToggle variant="card" isAuthenticated={Boolean(currentUser)} />
 
               {messages.length === 0 ? (
                 <div className="py-12 text-center space-y-2 text-[#64748B]">

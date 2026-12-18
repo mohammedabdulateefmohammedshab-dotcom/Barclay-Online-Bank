@@ -17,6 +17,7 @@ import { LANGUAGES, SupportedLanguage } from '../lib/languages';
 import { useI18n } from '../lib/i18nContext';
 import { BrandLogo } from './BrandLogo';
 import { store } from '../lib/store';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   currentUser: UserProfile | null;
@@ -172,6 +173,8 @@ export const Header: React.FC<HeaderProps> = ({
               <span>{t('encryptedSession')}</span>
             </div>
           )}
+
+          <PWAInstallButton variant="header" />
 
           {/* Language Selector */}
           <div className="relative hidden sm:block">
@@ -518,6 +521,10 @@ export const Header: React.FC<HeaderProps> = ({
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="pt-1">
+            <PWAInstallButton variant="mobile" />
           </div>
 
           {!currentUser && !activeAdmin && (

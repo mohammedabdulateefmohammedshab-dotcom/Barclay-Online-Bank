@@ -24,7 +24,7 @@ const FALLBACK_FIREBASE_CONFIG = {
   firestoreDatabaseId: 'ai-studio-16c911ef-cd43-454a-ab00-7ca47856ae6b',
 };
 
-function getFirebaseConfig() {
+export function getFirebaseConfig() {
   if (cachedFirebaseConfig) return cachedFirebaseConfig;
   try {
     const raw = fs.readFileSync(path.resolve(process.cwd(), 'firebase-applet-config.json'), 'utf8');
@@ -515,6 +515,44 @@ function getHmacSecret() {
       .digest('hex');
   }
   return EPHEMERAL_HMAC_SEED;
+}
+
+export async function getServerFirestoreAccessToken() {
+  try {
+    const fields = resolveServiceAccountFields();
+    if (fields.clientEmail && fields.privateKey) {
+      return await fetchServiceAccountAccessToken(fields.clientEmail, fields.privateKey);
+    }
+  } catch {
+    // Fall through to null if service account credentials are not configured
+  }
+  return null;
+}
+
+export function getVapidSeedDigest() {
+  const { projectId } = getFirebaseConfig();
+  try {
+    const fields = resolveServiceAccountFields();
+    if (fields.privateKey) {
+      return crypto
+        .createHash('sha256')
+        .update(`${fields.clientEmail || ''}:${fields.privateKey}:${projectId}:barclay-vapid-v1`)
+        .digest('hex');
+    }
+  } catch {
+    // Ignore invalid service account and fall back
+  }
+  const gmailPass = getGmailAppPassword();
+  if (gmailPass) {
+    return crypto
+      .createHash('sha256')
+      .update(`${getGmailUser()}:${gmailPass}:${projectId}:barclay-vapid-v1`)
+      .digest('hex');
+  }
+  return crypto
+    .createHash('sha256')
+    .update(`${EPHEMERAL_HMAC_SEED}:${projectId}:barclay-vapid-v1`)
+    .digest('hex');
 }
 
 const consumedNonces = new Map();
@@ -1368,7 +1406,7 @@ async function verifyCallerMatchesEmail(uid, callerEmail, toEmail, bearerToken) 
   return verifyIsActiveAdmin(uid, callerEmail, bearerToken);
 }
 
-async function verifyIsActiveAdmin(uid, email, bearerToken) {
+export async function verifyIsActiveAdmin(uid, email, bearerToken) {
   if (email && PRIMARY_ADMIN_EMAILS.has(email.trim().toLowerCase())) {
     return true;
   }

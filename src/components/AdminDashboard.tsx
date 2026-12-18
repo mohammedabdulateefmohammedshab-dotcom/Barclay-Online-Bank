@@ -59,6 +59,7 @@ import {
 } from '../types';
 import { store, formatFriendlyAppError, validateCryptoWalletConfig } from '../lib/store';
 import { BrandLogo } from './BrandLogo';
+import { SupportPushToggle } from './SupportPushToggle';
 
 interface AdminDashboardProps {
   users: UserProfile[];
@@ -116,7 +117,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onExitAdmin,
   onLogout,
 }) => {
-  const [activeTab, setActiveTab] = useState<AdminTab>('search');
+  const [activeTab, setActiveTab] = useState<AdminTab>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('tab') === 'chats') return 'chats';
+    }
+    return 'search';
+  });
   const currentAdmin = store.getCurrentUser();
   const isTier1 = adminTier === 'tier1';
   const customerUsers = useMemo(() => users.filter((u) => u.role !== 'admin'), [users]);
@@ -149,7 +156,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Support Chats state
   const [conversations, setConversations] = useState<SupportConversation[]>(store.getConversations());
-  const [selectedChatUserId, setSelectedChatUserId] = useState<string | null>(null);
+  const [selectedChatUserId, setSelectedChatUserId] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('chatUser') || null;
+    }
+    return null;
+  });
   const [adminReplyText, setAdminReplyText] = useState('');
   const [adminReplySending, setAdminReplySending] = useState(false);
 
@@ -3127,14 +3140,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => store.markAllConversationsReadByAdmin()}
-                className="px-3.5 py-2 rounded-xl bg-[#002244] hover:bg-[#002f5c] border border-[#003d73] text-cyan-300 font-bold text-xs flex items-center gap-1.5 transition-colors"
-              >
-                <CheckCheck className="w-4 h-4 text-cyan-400" />
-                <span>Mark All Read (0)</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <SupportPushToggle variant="admin" isAuthenticated={Boolean(currentAdmin || activeAdmin)} />
+                <button
+                  type="button"
+                  onClick={() => store.markAllConversationsReadByAdmin()}
+                  className="px-3.5 py-2 rounded-xl bg-[#002244] hover:bg-[#002f5c] border border-[#003d73] text-cyan-300 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <CheckCheck className="w-4 h-4 text-cyan-400" />
+                  <span>Mark All Read (0)</span>
+                </button>
+              </div>
             </div>
 
             {conversations.length === 0 ? (

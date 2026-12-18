@@ -38,6 +38,7 @@ import { AboutModal } from './components/AboutModal';
 import { LiveChatWidget } from './components/LiveChatWidget';
 import { testConnection } from './lib/firebase';
 import { BrandLogo } from './components/BrandLogo';
+import { syncSupportPushSubscriptionIfGranted } from './lib/supportPush';
 
 function isAdminSetupUrl(): boolean {
   if (typeof window === 'undefined') return false;
@@ -234,6 +235,15 @@ export default function App() {
     }
   }, [authReady, activeUid, activeFirestoreLang, currentLang, setLanguage]);
 
+  useEffect(() => {
+    if (!authReady || !activeUid) return;
+    try {
+      void syncSupportPushSubscriptionIfGranted();
+    } catch {
+      // Non-blocking push subscription sync
+    }
+  }, [authReady, activeUid]);
+
   const handleChangeLanguage = useCallback(
     (lang: SupportedLanguage) => {
       pendingLocalLangRef.current = lang;
@@ -295,6 +305,9 @@ export default function App() {
         'Password reset confirmed. Please sign in using your new password.'
       );
       setAuthModalOpen(true);
+      window.history.replaceState(null, '', window.location.pathname || '/');
+    } else if (params.get('openSupport') === '1') {
+      setSupportModalOpen(true);
       window.history.replaceState(null, '', window.location.pathname || '/');
     }
   }, []);
