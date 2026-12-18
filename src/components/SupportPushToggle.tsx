@@ -200,3 +200,91 @@ export const SupportPushToggle: React.FC<SupportPushToggleProps> = ({
     </div>
   );
 };
+
+export const StandaloneSupportPushBanner: React.FC<{ isAuthenticated: boolean }> = ({
+  isAuthenticated,
+}) => {
+  const [visible, setVisible] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isAuthenticated || typeof window === 'undefined') {
+      setVisible(false);
+      return;
+    }
+
+    let mounted = true;
+    const check = async () => {
+      try {
+        const standalone =
+          window.matchMedia('(display-mode: standalone)').matches ||
+          (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+        if (!standalone || !isSupportPushSupported()) return;
+        if (getNotificationPermissionSafe() !== 'default') return;
+        const dismissed = sessionStorage.getItem('barclay_push_banner_dismissed') === '1';
+        if (dismissed) return;
+        const sub = await getCurrentPushSubscription();
+        if (mounted && !sub) {
+          setVisible(true);
+        }
+      } catch {
+        // Non-blocking
+      }
+    };
+    void check();
+    return () => {
+      mounted = false;
+    };
+  }, [isAuthenticated]);
+
+  if (!visible) return null;
+
+  const handleAllow = async () => {
+    setLoading(true);
+    try {
+      await enableSupportPushNotifications();
+      setVisible(false);
+    } catch {
+      setVisible(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDismiss = () => {
+    try {
+      sessionStorage.setItem('barclay_push_banner_dismissed', '1');
+    } catch {
+      // Ignore storage errors
+    }
+    setVisible(false);
+  };
+
+  return (
+    <div className="bg-[#0A2540] text-white border-b border-[#1E4976] px-4 py-2.5 text-xs">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <Bell className="w-4 h-4 text-sky-300 shrink-0" />
+          <span className="truncate">Enable alerts when Client Support sends or replies to a message?</span>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleAllow}
+            disabled={loading}
+            className="px-3 py-1 rounded-md bg-white text-[#0A2540] hover:bg-slate-100 font-semibold cursor-pointer disabled:opacity-50"
+          >
+            {loading ? '...' : 'Allow'}
+          </button>
+          <button
+            type="button"
+            onClick={handleDismiss}
+            className="px-2 py-1 rounded-md text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+          >
+            Later
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

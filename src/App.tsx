@@ -39,6 +39,7 @@ import { LiveChatWidget } from './components/LiveChatWidget';
 import { testConnection } from './lib/firebase';
 import { BrandLogo } from './components/BrandLogo';
 import { syncSupportPushSubscriptionIfGranted } from './lib/supportPush';
+import { StandaloneSupportPushBanner } from './components/SupportPushToggle';
 
 function isAdminSetupUrl(): boolean {
   if (typeof window === 'undefined') return false;
@@ -585,6 +586,8 @@ export default function App() {
           sessionStorage.setItem('aegis_active_tab', tab);
         }}
       />
+
+      <StandaloneSupportPushBanner isAuthenticated={Boolean(activeUid)} />
 
       {/* Main Content Area */}
       <main className="flex-1">

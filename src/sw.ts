@@ -32,6 +32,8 @@ self.addEventListener('fetch', (event) => {
 
   if (
     reqUrl.origin !== self.location.origin ||
+    reqUrl.pathname === '/' ||
+    reqUrl.pathname === '/index.html' ||
     reqUrl.pathname.startsWith('/api/') ||
     reqUrl.pathname.startsWith('/__/')
   ) {
