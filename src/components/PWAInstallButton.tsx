@@ -41,7 +41,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
         <button
           type="button"
           onClick={handleClick}
-          className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-md bg-[#102F4F] hover:bg-[#163D66] border border-[#1E466E] text-[11px] sm:text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-md bg-[#102F4F] hover:bg-[#163D66] border border-[#1E466E] text-[11px] sm:text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
           title="Install Barclay Online Bank App"
         >
           <Download className="w-3.5 h-3.5 text-sky-300" />

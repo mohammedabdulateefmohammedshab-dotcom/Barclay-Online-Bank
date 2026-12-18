@@ -55,7 +55,7 @@ export const BankingFooter: React.FC<BankingFooterProps> = ({
 
   return (
     <>
-      <footer className="bg-[#0A2540] text-slate-300 border-t border-[#163859] mt-auto">
+      <footer className="w-full overflow-x-clip bg-[#0A2540] text-slate-300 border-t border-[#163859] mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
             {/* Institution Summary */}
@@ -172,7 +172,7 @@ export const BankingFooter: React.FC<BankingFooterProps> = ({
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-400">
               <p>{t('copyrightText')}</p>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="inline-flex items-center gap-1 text-slate-300">
                   <Lock className="w-3 h-3 text-emerald-400" />
                   <span>{t('encryptedPortal')}</span>

@@ -408,6 +408,7 @@ export async function handleSupportPushNotify(authHeader, body) {
 
     let targetSubs = [];
     let notificationPayload;
+    let adminSubsTotal = 0;
 
     if (senderRole === 'user') {
       const adminSubs = await querySubscriptionsByFilter({
@@ -417,6 +418,7 @@ export async function handleSupportPushNotify(authHeader, body) {
           value: { stringValue: 'admin' },
         },
       });
+      adminSubsTotal = adminSubs.length;
       targetSubs = adminSubs.filter((s) => s.userId !== authResult.uid);
       const clientLabel = senderName || 'Client';
       notificationPayload = {
@@ -444,10 +446,14 @@ export async function handleSupportPushNotify(authHeader, body) {
     }
 
     if (targetSubs.length === 0) {
-      console.log(`[Push] support-notify senderRole=${senderRole} matched=0`);
+      const reason =
+        senderRole === 'user' && adminSubsTotal > 0
+          ? 'only_self_admin_subscription'
+          : 'no_active_subscriptions';
+      console.log(`[Push] support-notify senderRole=${senderRole} adminSubsTotal=${adminSubsTotal} matched=0 reason=${reason}`);
       return {
         status: 200,
-        data: { success: true, matched: 0, sent: 0, failed: 0, cleaned: 0, reason: 'no_active_subscriptions' },
+        data: { success: true, matched: 0, sent: 0, failed: 0, cleaned: 0, reason },
       };
     }
 

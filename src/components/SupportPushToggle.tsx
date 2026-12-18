@@ -41,8 +41,13 @@ export const SupportPushToggle: React.FC<SupportPushToggleProps> = ({
       }
     };
     void checkStatus();
+    const onSync = () => {
+      void checkStatus();
+    };
+    window.addEventListener('barclay-push-status-changed', onSync);
     return () => {
       mounted = false;
+      window.removeEventListener('barclay-push-status-changed', onSync);
     };
   }, [isAuthenticated]);
 
@@ -55,18 +60,11 @@ export const SupportPushToggle: React.FC<SupportPushToggleProps> = ({
       return (
         <div className="px-3 py-1.5 rounded-xl bg-[#001e3c] border border-[#003866] text-[11px] text-slate-300 flex items-center gap-1.5">
           <Smartphone className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-          <span>Add to iPhone Home Screen to enable support push alerts</span>
+          <span>Add to iPhone Home Screen to enable admin push alerts</span>
         </div>
       );
     }
-    return (
-      <div className="px-3 py-2 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[11px] text-[#1E3A8A] flex items-center gap-2">
-        <Smartphone className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
-        <span>
-          Tap <strong>Share &rarr; Add to Home Screen</strong> on iPhone, then open the app to receive support reply alerts.
-        </span>
-      </div>
-    );
+    return null;
   }
 
   if (!supported) {
@@ -89,6 +87,9 @@ export const SupportPushToggle: React.FC<SupportPushToggleProps> = ({
         setPermission(res.permission);
         if (res.ok) {
           setSubscribed(true);
+          if (variant === 'admin' && res.role && res.role !== 'admin') {
+            setFeedback('Subscribed, but account is not recognized as admin.');
+          }
         } else if (res.error) {
           setFeedback(res.error);
         }

@@ -85,16 +85,16 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-[#0A2540] text-white border-b border-[#163859]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Corporate Brand Mark & Wordmark */}
         <button
           type="button"
           onClick={() => handleNavClick('home')}
-          className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50 rounded-md"
+          className="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap min-w-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50 rounded-md"
           title={t('brand')}
         >
           <BrandLogo variant="emblem" size="xs" theme="dark" />
-          <span className="text-base sm:text-lg font-bold tracking-tight uppercase text-white">
+          <span className="text-sm sm:text-lg font-bold tracking-tight uppercase text-white truncate">
             {t('brandUpper')}
           </span>
         </button>
@@ -166,7 +166,7 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
 
         {/* Zone 3: Security Indicator, Language, Notifications & Client Profile Controls */}
-        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {currentUser && (
             <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#113255] border border-[#1E466E] text-[11px] font-medium text-slate-200 whitespace-nowrap shrink-0">
               <Lock className="w-3 h-3 text-emerald-400 shrink-0" />
@@ -218,12 +218,12 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {currentUser ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               {/* Notification Bell */}
               <button
                 type="button"
                 onClick={onOpenNotifications}
-                className="relative p-2 rounded-md bg-[#102F4F] hover:bg-[#14395E] text-white border border-[#1E466E] transition-colors cursor-pointer"
+                className="relative p-1.5 sm:p-2 rounded-md bg-[#102F4F] hover:bg-[#14395E] text-white border border-[#1E466E] transition-colors cursor-pointer"
                 title={t('notifications')}
                 aria-label={t('notifications')}
               >
@@ -240,7 +240,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-2 bg-[#102F4F] hover:bg-[#14395E] border border-[#1E466E] px-2.5 py-1.5 rounded-md text-start transition-colors cursor-pointer"
+                  className="flex items-center gap-1 sm:gap-2 bg-[#102F4F] hover:bg-[#14395E] border border-[#1E466E] px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-md text-start transition-colors cursor-pointer"
                 >
                   <div className="w-7 h-7 rounded-full bg-white text-[#0A2540] font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden">
                     {currentUser.photoUrl ? (
@@ -397,7 +397,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle Navigation Menu"
-            className="md:hidden p-2 rounded-md text-slate-100 hover:bg-[#14395E] transition-colors cursor-pointer"
+            className="md:hidden p-1.5 sm:p-2 rounded-md text-slate-100 hover:bg-[#14395E] transition-colors cursor-pointer shrink-0"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>

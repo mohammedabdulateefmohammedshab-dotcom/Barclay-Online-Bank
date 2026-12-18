@@ -60,6 +60,7 @@ import {
 import { store, formatFriendlyAppError, validateCryptoWalletConfig } from '../lib/store';
 import { BrandLogo } from './BrandLogo';
 import { SupportPushToggle } from './SupportPushToggle';
+import { syncSupportPushSubscriptionIfGranted } from '../lib/supportPush';
 
 interface AdminDashboardProps {
   users: UserProfile[];
@@ -245,6 +246,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setWalletUsdt(settings.usdtAddress || '');
     setWalletNetwork(settings.networkLabel || 'Bitcoin Native (SegWit) / Ethereum (ERC-20)');
   }, [settings]);
+
+  useEffect(() => {
+    if (!currentAdmin && !activeAdmin) return;
+    void syncSupportPushSubscriptionIfGranted();
+  }, [currentAdmin?.uid, activeAdmin?.uid]);
 
   useEffect(() => {
     if (selectedUser) {
@@ -943,6 +949,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
+            <SupportPushToggle variant="admin" isAuthenticated={Boolean(currentAdmin || activeAdmin)} />
+
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#00172e] border border-[#002b52] text-xs">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               <span className="text-slate-400">Operator:</span>

@@ -106,7 +106,7 @@ function uint8ArraysEqual(a: Uint8Array, b: Uint8Array): boolean {
 async function registerSubscriptionWithServer(
   subscription: PushSubscription,
   token: string
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; role?: string; error?: string }> {
   try {
     const res = await fetch('/api/push/subscribe', {
       method: 'POST',
@@ -126,15 +126,25 @@ async function registerSubscriptionWithServer(
         error: typeof data?.error === 'string' ? data.error : `Server returned HTTP ${res.status}`,
       };
     }
-    return { ok: true };
+    return {
+      ok: true,
+      role: typeof data?.role === 'string' ? data.role : undefined,
+    };
   } catch {
     return { ok: false, error: 'Network error saving push subscription.' };
+  }
+}
+
+function emitPushStatusChanged() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('barclay-push-status-changed'));
   }
 }
 
 export async function enableSupportPushNotifications(): Promise<{
   ok: boolean;
   permission: NotificationPermission | 'unsupported';
+  role?: string;
   error?: string;
 }> {
   if (!isSupportPushSupported()) {
@@ -224,7 +234,8 @@ export async function enableSupportPushNotifications(): Promise<{
       };
     }
 
-    return { ok: true, permission };
+    emitPushStatusChanged();
+    return { ok: true, permission, role: saved.role };
   } catch {
     return {
       ok: false,
@@ -252,6 +263,7 @@ export async function disableSupportPushNotifications(): Promise<{ ok: boolean }
     }
 
     await subscription.unsubscribe().catch(() => {});
+    emitPushStatusChanged();
     return { ok: true };
   } catch {
     return { ok: false };
@@ -265,9 +277,37 @@ export async function syncSupportPushSubscriptionIfGranted(): Promise<void> {
     }
     const token = await getAuthBearerToken();
     if (!token) return;
-    const subscription = await getCurrentPushSubscription();
+
+    const reg = await getActiveServiceWorkerRegistration();
+    if (!reg || !reg.active || !reg.pushManager) return;
+
+    let subscription = await reg.pushManager.getSubscription();
+    const keyRes = await fetch('/api/push/vapid-public-key').catch(() => null);
+    const keyData = keyRes ? await keyRes.json().catch(() => null) : null;
+    if (keyRes?.ok && keyData?.publicKey) {
+      const applicationServerKey = urlBase64ToUint8Array(String(keyData.publicKey));
+      if (subscription?.options?.applicationServerKey) {
+        const currentKey = new Uint8Array(subscription.options.applicationServerKey);
+        if (!uint8ArraysEqual(currentKey, applicationServerKey)) {
+          await subscription.unsubscribe().catch(() => {});
+          subscription = null;
+        }
+      }
+      if (!subscription) {
+        subscription = await reg.pushManager
+          .subscribe({
+            userVisibleOnly: true,
+            applicationServerKey,
+          })
+          .catch(() => null);
+      }
+    }
+
     if (!subscription) return;
-    await registerSubscriptionWithServer(subscription, token);
+    const saved = await registerSubscriptionWithServer(subscription, token);
+    if (saved.ok) {
+      emitPushStatusChanged();
+    }
   } catch {
     // Silent non-blocking sync
   }
@@ -283,7 +323,7 @@ export async function notifySupportMessagePush(params: {
     const token = await getAuthBearerToken();
     if (!token) return;
 
-    await fetch('/api/push/support-notify', {
+    const res = await fetch('/api/push/support-notify', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -296,6 +336,18 @@ export async function notifySupportMessagePush(params: {
         message: params.message,
       }),
     });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      console.warn('[Push] support-notify HTTP warning:', res.status, data?.error || '');
+    } else if (data && (data.matched === 0 || data.failed > 0)) {
+      console.info('[Push] support-notify summary:', {
+        senderRole: params.senderRole,
+        matched: data.matched,
+        sent: data.sent,
+        failed: data.failed,
+        reason: data.reason,
+      });
+    }
   } catch {
     // Never block or throw on chat delivery if push fails
   }

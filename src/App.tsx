@@ -548,7 +548,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] font-sans antialiased text-[#1E293B] flex flex-col selection:bg-[#0052CC] selection:text-white">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#F4F6F9] font-sans antialiased text-[#1E293B] flex flex-col selection:bg-[#0052CC] selection:text-white">
       {/* Universal Header */}
       <Header
         currentUser={currentUser}
@@ -590,7 +590,7 @@ export default function App() {
       <StandaloneSupportPushBanner isAuthenticated={Boolean(activeUid)} />
 
       {/* Main Content Area */}
-      <main className="flex-1">
+      <main className="flex-1 w-full min-w-0">
         {isAdminMode && canAccessAdmin ? (
           <AdminDashboard
             users={users}

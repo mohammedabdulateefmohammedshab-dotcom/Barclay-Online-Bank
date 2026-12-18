@@ -297,7 +297,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
   });
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-[#1E293B] font-sans flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#F4F6F9] text-[#1E293B] font-sans flex flex-col">
       {/* Institutional Welcome Bar */}
       <div className="bg-white border-b border-[#E2E8F0] py-4 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 sm:gap-4">
@@ -372,7 +372,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
       )}
 
       {/* Main Portal Body */}
-      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 flex-1">
+      <div className="max-w-7xl w-full min-w-0 mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 flex-1">
         {cardActionMsg && (
           <div
             className={`p-3.5 rounded-lg flex items-center justify-between text-xs font-medium border ${
@@ -403,7 +403,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
         {/* PRIMARY ROW: ACCOUNT SUMMARY & VIRTUAL PLATINUM CARD */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Main Account Summary Panel */}
-          <div className="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-7 shadow-xs space-y-6">
+          <div className="lg:col-span-7 min-w-0 bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-7 shadow-xs space-y-6">
             {/* Account Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E2E8F0]">
               <div className="flex items-center gap-3">
@@ -613,7 +613,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
           </div>
 
           {/* Realistic Virtual Platinum Debit Card Panel */}
-          <div className="lg:col-span-5 bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="lg:col-span-5 min-w-0 bg-white border border-[#E2E8F0] rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <CreditCard className="w-4 h-4 text-[#0A2540] shrink-0" />
@@ -853,7 +853,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
         {/* DEPOSIT & WITHDRAWAL REQUESTS TRACKER */}
         {(deposits.length > 0 || withdrawals.length > 0) && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="p-5 rounded-xl bg-white border border-[#E2E8F0] shadow-xs space-y-3">
+            <div className="min-w-0 p-5 rounded-xl bg-white border border-[#E2E8F0] shadow-xs space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#0A2540]">
                   {t('depositRequestsTitle', { count: deposits.length })}
@@ -903,7 +903,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               )}
             </div>
 
-            <div className="p-5 rounded-xl bg-white border border-[#E2E8F0] shadow-xs space-y-3">
+            <div className="min-w-0 p-5 rounded-xl bg-white border border-[#E2E8F0] shadow-xs space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#0A2540]">
                   {t('withdrawalRequestsTitle', { count: withdrawals.length })}
@@ -956,7 +956,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
         )}
 
         {/* RECENT TRANSACTIONS LEDGER TABLE */}
-        <div className="bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden">
+        <div className="min-w-0 bg-white border border-[#E2E8F0] rounded-xl shadow-xs overflow-hidden">
           <div className="p-5 sm:p-6 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
