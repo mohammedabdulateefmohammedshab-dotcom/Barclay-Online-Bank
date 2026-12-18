@@ -328,27 +328,37 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const resetRes = await store.completePasswordResetWithToken(recoveryResetToken, resetNewPassword);
       if (!resetRes.success || !resetRes.email) {
+        console.error('[Auth] Complete password reset failed:', resetRes.errorCode || resetRes.error || 'UNKNOWN');
         setErrorMessage(resetRes.error || 'Unable to update your password right now. Please try again.');
         return;
       }
 
-      // Sign in immediately with the updated password so recovery & sign-in share the exact same auth source
-      const signInRes = await store.loginUser(resetRes.email, resetNewPassword);
-      if (!signInRes.error && (signInRes.user || signInRes.adminRecord)) {
-        onSuccess(signInRes.user, signInRes.adminRecord || null, signInRes.role);
-        onClose();
-        return;
+      // Password has been updated; attempt automatic sign-in cleanly in its own guard
+      try {
+        const signInRes = await store.loginUser(resetRes.email, resetNewPassword);
+        if (!signInRes.error && (signInRes.user || signInRes.adminRecord)) {
+          onSuccess(signInRes.user, signInRes.adminRecord || null, signInRes.role);
+          onClose();
+          return;
+        }
+        if (signInRes.error) {
+          console.warn('[Auth] Password updated, but post-reset automatic sign-in returned an error:', signInRes.error);
+        }
+      } catch (signInErr) {
+        console.warn('[Auth] Password updated, but post-reset automatic sign-in threw:', signInErr);
       }
 
       setLoginIdentifier(resetRes.email);
       setLoginSecret('');
+      setRecoveryVerifiedEmail(resetRes.email);
       setRecoveryResetToken('');
       setResetNewPassword('');
       setResetConfirmPassword('');
       setRecoveryStep('completed');
       setInfoMessage(`Password updated for ${resetRes.email}. You can now sign in with your new password.`);
     } catch (err: unknown) {
-      setErrorMessage(formatFriendlyAuthError(err, 'Unable to update your password right now.'));
+      console.error('[Auth] Unexpected error during password reset submission:', err);
+      setErrorMessage(formatFriendlyAuthError(err, 'Unable to update your password right now. Please try again.'));
     } finally {
       setLoading(false);
     }

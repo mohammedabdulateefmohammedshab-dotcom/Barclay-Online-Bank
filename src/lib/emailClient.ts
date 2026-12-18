@@ -229,6 +229,7 @@ export async function completePasswordResetApi(
   email?: string;
   message?: string;
   error?: string;
+  errorCode?: string;
 }> {
   try {
     const res = await fetch('/api/auth/complete-password-reset', {
@@ -236,13 +237,26 @@ export async function completePasswordResetApi(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ resetToken, newPassword }),
     });
-    return await parseApiResponse(
-      res,
-      'Unable to update your password right now. Please try again.'
-    );
-  } catch {
+    const result = await parseApiResponse<{
+      success: boolean;
+      email?: string;
+      message?: string;
+      error?: string;
+      errorCode?: string;
+    }>(res, 'Unable to update your password right now. Please try again.');
+    if (!result.success) {
+      console.error('[Auth] Password reset completion failed:', {
+        status: res.status,
+        errorCode: result.errorCode,
+        error: result.error,
+      });
+    }
+    return result;
+  } catch (err) {
+    console.error('[Auth] Network error completing password reset:', err);
     return {
       success: false,
+      errorCode: 'NETWORK_ERROR',
       error: 'Unable to reach password update service. Please check your connection and try again.',
     };
   }

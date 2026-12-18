@@ -90,11 +90,21 @@ function resolveServiceAccountFields() {
 
   if (rawServiceAccount && rawServiceAccount !== 'MY_FIREBASE_SERVICE_ACCOUNT_KEY') {
     try {
-      const normalizedJson =
+      let normalizedJson =
         (rawServiceAccount.startsWith("'") && rawServiceAccount.endsWith("'")) ||
         (rawServiceAccount.startsWith('"') && rawServiceAccount.endsWith('"'))
           ? rawServiceAccount.slice(1, -1)
           : rawServiceAccount;
+      if (!normalizedJson.trim().startsWith('{')) {
+        try {
+          const decoded = Buffer.from(normalizedJson.trim(), 'base64').toString('utf8');
+          if (decoded.trim().startsWith('{')) {
+            normalizedJson = decoded;
+          }
+        } catch {
+          // Keep original string for standard JSON parse error message
+        }
+      }
       const parsedCreds = JSON.parse(normalizedJson);
       if (parsedCreds && typeof parsedCreds === 'object' && parsedCreds.private_key && parsedCreds.client_email) {
         return {
@@ -168,7 +178,8 @@ async function fetchServiceAccountAccessToken(clientEmail, privateKey) {
   const claimsB64 = Buffer.from(
     JSON.stringify({
       iss: clientEmail,
-      scope: 'https://www.googleapis.com/auth/identitytoolkit https://www.googleapis.com/auth/firebase',
+      scope:
+        'https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/identitytoolkit https://www.googleapis.com/auth/userinfo.email',
       aud: 'https://oauth2.googleapis.com/token',
       iat: nowSec,
       exp: nowSec + 3600,
@@ -192,7 +203,19 @@ async function fetchServiceAccountAccessToken(clientEmail, privateKey) {
   });
   const tokenJson = await tokenRes.json().catch(() => ({}));
   if (!tokenRes.ok || !tokenJson?.access_token) {
-    throw new Error(tokenJson?.error_description || tokenJson?.error || 'Unable to obtain Google OAuth access token.');
+    const errMsg =
+      tokenJson?.error_description ||
+      tokenJson?.error ||
+      `Unable to obtain Google OAuth access token (HTTP ${tokenRes.status}).`;
+    console.error('[Auth] Service account OAuth token exchange failed:', {
+      status: tokenRes.status,
+      error: tokenJson?.error || 'oauth_error',
+      description: errMsg,
+    });
+    const err = new Error(errMsg);
+    err.code = 'auth/invalid-credential';
+    err.httpStatus = tokenRes.status;
+    throw err;
   }
 
   cachedServiceAccessToken = {
@@ -201,6 +224,21 @@ async function fetchServiceAccountAccessToken(clientEmail, privateKey) {
     expiresAtSec: nowSec + Number(tokenJson.expires_in || 3600),
   };
   return tokenJson.access_token;
+}
+
+function mapIdentityToolkitError(msg, httpStatus, fallbackLabel) {
+  const err = new Error(msg || `${fallbackLabel} failed (HTTP ${httpStatus}).`);
+  err.httpStatus = httpStatus;
+  if (/USER_NOT_FOUND|EMAIL_NOT_FOUND/i.test(msg)) {
+    err.code = 'auth/user-not-found';
+  } else if (/WEAK_PASSWORD|INVALID_PASSWORD|INVALID_NEW_PASSWORD/i.test(msg)) {
+    err.code = 'auth/weak-password';
+  } else if (/OPERATION_NOT_ALLOWED|PASSWORD_LOGIN_DISABLED/i.test(msg)) {
+    err.code = 'auth/operation-not-allowed';
+  } else if (/PERMISSION_DENIED|INSUFFICIENT_PERMISSION|FORBIDDEN|UNAUTHORIZED/i.test(msg)) {
+    err.code = 'auth/insufficient-permission';
+  }
+  return err;
 }
 
 function createIdentityToolkitRestClient(projectId, clientEmail, privateKey) {
@@ -220,9 +258,7 @@ function createIdentityToolkitRestClient(projectId, clientEmail, privateKey) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data?.error?.message || `Identity Toolkit lookup failed (HTTP ${res.status}).`;
-        const err = new Error(msg);
-        if (/PERMISSION_DENIED|FORBIDDEN/i.test(msg)) err.code = 'auth/insufficient-permission';
-        throw err;
+        throw mapIdentityToolkitError(msg, res.status, 'Identity Toolkit lookup');
       }
       const user = Array.isArray(data?.users) ? data.users[0] : null;
       if (!user?.localId) {
@@ -245,11 +281,14 @@ function createIdentityToolkitRestClient(projectId, clientEmail, privateKey) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data?.error?.message || `Identity Toolkit update failed (HTTP ${res.status}).`;
-        const err = new Error(msg);
-        if (/PERMISSION_DENIED|FORBIDDEN/i.test(msg)) err.code = 'auth/insufficient-permission';
+        throw mapIdentityToolkitError(msg, res.status, 'Identity Toolkit update');
+      }
+      if (!data?.localId) {
+        const err = new Error('Identity Toolkit update returned no user identifier.');
+        err.code = 'auth/user-not-found';
         throw err;
       }
-      return { uid: data.localId || uid };
+      return { uid: data.localId };
     },
   };
 }
@@ -257,6 +296,20 @@ function createIdentityToolkitRestClient(projectId, clientEmail, privateKey) {
 async function getFirebaseAdminAuth() {
   const fields = resolveServiceAccountFields();
   cachedAdminCredentialMode = fields.mode;
+
+  // Prefer the zero-dependency Identity Toolkit v1 REST client whenever explicit service-account credentials
+  // are configured, avoiding CommonJS/ESM loader issues (ERR_REQUIRE_ESM in jwks-rsa/jose) on serverless runtimes.
+  if (fields.clientEmail && fields.privateKey) {
+    return createIdentityToolkitRestClient(fields.projectId, fields.clientEmail, fields.privateKey);
+  }
+
+  if (process.env.VERCEL && !process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    const err = new Error(
+      'Firebase Admin service account credentials (FIREBASE_SERVICE_ACCOUNT_KEY or FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY) are not configured on the server.'
+    );
+    err.code = 'auth/missing-admin-credentials';
+    throw err;
+  }
 
   try {
     const [{ getApps, getApp, initializeApp, cert }, { getAuth: getAdminAuth }] = await Promise.all([
@@ -278,8 +331,14 @@ async function getFirebaseAdminAuth() {
     cachedAdminApp = initializeApp(options);
     return getAdminAuth(cachedAdminApp);
   } catch (adminSdkErr) {
-    if (fields.clientEmail && fields.privateKey) {
-      return createIdentityToolkitRestClient(fields.projectId, fields.clientEmail, fields.privateKey);
+    const rawMsg = adminSdkErr instanceof Error ? adminSdkErr.message : String(adminSdkErr || '');
+    const errCode = typeof adminSdkErr?.code === 'string' ? adminSdkErr.code : '';
+    if (errCode === 'ERR_REQUIRE_ESM' || /ERR_REQUIRE_ESM|Could not load the default credentials/i.test(rawMsg)) {
+      const err = new Error(
+        `Firebase Admin SDK unavailable without explicit service account credentials (${errCode || rawMsg}).`
+      );
+      err.code = 'auth/missing-admin-credentials';
+      throw err;
     }
     throw adminSdkErr;
   }
@@ -294,7 +353,7 @@ export async function verifyFirebaseAdminAuthConfiguration(forceRefresh = false)
   if (!forceRefresh && cachedFirebaseAuthStatus && now - cachedFirebaseAuthStatus.checkedAt < 60_000) {
     return {
       firebaseAdminConfigured,
-      firebaseAdminCredentialMode: cachedAdminApp ? cachedAdminCredentialMode : fallbackMode,
+      firebaseAdminCredentialMode: cachedAdminCredentialMode || fallbackMode,
       firebaseAuthVerified: cachedFirebaseAuthStatus.firebaseAuthVerified,
       ...(cachedFirebaseAuthStatus.error ? { firebaseAuthError: cachedFirebaseAuthStatus.error } : {}),
     };
@@ -330,7 +389,7 @@ export async function verifyFirebaseAdminAuthConfiguration(forceRefresh = false)
     };
     return {
       firebaseAdminConfigured,
-      firebaseAdminCredentialMode: cachedAdminApp ? cachedAdminCredentialMode : fallbackMode,
+      firebaseAdminCredentialMode: cachedAdminCredentialMode || fallbackMode,
       firebaseAuthVerified: false,
       firebaseAuthError: cachedFirebaseAuthStatus.error,
     };
@@ -1027,9 +1086,14 @@ export async function handleCompletePasswordReset(body) {
   const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
 
   if (!resetToken) {
+    console.warn('[Auth] complete-password-reset rejected: missing resetToken.');
     return {
       status: 400,
-      data: { success: false, error: 'Verification session missing. Please request a new 6-digit code.' },
+      data: {
+        success: false,
+        errorCode: 'MISSING_RESET_TOKEN',
+        error: 'Verification session missing. Please request a new 6-digit code.',
+      },
     };
   }
 
@@ -1037,10 +1101,12 @@ export async function handleCompletePasswordReset(body) {
   const hasNumbers = /[0-9]/.test(newPassword);
   const hasSpecial = /[!?. :/$&@#^*_\-+=]/.test(newPassword);
   if (!hasLetters || !hasNumbers || !hasSpecial || newPassword.length < 8 || newPassword.length > 128) {
+    console.warn('[Auth] complete-password-reset rejected: password policy check failed.');
     return {
       status: 400,
       data: {
         success: false,
+        errorCode: 'PASSWORD_POLICY_FAILED',
         error: 'Password must be 8–128 characters and include letters, numbers, and at least one special character.',
       },
     };
@@ -1051,18 +1117,28 @@ export async function handleCompletePasswordReset(body) {
 
   const parts = resetToken.split('.');
   if (parts.length !== 2) {
+    console.warn('[Auth] complete-password-reset rejected: malformed resetToken structure.');
     return {
       status: 400,
-      data: { success: false, error: 'Invalid password reset session. Please verify a new 6-digit code.' },
+      data: {
+        success: false,
+        errorCode: 'MALFORMED_RESET_TOKEN',
+        error: 'Invalid password reset session. Please verify a new 6-digit code.',
+      },
     };
   }
 
   const [payloadB64, providedSig] = parts;
   const expectedSig = signChallengePayload(payloadB64);
   if (!safeEqualHex(providedSig, expectedSig)) {
+    console.warn('[Auth] complete-password-reset rejected: HMAC signature mismatch.');
     return {
       status: 400,
-      data: { success: false, error: 'Password reset authorization could not be verified.' },
+      data: {
+        success: false,
+        errorCode: 'INVALID_RESET_SIGNATURE',
+        error: 'Password reset authorization could not be verified. Please verify a new 6-digit code.',
+      },
     };
   }
 
@@ -1070,7 +1146,15 @@ export async function handleCompletePasswordReset(body) {
   try {
     payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
   } catch {
-    return { status: 400, data: { success: false, error: 'Invalid password reset session payload.' } };
+    console.warn('[Auth] complete-password-reset rejected: invalid base64 JSON payload.');
+    return {
+      status: 400,
+      data: {
+        success: false,
+        errorCode: 'INVALID_RESET_PAYLOAD',
+        error: 'Invalid password reset session payload.',
+      },
+    };
   }
 
   if (
@@ -1080,36 +1164,52 @@ export async function handleCompletePasswordReset(body) {
     !payload?.nonce ||
     typeof payload?.exp !== 'number'
   ) {
-    return { status: 400, data: { success: false, error: 'Malformed password reset authorization.' } };
-  }
-
-  if (now > payload.exp) {
+    console.warn('[Auth] complete-password-reset rejected: malformed reset payload claims.');
     return {
       status: 400,
       data: {
         success: false,
+        errorCode: 'MALFORMED_RESET_CLAIMS',
+        error: 'Malformed password reset authorization.',
+      },
+    };
+  }
+
+  if (now > payload.exp) {
+    console.warn(`[Auth] complete-password-reset rejected: resetToken expired for ${maskEmailAddress(payload.email)}.`);
+    return {
+      status: 400,
+      data: {
+        success: false,
+        errorCode: 'RESET_TOKEN_EXPIRED',
         error: 'Your password reset authorization has expired (10-minute limit). Please request a new code.',
       },
     };
   }
 
   if (consumedResetNonces.has(payload.nonce)) {
+    console.warn(`[Auth] complete-password-reset rejected: resetToken already used for ${maskEmailAddress(payload.email)}.`);
     return {
       status: 400,
       data: {
         success: false,
+        errorCode: 'RESET_TOKEN_USED',
         error: 'This password reset authorization has already been used. Please request a new 6-digit code.',
       },
     };
   }
 
   const targetEmail = payload.email.trim().toLowerCase();
+  let stage = 'init_admin_auth';
 
   try {
     const adminAuth = await getFirebaseAdminAuth();
+    stage = 'lookup_user';
     const userRecord = await adminAuth.getUserByEmail(targetEmail);
+    stage = 'update_password';
     await adminAuth.updateUser(userRecord.uid, { password: newPassword });
     consumedResetNonces.set(payload.nonce, payload.exp);
+    console.log(`[Auth] Password updated successfully via ${cachedAdminCredentialMode} for ${maskEmailAddress(targetEmail)} (uid: ${userRecord.uid}).`);
 
     const supportEmail = getSenderConfig().email;
     const htmlContent = buildInstitutionalEmailHtml({
@@ -1151,32 +1251,67 @@ export async function handleCompletePasswordReset(body) {
   } catch (err) {
     const errCode = typeof err?.code === 'string' ? err.code : '';
     const rawMsg = err instanceof Error ? err.message : String(err || '');
-    console.error('[Auth] handleCompletePasswordReset error:', errCode || rawMsg);
+    const safeMsg = rawMsg.replace(/-----BEGIN[^-]+-----[\s\S]*?-----END[^-]+-----/g, '[redacted-key]');
+    const credState = getFirebaseAdminCredentialState();
+
+    console.error('[Auth] handleCompletePasswordReset failed:', {
+      stage,
+      targetEmail: maskEmailAddress(targetEmail),
+      code: errCode || undefined,
+      httpStatus: typeof err?.httpStatus === 'number' ? err.httpStatus : undefined,
+      credentialMode: cachedAdminCredentialMode,
+      firebaseAdminConfigured: credState.configured,
+      message: safeMsg,
+    });
 
     if (errCode === 'auth/user-not-found') {
       return {
         status: 404,
-        data: { success: false, error: 'No authentication account found for this email address.' },
+        data: {
+          success: false,
+          errorCode: 'USER_NOT_FOUND',
+          error: 'No authentication account found for this email address.',
+        },
+      };
+    }
+
+    if (errCode === 'auth/weak-password') {
+      return {
+        status: 400,
+        data: {
+          success: false,
+          errorCode: 'WEAK_PASSWORD',
+          error: 'Password does not meet security requirements. Please use at least 8 characters with letters, numbers, and a special character.',
+        },
       };
     }
 
     if (
-      /PERMISSION_DENIED|insufficient permission|Could not load the default credentials|credential|IAM/i.test(
-        `${errCode} ${rawMsg}`
+      errCode === 'auth/missing-admin-credentials' ||
+      errCode === 'auth/insufficient-permission' ||
+      errCode === 'auth/invalid-credential' ||
+      errCode === 'ERR_REQUIRE_ESM' ||
+      /ERR_REQUIRE_ESM|PERMISSION_DENIED|insufficient permission|Could not load the default credentials|credential|IAM/i.test(
+        `${errCode} ${safeMsg}`
       )
     ) {
       return {
         status: 503,
         data: {
           success: false,
-          error: 'Password update service requires Firebase Authentication Admin permissions on the server.',
+          errorCode: 'AUTH_ADMIN_UNAVAILABLE',
+          error: 'Password reset service is temporarily unavailable. Please try again shortly or contact client support.',
         },
       };
     }
 
     return {
       status: 500,
-      data: { success: false, error: 'Unable to update your password right now. Please try again.' },
+      data: {
+        success: false,
+        errorCode: 'PASSWORD_UPDATE_FAILED',
+        error: 'Unable to update your password right now. Please try again.',
+      },
     };
   }
 }

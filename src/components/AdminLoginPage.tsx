@@ -198,14 +198,22 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
     try {
       const res = await store.completePasswordResetWithToken(recoveryResetToken, password);
       if (!res.success || !res.email) {
+        console.error('[Auth] Admin password reset failed:', res.errorCode || res.error || 'UNKNOWN');
         setErrorMessage(res.error || 'Unable to update administrator password.');
         return;
       }
-      const loginRes = await store.verifyAdminLogin(res.email, password);
-      if (!loginRes.error) {
-        onSuccess(loginRes.adminRecord || null, loginRes.adminUser || null);
-        return;
+
+      try {
+        const loginRes = await store.verifyAdminLogin(res.email, password);
+        if (!loginRes.error) {
+          onSuccess(loginRes.adminRecord || null, loginRes.adminUser || null);
+          return;
+        }
+        console.warn('[Auth] Admin password updated, but auto-login failed:', loginRes.error);
+      } catch (signInErr) {
+        console.warn('[Auth] Admin password updated, but auto-login threw:', signInErr);
       }
+
       setEmail(res.email);
       setPassword('');
       setConfirmPassword('');
@@ -213,6 +221,9 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({
       setRecoveryResetToken('');
       setView('login');
       setInfoMessage(`Password updated for ${res.email}. You may now sign in.`);
+    } catch (err: unknown) {
+      console.error('[Auth] Unexpected error during admin password reset:', err);
+      setErrorMessage(formatFriendlyAuthError(err, 'Unable to update administrator password.'));
     } finally {
       setLoading(false);
     }

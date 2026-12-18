@@ -1793,7 +1793,7 @@ class AegisStore {
   public async completePasswordResetWithToken(
     resetToken: string,
     newPassword: string
-  ): Promise<{ success: boolean; email?: string; message?: string; error?: string }> {
+  ): Promise<{ success: boolean; email?: string; message?: string; error?: string; errorCode?: string }> {
     return completePasswordResetApi(resetToken, newPassword);
   }
 
@@ -2183,7 +2183,7 @@ class AegisStore {
           status: 'Completed',
           senderName: `${sourceData.method.replace('_', ' ')} Network Deposit`,
           recipientName: `${userData.fullName} ${userData.surname}`,
-          reference: `AGS-DEP-${sourceData.txHashOrRef.slice(0, 8).toUpperCase()}`,
+          reference: `BRC-DEP-${sourceData.txHashOrRef.slice(0, 8).toUpperCase()}`,
           description: `Approved Deposit (${sourceData.method})${sourceData.notes ? `: ${sourceData.notes}` : ''}`,
           previousBalance,
           balanceAfter: newBalance,
@@ -2444,7 +2444,7 @@ class AegisStore {
           status: 'Completed',
           senderName: sender,
           recipientName: `${uData.fullName} ${uData.surname}`,
-          reference: `AGS-DEP-${Math.floor(100000 + Math.random() * 900000)}`,
+          reference: `BRC-DEP-${Math.floor(100000 + Math.random() * 900000)}`,
           description: params.note?.trim() || `Direct Deposit from ${sender}`,
           previousBalance,
           balanceAfter: newBalance,
